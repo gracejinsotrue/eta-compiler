@@ -2,3 +2,5 @@ CMakeFiles
 CMakeCache.txt
 Makefile
 *.cmake
+lex.yy.cc
+lexer
