@@ -8,8 +8,8 @@ add_custom_command(
     COMMAND ${FLEX_EXECUTABLE}
             --outfile=${LEXER_SRC}
             --header-file=${LEXER_HDR}
-            ${CMAKE_CURRENT_SOURCE_DIR}/lexer.flex
-    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lexer.flex
+            ${CMAKE_CURRENT_SOURCE_DIR}/lexer.lex
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lexer.lex
     COMMENT "running flex on lexer.flex"
 )
 

@@ -3,3 +3,9 @@ CMakeCache.txt
 Makefile
 *.cmake
 lex.yy.cc
+.cache
+
+etac
+**/lexer/*.cpp
+**/lexer/*.h
+**/lexer/*.a
