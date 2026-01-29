@@ -10,7 +10,11 @@ using namespace std;
 //     return 0;
 // }
 
-int main(int argc, char** argv) {
+int main(int argc, char** argv) {  
+    FlexLexer* lexer = new yyFlexLexer;
+    while (lexer->yylex() != 0);
+    return 0;
+
     CLI::App app{"App description"};
     argv = app.ensure_utf8(argv);
 
