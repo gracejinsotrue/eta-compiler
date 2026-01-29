@@ -4,6 +4,7 @@ Makefile
 *.cmake
 lex.yy.cc
 .cache
+build
 
 etac
 **/lexer/*.cpp
