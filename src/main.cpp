@@ -1,7 +1,7 @@
 #include <iostream>
 using namespace std;
 
-#include "lex.yy.cc" 
+#include <FlexLexer.h>
 
 int main() {
     FlexLexer* lexer = new yyFlexLexer;

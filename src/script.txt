@@ -1,2 +1,0 @@
-flex lexer.flex
-g++ -std=c++23  main.cpp -o lexer
