@@ -7,6 +7,6 @@ lex.yy.cc
 build
 
 etac
-**/lexer/*.cpp
-**/lexer/*.h
-**/lexer/*.a
+**/lexer/lexer.cpp
+**/lexer/lexer.h
+**/lexer/liblexer.a
