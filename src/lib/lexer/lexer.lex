@@ -17,9 +17,17 @@ Identifier    {Letter}({Digit}|{Letter}|_)*
 Integer       0|[1-9]{Digit}*
 Keyword       use|if|while|else|length|int|bool|true|false|_
 Symbol        \+|\-|\*|\*>>|\/|\%|&|\||\!|=|==|!=|<|<=|>|>=|\(|\)|\[|\]|\{|\}|\:|\;|\,
-Char          ({Letter}|{Digit}|\\x\{[0-9a-fA-F]{1,6}\}|\\\\|\\n|\\')
+ASC           [\x00-\x21\x23-\x26\x28-\x7E]
+U             [\x80-\xbf]
+U2            [\xc2-\xdf]
+U3            [\xe0-\xef]
+U4            [\xf0-\xf4]
+UANY          {ASC}|{U2}{U}|{U3}{U}{U}|{U4}{U}{U}{U}
+Char          {UANY}|\\x\{[0-9a-fA-F]{1,6}\}|\\\\|\\n|\\'
+/* Char          ({Letter}|{Digit}|\\x\{[0-9a-fA-F]{1,6}\}|\\\\|\\n|\\') */
 CharLiteral   '{Char}'
-StringLiteral \"({Char}|\\\"|{Whitespace})*\"
+StringLiteral \"({Char}|\\\"|{Whitespace}|')*\"
+Comment       \/\/.*$
 
 %%
 
@@ -57,6 +65,8 @@ StringLiteral \"({Char}|\\\"|{Whitespace})*\"
                 value.text = YYText();
                 return INTEGER; 
               }
+
+{Comment}     { /* discard */ }
 
 .             { std::cerr << "Unknown: " << YYText() << std::endl; }
 
