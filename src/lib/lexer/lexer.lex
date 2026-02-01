@@ -1,57 +1,72 @@
 %option c++
 %option noyywrap
 %option yylineno
+%option yyclass="Adapter"
 
 %{
 #include <iostream>
 #include <string>
-
-/* We use an enum for return values */
-enum TokenType {
-    TOK_EOF = 0,
-    TOK_IF = 1,
-    TOK_ID,
-    TOK_INT,
-    TOK_FLOAT,
-    TOK_DOT
-};
+#include "adapter.hpp"
+#include "token.hpp"
 %}
 
 Whitespace    [ \t\f\r\n]
 Letter        [a-zA-Z]
 Digit         [0-9]
 Identifier    {Letter}({Digit}|{Letter}|_)*
-Integer       0|-?[1-9]{Digit}*
-Float         {Digit}+"."{Digit}+
+Integer       0|[1-9]{Digit}*
+Keyword       use|if|while|else|length|int|bool|true|false|_
+Symbol        \+|\-|\*|\*>>|\/|\%|&|\||\!|=|==|!=|<|<=|>|>=|\(|\)|\[|\]|\{|\}|\:|\;|\,
+ASC           [\x00-\x21\x23-\x26\x28-\x7E]
+U             [\x80-\xbf]
+U2            [\xc2-\xdf]
+U3            [\xe0-\xef]
+U4            [\xf0-\xf4]
+UANY          {ASC}|{U2}{U}|{U3}{U}{U}|{U4}{U}{U}{U}
+Char          {UANY}|\\x\{[0-9a-fA-F]{1,6}\}|\\\\|\\n|\\'
+/* Char          ({Letter}|{Digit}|\\x\{[0-9a-fA-F]{1,6}\}|\\\\|\\n|\\') */
+CharLiteral   '{Char}'
+StringLiteral \"({Char}|\\\"|{Whitespace}|')*\"
+Comment       \/\/.*$
 
 %%
 
 {Whitespace}  { /* ignore */ }
 
-"if"          { 
-                std::cout << "IF" << std::endl; 
-                return TOK_IF; 
+{CharLiteral} {
+                std::string text = YYText();
+                value.text = text.substr(1, text.size() - 2);
+                return CHAR;
+              }
+
+{StringLiteral} {
+                std::string text = YYText();
+                value.text = text.substr(1, text.size() - 2);
+                return STRING;
+              }
+
+{Keyword}     {
+                value.text = YYText();
+                return KEYWORD;
+              }
+
+{Symbol}      {
+                value.text = YYText();
+                return SYMBOL;
               }
 
 {Identifier}  { 
-                std::cout << "ID(" << YYText() << ")" << std::endl; 
-                return TOK_ID; 
+                value.text = YYText();
+                return IDENT; 
               }
+
 
 {Integer}     { 
-                std::cout << "INT(" << YYText() << ")" << std::endl; 
-                return TOK_INT; 
+                value.text = YYText();
+                return INTEGER; 
               }
 
-{Float}       { 
-                std::cout << "FLOAT(" << YYText() << ")" << std::endl; 
-                return TOK_FLOAT; 
-              }
-
-"."           { 
-                std::cout << "DOT" << std::endl; 
-                return TOK_DOT; 
-              }
+{Comment}     { /* discard */ }
 
 .             { std::cerr << "Unknown: " << YYText() << std::endl; }
 
