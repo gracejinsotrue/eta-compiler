@@ -6,8 +6,11 @@
 
 int main(int argc, char** argv) {  
     Adapter* lexer = new Adapter;
-    while (lexer->next() != 0) {
-      std::cout << lexer->value.text << std::endl;
+    TokenType token = lexer->next();
+    while (true) {
+      if (token == END) break;
+      std::cout << (token == CHAR ? "char '" : "") << lexer->value.text << "'" << std::endl;
+      token = lexer->next();
     }
     return 0;
 
