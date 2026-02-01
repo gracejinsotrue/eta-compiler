@@ -1,18 +1,14 @@
 #include <iostream>
-using namespace std;
 
 #include <FlexLexer.h>
 #include "CLI11.hpp"
-
-// int main() {
-//     FlexLexer* lexer = new yyFlexLexer;
-//     while(lexer->yylex() != 0);
-//     return 0;
-// }
+#include "adapter.hpp"
 
 int main(int argc, char** argv) {  
-    FlexLexer* lexer = new yyFlexLexer;
-    while (lexer->yylex() != 0);
+    Adapter* lexer = new Adapter;
+    while (lexer->next() != 0) {
+      std::cout << lexer->value.text << std::endl;
+    }
     return 0;
 
     CLI::App app{"App description"};

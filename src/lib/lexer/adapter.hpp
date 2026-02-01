@@ -1,3 +1,5 @@
+#include "token.hpp"
+
 #ifndef CPPLEXER_H
 #define CPPLEXER_H
 
@@ -19,6 +21,9 @@ public:
     int currentLine = 1;
     int currentColumn = 1;
     
+    TokenValue value;
+
+    TokenType next();
 private:
     // This is the raw scanner function Flex generates
     int yylex() override;
