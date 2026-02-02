@@ -47,8 +47,20 @@ std::string encode_utf8(uint32_t codepoint) {
 
     return out;
 }
+
+/* YY_USER_ACTION is called before every rule's action code.
+   We save the 'current' column as the 'start' of the token,
+   then advance the 'current' column by the length of the match.
+*/
+#define YY_USER_ACTION \
+    /* std::cout<<"Text\""<<YYText()<<"\" at line "<<lineno()<<", col "<<current_column_<<std::endl; */ \
+    start_column_ = current_column_; \
+    current_column_ += yyleng; \
+    value.set_position(lineno(), current_column_); \
+    /* std::cout<<"line "<<lineno()<<", col "<<start_column_<<std::endl; */
 %}
 
+Newline       \n
 Whitespace    [ \t\f\r\n]
 Letter        [a-zA-Z]
 Digit         [0-9]
@@ -75,6 +87,11 @@ Comment       \/\/.*$
 %%
 
 <INITIAL>{Whitespace}  { /* ignore */ }
+
+<INITIAL>{Newline} { 
+    /* TODO: See if this doesn't break anything */
+    current_column_ = 1;
+}
 
 <INITIAL>' {
     value.reset();

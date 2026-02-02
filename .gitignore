@@ -5,6 +5,7 @@ Makefile
 lex.yy.cc
 .cache
 build
+.vscode
 
 etac
 **/lexer/lexer.cpp

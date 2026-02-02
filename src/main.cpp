@@ -1,14 +1,91 @@
 #include <iostream>
-
-#include "CLI11.hpp"
-#include "adapter.hpp"
-#include <FlexLexer.h>
 #include <string>
 #include <vector>
+#include <FlexLexer.h>
+#include "CLI11.hpp"
+#include "adapter.hpp"
+#include <filesystem>
 
-int main(int argc, char **argv) {
-    CLI::App app{"etac"};
 
+// Standard input lexer
+// This is for testing purposes only
+void test(Adapter& lexer, std::ostream& output = std::cout) {
+    // TODO:
+    TokenType token = lexer.next();
+
+    std::string token_type = "";
+    while (token != END) {
+
+      switch (token) {
+        case IDENT:
+          token_type = "identifier";
+          break;
+        case CHAR:
+          token_type = "character";
+          break;
+        case STRING:
+          token_type = "string";
+          break;
+        case INTEGER:
+          token_type = "integer";
+          break;
+        case SYMBOL:
+          token_type = "symbol";
+          break;
+        case KEYWORD:
+          token_type = "keyword";
+          break;
+        default:
+          token_type = "";
+          break;
+      }
+      
+      output << token_type << " \'" << lexer.value.get_display() << "\' at line " << lexer.value.get_row() << ", col " << lexer.value.get_col() << std::endl;
+      token = lexer.next();
+    }
+}
+
+
+int main(int argc, char** argv) {  
+  
+    // Adapter lexer;
+
+    std::ifstream file;
+    if (argc > 1) {
+      file.open(argv[1]);
+
+      if (!file.is_open()) {
+        std::cerr << "Could not open file: " << argv[1] << std::endl;
+        return 1;
+      }
+    }
+    else {
+        Adapter lexer;
+        test(lexer);
+        return 0;
+    }
+    
+    // I need to make an output file
+    // Ignoring -D flag for now
+    // std::ofstream output_file;
+
+
+
+    // // Get filename using #include <filesystem> in C++17
+    std::filesystem::path p(argv[1]);
+    std::string filename_stem(p.stem().string());
+    std::string output_filename = filename_stem + ".lexed";
+    std::ofstream output_file(output_filename);
+    Adapter lexer{file, output_file};
+    test(lexer, output_file);
+    file.close();
+
+
+      CLI::App app{"etac"};
+
+
+
+    // Grace's Stuff
     argv = app.ensure_utf8(argv);
 
     // --lex: Generate output from lexical analysis.
@@ -17,8 +94,7 @@ int main(int argc, char **argv) {
 
     // -D <path>: Specify where to place generated diagnostic files.
     std::string dir_path = ".";
-    app.add_option("-D", dir_path,
-                   "Specify where to place generated diagnostic files");
+    app.add_option("-D", dir_path, "Specify where to place generated diagnostic files");
 
     std::vector<std::string> src_files;
     app.add_option("src_files", src_files, "Source files (.eta)")->expected(-1);
@@ -28,45 +104,6 @@ int main(int argc, char **argv) {
     // Invoking etac without any source files should also print a synopsis.
     if (argc == 1) {
         std::cout << app.help() << std::endl;
-        return 0;
-    }
-
-    // TODO:
-
-    // Temporary: Access to lexer
-    Adapter lexer;
-    TokenType token = lexer.next();
-    std::string token_type = "";
-    while (true) {
-        if (token == END)
-            break;
-        switch (token) {
-        case CHAR:
-            token_type = "character";
-            break;
-        case STRING:
-            token_type = "string";
-            break;
-        case IDENT:
-            token_type = "identifier";
-            break;
-        case INTEGER:
-            token_type = "integer";
-            break;
-        case SYMBOL:
-            token_type = "symbol";
-            break;
-        case KEYWORD:
-            token_type = "keyword";
-            break;
-        case ERROR:
-            token_type = "error";
-            break;
-        default:
-            token_type = "";
-            break;
-        }
-
         return 0;
     }
 }
