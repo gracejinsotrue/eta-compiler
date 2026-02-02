@@ -9,35 +9,25 @@
 
 class Adapter : public yyFlexLexer {
   public:
+    TokenValue value;
+
     Adapter(); // Call if reading from stdin/terminal
 
     Adapter(std::istream& stream, std::ostream& output = std::cout); // Call if reading from an existing stream/file
     
-    
     /**
-     * Returns the line number of the current lexeme
-     */
-    int lineNumber() const { return current_line_; }
-    /**
-     * Returns the column number of the current lexeme
-     */
-    int column() const { return current_column_; }
-
-
-
-
-    TokenValue value;
-
-    /**
-     * Gets the next lexed token
+     * Advances the lexer by one step and returns a token type.
      */
     TokenType next();
+
+    int get_current_line() const { return current_line_; }
+    int get_current_column() const { return current_column_; }
+
 
   private:
     // This is the raw scanner function Flex generates
     int yylex() override;
-    int start_column_; // See if making this private breaks anything
-
+    int start_column_;
     int current_line_;
     int current_column_;
 };
