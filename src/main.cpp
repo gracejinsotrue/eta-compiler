@@ -6,10 +6,8 @@
 #include <string>
 #include <vector>
 
-// Standard input lexer
-// This is for testing purposes only
+
 void test(Adapter &lexer, std::ostream &output = std::cout) {
-    // TODO:
     TokenType token = lexer.next();
 
     std::string token_type = "";
@@ -40,44 +38,29 @@ void test(Adapter &lexer, std::ostream &output = std::cout) {
 
         output << lexer.value.get_row() << ":" << lexer.value.get_col() << " "
                << token_type << lexer.value.get_display() << std::endl;
-        // output << token_type << " \'" << lexer.value.get_display() << "\' at
-        // line " << lexer.value.get_row() << ", col " << lexer.value.get_col()
-        // << std::endl;
         token = lexer.next();
     }
 }
 
+
+
+
+/**
+ * 
+ * Possible combinations
+ * 
+ * Expected:
+ * ./etac --lex -D <output_directory> <source_files>
+ * 
+ * Illegal: (should print help message)
+ * ./etac
+ * ./etac --lex
+ * ./etac --lex <blah> -D <blah>
+ * ./etac --lex -D <not_directory>
+ * etc.
+ */
 int main(int argc, char **argv) {
 
-    // // Adapter lexer;
-
-    // std::ifstream file;
-    // int LIMIT = 2;
-    // if (argc > LIMIT) {
-    //     file.open(argv[LIMIT]);
-
-    //     if (!file.is_open()) {
-    //         std::cerr << "Could not open file: " << argv[1] << std::endl;
-    //         return 1;
-    //     }
-    // } else {
-    //     // Adapter lexer;
-    //     // test(lexer);
-    //     return 0;
-    // }
-
-    // // I need to make an output file
-    // // Ignoring -D flag for now
-    // // std::ofstream output_file;
-
-    // // Get filename using #include <filesystem> in C++17
-    // std::filesystem::path p(argv[LIMIT]);
-    // std::string filename_stem(p.stem().string());
-    // std::string output_filename = filename_stem + ".lexed";
-    // std::ofstream output_file(output_filename);
-    // Adapter lexer{file, output_file};
-    // test(lexer, output_file);
-    // file.close();
 
     CLI::App app{"etac"};
 
@@ -115,19 +98,39 @@ int main(int argc, char **argv) {
         return 0;
     }
 
+    // Reinforce: --lex flag must have source files
+    if (lex && src_files.empty()) {
+        std::cerr << "Error: --lex flag requires source files" << std::endl;
+        std::cout << app.help() << std::endl;
+        return 1;
+    }
 
-    /**
-     * 
-     * Possible combinations
-     * 
-     * Expected:
-     * ./etac --lex -D <output_directory> <source_files>
-     * 
-     * Illegal: (should print help message)
-     * ./etac
-     * ./etac --lex
-     * ./etac --lex <blah> -D <blah>
-     * ./etac --lex -D <not_directory>
-     * etc.
-     */
+
+    // Now process the files
+    for (const auto& src_file : src_files) {
+        std::ifstream file(src_file);
+        
+        if (!file.is_open()) {
+            std::cerr << "Could not open file: " << src_file << std::endl;
+            continue;
+        }
+        
+        // Create output filename
+        std::filesystem::path p(src_file);
+        std::string filename_stem = p.stem().string();
+        std::string output_filename = (std::filesystem::path(dir_path) / (filename_stem + ".lexed")).string();
+        
+        std::ofstream output_file(output_filename);
+        if (!output_file.is_open()) {
+            std::cerr << "Could not create output file: " << output_filename << std::endl;
+            file.close();
+            continue;
+        }
+        
+        Adapter lexer{file, output_file};
+        test(lexer, output_file);
+        
+        file.close();
+        output_file.close();
+    }
 }
