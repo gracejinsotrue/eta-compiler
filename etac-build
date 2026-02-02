@@ -1,0 +1,9 @@
+#!/bin/sh
+
+export CC=/usr/bin/gcc-13
+export CXX=/usr/bin/g++-13
+
+rm -rf build
+./cmake-build
+cmake --build build
+mv build/etac etac

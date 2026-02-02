@@ -52,16 +52,17 @@ int main(int argc, char **argv) {
     // Adapter lexer;
 
     std::ifstream file;
-    if (argc > 1) {
-        file.open(argv[1]);
+    int LIMIT = 2;
+    if (argc > LIMIT) {
+        file.open(argv[LIMIT]);
 
         if (!file.is_open()) {
             std::cerr << "Could not open file: " << argv[1] << std::endl;
             return 1;
         }
     } else {
-        Adapter lexer;
-        test(lexer);
+        // Adapter lexer;
+        // test(lexer);
         return 0;
     }
 
@@ -70,7 +71,7 @@ int main(int argc, char **argv) {
     // std::ofstream output_file;
 
     // // Get filename using #include <filesystem> in C++17
-    std::filesystem::path p(argv[1]);
+    std::filesystem::path p(argv[LIMIT]);
     std::string filename_stem(p.stem().string());
     std::string output_filename = filename_stem + ".lexed";
     std::ofstream output_file(output_filename);

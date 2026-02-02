@@ -92,7 +92,7 @@ Comment       \/\/.*$
 
 <INITIAL>{Newline} { 
     /* TODO: See if this doesn't break anything */
-    current_column_ = 1;
+    current_column_ = 0;
 }
 
 <INITIAL>' {
