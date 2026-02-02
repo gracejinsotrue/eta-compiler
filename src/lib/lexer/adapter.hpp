@@ -7,13 +7,17 @@
 #include <FlexLexer.h>
 #endif
 
-#include <string>
-
 class Adapter : public yyFlexLexer {
   public:
     Adapter() {}
 
+    /**
+     * Returns the line number of the current lexeme
+     */
     int lineNumber() const { return currentLine; }
+    /**
+     * Returns the column number of the current lexeme
+     */
     int column() const { return currentColumn; }
 
     int currentLine = 1;
@@ -21,6 +25,9 @@ class Adapter : public yyFlexLexer {
 
     TokenValue value;
 
+    /**
+     * Gets the next lexed token
+     */
     TokenType next();
 
   private:
