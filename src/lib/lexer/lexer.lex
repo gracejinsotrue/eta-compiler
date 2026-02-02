@@ -54,8 +54,8 @@ Letter        [a-zA-Z]
 Digit         [0-9]
 Identifier    {Letter}({Digit}|{Letter}|\_)*
 Integer       0|[1-9]{Digit}*
-Keyword       use|if|while|else|length|int|bool|true|false|_
-Symbol        \+|\-|\*|\*>>|\/|\%|&|\||\!|=|==|!=|<|<=|>|>=|\(|\)|\[|\]|\{|\}|\:|\;|\,
+Keyword       use|if|while|else|length|int|bool|true|false
+Symbol        \+|\-|\*|\*>>|\/|\%|&|\||\!|=|==|!=|<|<=|>|>=|\(|\)|\[|\]|\{|\}|\:|\;|\,|_
 ASC           [\x00-\x21\x23-\x26\x28-\x7E]
 U             [\x80-\xbf]
 U2            [\xc2-\xdf]
