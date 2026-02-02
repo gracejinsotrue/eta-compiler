@@ -51,32 +51,32 @@ int main(int argc, char **argv) {
 
     // Adapter lexer;
 
-    std::ifstream file;
-    if (argc > 1) {
-        file.open(argv[1]);
+    // std::ifstream file;
+    // if (argc > 1) {
+    //     file.open(argv[1]);
 
-        if (!file.is_open()) {
-            std::cerr << "Could not open file: " << argv[1] << std::endl;
-            return 1;
-        }
-    } else {
-        Adapter lexer;
-        test(lexer);
-        return 0;
-    }
+    //     if (!file.is_open()) {
+    //         std::cerr << "Could not open file: " << argv[1] << std::endl;
+    //         return 1;
+    //     }
+    // } else {
+    //     Adapter lexer;
+    //     test(lexer);
+    //     return 0;
+    // }
 
-    // I need to make an output file
-    // Ignoring -D flag for now
-    // std::ofstream output_file;
+    // // I need to make an output file
+    // // Ignoring -D flag for now
+    // // std::ofstream output_file;
 
-    // // Get filename using #include <filesystem> in C++17
-    std::filesystem::path p(argv[1]);
-    std::string filename_stem(p.stem().string());
-    std::string output_filename = filename_stem + ".lexed";
-    std::ofstream output_file(output_filename);
-    Adapter lexer{file, output_file};
-    test(lexer, output_file);
-    file.close();
+    // // // Get filename using #include <filesystem> in C++17
+    // std::filesystem::path p(argv[1]);
+    // std::string filename_stem(p.stem().string());
+    // std::string output_filename = filename_stem + ".lexed";
+    // std::ofstream output_file(output_filename);
+    // Adapter lexer{file, output_file};
+    // test(lexer, output_file);
+    // file.close();
 
     CLI::App app{"etac"};
 
@@ -96,6 +96,24 @@ int main(int argc, char **argv) {
     app.add_option("src_files", src_files, "Source files (.eta)")->expected(-1);
 
     CLI11_PARSE(app, argc, argv);
+
+    if (lex == true) {
+        for (std::string source_file : src_files) {
+            if (!source_file.ends_with(".eta"))
+                continue;
+
+            std::filesystem::path src_path(source_file);
+            
+            // TODO:
+            // - create filesystem path to the specified location by -D
+            // - create a file handle for the source_file
+            // - lex the file handle at the target path
+
+            // we lex the file here
+            // -> lexer output
+            // write to dir_path/{source_file.name}.lexed
+        }
+    }
 
     // Invoking etac without any source files should also print a synopsis.
     if (argc == 1) {
