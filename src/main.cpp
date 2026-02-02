@@ -1,78 +1,73 @@
+#include "CLI11.hpp"
+#include "adapter.hpp"
+#include <FlexLexer.h>
+#include <filesystem>
 #include <iostream>
 #include <string>
 #include <vector>
-#include <FlexLexer.h>
-#include "CLI11.hpp"
-#include "adapter.hpp"
-#include <filesystem>
-
 
 // Standard input lexer
 // This is for testing purposes only
-void test(Adapter& lexer, std::ostream& output = std::cout) {
+void test(Adapter &lexer, std::ostream &output = std::cout) {
     // TODO:
     TokenType token = lexer.next();
 
     std::string token_type = "";
     while (token != END) {
-
-      switch (token) {
+        switch (token) {
         case IDENT:
-          token_type = "identifier";
-          break;
+            token_type = "id ";
+            break;
         case CHAR:
-          token_type = "character";
-          break;
+            token_type = "character ";
+            break;
         case STRING:
-          token_type = "string";
-          break;
+            token_type = "string ";
+            break;
         case INTEGER:
-          token_type = "integer";
-          break;
+            token_type = "integer ";
+            break;
         case SYMBOL:
-          token_type = "symbol";
-          break;
+            token_type = "";
+            break;
         case KEYWORD:
-          token_type = "keyword";
-          break;
+            token_type = "";
+            break;
         default:
-          token_type = "";
-          break;
-      }
-      
-      output << lexer.value.get_row() << ":" << lexer.value.get_col() 
-      << " " << token_type 
-      << " "  << lexer.value.get_display() << std::endl;
-      // output << token_type << " \'" << lexer.value.get_display() << "\' at line " << lexer.value.get_row() << ", col " << lexer.value.get_col() << std::endl;
-      token = lexer.next();
+            token_type = "";
+            break;
+        }
+
+        output << lexer.value.get_row() << ":" << lexer.value.get_col() << " "
+               << token_type << lexer.value.get_display() << std::endl;
+        // output << token_type << " \'" << lexer.value.get_display() << "\' at
+        // line " << lexer.value.get_row() << ", col " << lexer.value.get_col()
+        // << std::endl;
+        token = lexer.next();
     }
 }
 
+int main(int argc, char **argv) {
 
-int main(int argc, char** argv) {  
-  
     // Adapter lexer;
 
     std::ifstream file;
     if (argc > 1) {
-      file.open(argv[1]);
+        file.open(argv[1]);
 
-      if (!file.is_open()) {
-        std::cerr << "Could not open file: " << argv[1] << std::endl;
-        return 1;
-      }
-    }
-    else {
+        if (!file.is_open()) {
+            std::cerr << "Could not open file: " << argv[1] << std::endl;
+            return 1;
+        }
+    } else {
         Adapter lexer;
         test(lexer);
         return 0;
     }
-    
+
     // I need to make an output file
     // Ignoring -D flag for now
     // std::ofstream output_file;
-
-
 
     // // Get filename using #include <filesystem> in C++17
     std::filesystem::path p(argv[1]);
@@ -83,10 +78,7 @@ int main(int argc, char** argv) {
     test(lexer, output_file);
     file.close();
 
-
-      CLI::App app{"etac"};
-
-
+    CLI::App app{"etac"};
 
     // Grace's Stuff
     argv = app.ensure_utf8(argv);
@@ -97,7 +89,8 @@ int main(int argc, char** argv) {
 
     // -D <path>: Specify where to place generated diagnostic files.
     std::string dir_path = ".";
-    app.add_option("-D", dir_path, "Specify where to place generated diagnostic files");
+    app.add_option("-D", dir_path,
+                   "Specify where to place generated diagnostic files");
 
     std::vector<std::string> src_files;
     app.add_option("src_files", src_files, "Source files (.eta)")->expected(-1);
