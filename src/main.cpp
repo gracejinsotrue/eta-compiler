@@ -96,7 +96,7 @@ int main(int argc, char **argv) {
     std::vector<std::string> src_files;
     app.add_option("src_files", src_files, "Source files (.eta)")
         ->needs(lex_flag)
-        ->required()
+        ->expected(-1)
         ->check(CLI::ExistingFile)
         ->each([](const std::string& path){ //anonymous function
             if (std::filesystem::path(path).extension() != ".eta") {
