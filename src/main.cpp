@@ -40,7 +40,10 @@ void test(Adapter& lexer, std::ostream& output = std::cout) {
           break;
       }
       
-      output << token_type << " \'" << lexer.value.get_display() << "\' at line " << lexer.value.get_row() << ", col " << lexer.value.get_col() << std::endl;
+      output << lexer.value.get_row() << ":" << lexer.value.get_col() 
+      << " " << token_type 
+      << " "  << lexer.value.get_display() << std::endl;
+      // output << token_type << " \'" << lexer.value.get_display() << "\' at line " << lexer.value.get_row() << ", col " << lexer.value.get_col() << std::endl;
       token = lexer.next();
     }
 }
