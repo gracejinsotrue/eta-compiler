@@ -8,6 +8,8 @@
 #include <string>
 #include "adapter.hpp"
 #include "token.hpp"
+#include <cstdint>
+#include <format>
 
 uint32_t parse_codepoint(std::string_view lexeme) {
     auto hex = lexeme.substr(3, lexeme.size() - 4); // inside { }
@@ -61,7 +63,7 @@ std::string encode_utf8(uint32_t codepoint) {
 %}
 
 Newline       \n
-Whitespace    [ \t\f\r\n]
+Whitespace    [ \t\f\r]
 Letter        [a-zA-Z]
 Digit         [0-9]
 Identifier    {Letter}({Digit}|{Letter}|\_)*
