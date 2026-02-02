@@ -6,6 +6,8 @@
 %{
 #include <iostream>
 #include <string>
+#include <cstdint>
+#include <format>
 #include "adapter.hpp"
 #include "token.hpp"
 
