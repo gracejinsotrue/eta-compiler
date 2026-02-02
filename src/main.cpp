@@ -3,15 +3,43 @@
 #include "CLI11.hpp"
 #include "adapter.hpp"
 #include <FlexLexer.h>
+#include <string>
+#include <vector>
 
 int main(int argc, char **argv) {
-  Adapter lexer = Adapter();
+  CLI::App app{"etac"};
+
+  argv = app.ensure_utf8(argv);
+
+  // --lex: Generate output from lexical analysis.
+  bool lex = false;
+  app.add_flag("--lex", lex, "Generate output from lexical analysis");
+
+  // -D <path>: Specify where to place generated diagnostic files.
+  std::string dir_path = ".";
+  app.add_option("-D", dir_path,
+                 "Specify where to place generated diagnostic files");
+
+  std::vector<std::string> src_files;
+  app.add_option("src_files", src_files, "Source files (.eta)")->expected(-1);
+
+  CLI11_PARSE(app, argc, argv);
+
+  // Invoking etac without any source files should also print a synopsis.
+  if (argc == 1) {
+    std::cout << app.help() << std::endl;
+    return 0;
+  }
+
+  // TODO:
+
+  // Temporary: Access to lexer
+  Adapter lexer;
   TokenType token = lexer.next();
   std::string token_type = "";
   while (true) {
     if (token == END)
       break;
-
     switch (token) {
     case CHAR:
       token_type = "character";
@@ -38,18 +66,7 @@ int main(int argc, char **argv) {
       token_type = "";
       break;
     }
-    std::cout << token_type << " \'" << lexer.value.get_display() << "'"
-              << std::endl;
-    token = lexer.next();
+
+    return 0;
   }
-  return 0;
-
-  CLI::App app{"App description"};
-  argv = app.ensure_utf8(argv);
-
-  std::string filename = "default";
-  app.add_option("-f,--file", filename, "A help string");
-
-  CLI11_PARSE(app, argc, argv);
-  return 0;
 }
