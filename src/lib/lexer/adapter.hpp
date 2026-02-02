@@ -9,22 +9,21 @@
 
 #include <string>
 
-
-
 class Adapter : public yyFlexLexer {
-public:
+  public:
     Adapter() {}
-    
+
     int lineNumber() const { return currentLine; }
     int column() const { return currentColumn; }
-    
+
     int currentLine = 1;
     int currentColumn = 1;
-    
+
     TokenValue value;
 
     TokenType next();
-private:
+
+  private:
     // This is the raw scanner function Flex generates
     int yylex() override;
 };
