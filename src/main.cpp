@@ -49,51 +49,62 @@ void test(Adapter &lexer, std::ostream &output = std::cout) {
 
 int main(int argc, char **argv) {
 
-    // Adapter lexer;
+    // // Adapter lexer;
 
-    std::ifstream file;
-    if (argc > 1) {
-        file.open(argv[1]);
+    // std::ifstream file;
+    // if (argc > 1) {
+    //     file.open(argv[1]);
 
-        if (!file.is_open()) {
-            std::cerr << "Could not open file: " << argv[1] << std::endl;
-            return 1;
-        }
-    } else {
-        Adapter lexer;
-        test(lexer);
-        return 0;
-    }
+    //     if (!file.is_open()) {
+    //         std::cerr << "Could not open file: " << argv[1] << std::endl;
+    //         return 1;
+    //     }
+    // } else {
+    //     Adapter lexer;
+    //     test(lexer);
+    //     return 0;
+    // }
 
-    // I need to make an output file
-    // Ignoring -D flag for now
-    // std::ofstream output_file;
+    // // I need to make an output file
+    // // Ignoring -D flag for now
+    // // std::ofstream output_file;
 
-    // // Get filename using #include <filesystem> in C++17
-    std::filesystem::path p(argv[1]);
-    std::string filename_stem(p.stem().string());
-    std::string output_filename = filename_stem + ".lexed";
-    std::ofstream output_file(output_filename);
-    Adapter lexer{file, output_file};
-    test(lexer, output_file);
-    file.close();
+    // // // Get filename using #include <filesystem> in C++17
+    // std::filesystem::path p(argv[1]);
+    // std::string filename_stem(p.stem().string());
+    // std::string output_filename = filename_stem + ".lexed";
+    // std::ofstream output_file(output_filename);
+    // Adapter lexer{file, output_file};
+    // test(lexer, output_file);
+    // file.close();
 
     CLI::App app{"etac"};
 
-    // Grace's Stuff
     argv = app.ensure_utf8(argv);
+    app.positionals_at_end(true);
 
     // --lex: Generate output from lexical analysis.
     bool lex = false;
-    app.add_flag("--lex", lex, "Generate output from lexical analysis");
+    auto* lex_flag = app.add_flag("--lex", lex, "Generate output from lexical analysis"); //no need to delete this pointer ourselves as CLI::App app deletes it.
 
     // -D <path>: Specify where to place generated diagnostic files.
     std::string dir_path = ".";
-    app.add_option("-D", dir_path,
-                   "Specify where to place generated diagnostic files");
+    app.add_option("-D", dir_path, "Specify where to place generated diagnostic files")
+        ->check(CLI::ExistingDirectory);
 
+    // Source files, required to be at the end of the command. Available only if --lex flag is on.
     std::vector<std::string> src_files;
-    app.add_option("src_files", src_files, "Source files (.eta)")->expected(-1);
+    app.add_option("src_files", src_files, "Source files (.eta)")
+        ->needs(lex_flag)
+        ->required()
+        ->check(CLI::ExistingFile)
+        ->each([](const std::string& path){ //anonymous function
+            if (std::filesystem::path(path).extension() != ".eta") {
+                throw CLI::ValidationError{"Source file must end with .eta"};
+            } else {
+                return path;
+            }
+        });
 
     CLI11_PARSE(app, argc, argv);
 
@@ -102,4 +113,20 @@ int main(int argc, char **argv) {
         std::cout << app.help() << std::endl;
         return 0;
     }
+
+
+    /**
+     * 
+     * Possible combinations
+     * 
+     * Expected:
+     * ./etac --lex -D <output_directory> <source_files>
+     * 
+     * Illegal: (should print help message)
+     * ./etac
+     * ./etac --lex
+     * ./etac --lex <blah> -D <blah>
+     * ./etac --lex -D <not_directory>
+     * etc.
+     */
 }
