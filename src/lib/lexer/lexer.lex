@@ -8,12 +8,51 @@
 #include <string>
 #include "adapter.hpp"
 #include "token.hpp"
+
+uint32_t parse_codepoint(std::string_view lexeme) {
+    auto hex = lexeme.substr(3, lexeme.size() - 4); // inside { }
+    uint32_t codepoint = 0;
+    for (char c : hex) {
+        codepoint <<= 4;
+        if ('0' <= c && c <= '9') codepoint |= c - '0';
+        else if ('a' <= c && c <= 'f') codepoint |= c - 'a' + 10;
+        else if ('A' <= c && c <= 'F') codepoint |= c - 'A' + 10;
+    }
+
+    return codepoint;
+}
+
+bool is_valid_scalar(uint32_t codepoint) {
+    return codepoint <= 0x10FFFF && !(codepoint >= 0xD800 && codepoint <= 0xDFFF);
+}
+
+std::string encode_utf8(uint32_t codepoint) {
+    std::string out;
+
+    if (codepoint <= 0x7F) {
+        out.push_back(static_cast<char>(codepoint));
+    } else if (codepoint <= 0x7FF) {
+        out.push_back(static_cast<char>(0xC0 | (codepoint >> 6)));
+        out.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+    } else if (codepoint <= 0xFFFF) {
+        out.push_back(static_cast<char>(0xE0 | (codepoint >> 12)));
+        out.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+    } else {
+        out.push_back(static_cast<char>(0xF0 | (codepoint >> 18)));
+        out.push_back(static_cast<char>(0x80 | ((codepoint >> 12) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+    }
+
+    return out;
+}
 %}
 
 Whitespace    [ \t\f\r\n]
 Letter        [a-zA-Z]
 Digit         [0-9]
-Identifier    {Letter}({Digit}|{Letter}|_)*
+Identifier    {Letter}({Digit}|{Letter}|\_)*
 Integer       0|[1-9]{Digit}*
 Keyword       use|if|while|else|length|int|bool|true|false|_
 Symbol        \+|\-|\*|\*>>|\/|\%|&|\||\!|=|==|!=|<|<=|>|>=|\(|\)|\[|\]|\{|\}|\:|\;|\,
@@ -23,53 +62,163 @@ U2            [\xc2-\xdf]
 U3            [\xe0-\xef]
 U4            [\xf0-\xf4]
 UANY          {ASC}|{U2}{U}|{U3}{U}{U}|{U4}{U}{U}{U}
-Char          {UANY}|\\x\{[0-9a-fA-F]{1,6}\}|\\\\|\\n|\\'
+UnicodeLiteral \\x\{[0-9a-fA-F]{1,6}\}
+Char          {UANY}|{UnicodeLiteral}
 /* Char          ({Letter}|{Digit}|\\x\{[0-9a-fA-F]{1,6}\}|\\\\|\\n|\\') */
 CharLiteral   '{Char}'
-StringLiteral \"({Char}|\\\"|{Whitespace}|')*\"
+StringLiteral {Char}|{Whitespace}|'
 Comment       \/\/.*$
 
+%s CHAR_START
+%s CHAR_END
+%s STRING
 %%
 
-{Whitespace}  { /* ignore */ }
+<INITIAL>{Whitespace}  { /* ignore */ }
 
-{CharLiteral} {
-                std::string text = YYText();
-                value.text = text.substr(1, text.size() - 2);
-                return CHAR;
-              }
+<INITIAL>' {
+    value.reset();
+    BEGIN(CHAR_START);
+}
 
-{StringLiteral} {
-                std::string text = YYText();
-                value.text = text.substr(1, text.size() - 2);
-                return STRING;
-              }
+<INITIAL>\" {
+    value.reset();
+    BEGIN(STRING);
+}
 
-{Keyword}     {
-                value.text = YYText();
-                return KEYWORD;
-              }
+<CHAR_START>{
+    \\\\ {
+        value.set("\\");
+        BEGIN(CHAR_END);
+    }
 
-{Symbol}      {
-                value.text = YYText();
-                return SYMBOL;
-              }
+    \\n {
+        value.set("\n", "\\n");
+        BEGIN(CHAR_END);
+    }
 
-{Identifier}  { 
-                value.text = YYText();
-                return IDENT; 
-              }
+    \\' {
+        value.set("'");
+        BEGIN(CHAR_END);
+    }
 
+    \\0 {
+        value.set("\0", "\\0");
+        BEGIN(CHAR_END);
+    }
 
-{Integer}     { 
-                value.text = YYText();
-                return INTEGER; 
-              }
+    \\t {
+        value.set("\t", "\\t");
+        BEGIN(CHAR_END);
+    }
 
-{Comment}     { /* discard */ }
+    {UnicodeLiteral} {
+        auto codepoint = parse_codepoint(YYText());
+        if (!is_valid_scalar(codepoint)) {
+            value.set("invalid unicode codepoint");
+            return ERROR;
+        }
 
-.             { std::cerr << "Unknown: " << YYText() << std::endl; }
+        auto char_val = encode_utf8(codepoint);
+        if (!std::isprint(codepoint)) {
+            value.set(char_val, std::format("\\x{{{:02X}}}", codepoint));
+        } else {
+            value.set(encode_utf8(codepoint));
+        }
+        BEGIN(CHAR_END);
+    }
+
+    {Char} {
+        value.set(YYText());
+        BEGIN(CHAR_END);
+    }
+}
+
+<CHAR_END>{
+    ' {
+        BEGIN(INITIAL);
+        return CHAR;
+    }
+
+    . {
+        value.set("invalid character literal");
+        return ERROR;
+    }
+}
+
+<STRING>{
+    \\\\ {
+        value.append("\\");
+    }
+
+    \\n {
+        value.append("\n", "\\n");
+    }
+
+    \\\" {
+        value.append("\"");
+    }
+
+    \\0 {
+        value.append("\\0", "\\0");
+    }
+
+    \\t {
+        value.append("\t", "\\t");
+    }
+
+    {UnicodeLiteral} {
+        auto codepoint = parse_codepoint(YYText());
+        if (!is_valid_scalar(codepoint)) {
+            value.set("invalid unicode codepoint");
+            return ERROR;
+        }
+
+        auto char_val = encode_utf8(codepoint);
+        if (!std::isprint(codepoint)) {
+            value.append(char_val, std::format("\\x{{{:02X}}}", codepoint));
+        } else {
+            value.append(encode_utf8(codepoint));
+        }
+    }
+
+    {StringLiteral} {
+        value.append(YYText());
+    }
+
+    \" {
+        BEGIN(INITIAL);
+        return STRING;
+    }
+}
+
+<INITIAL>{Keyword} {
+    value.set(YYText());
+    return KEYWORD;
+}
+
+<INITIAL>{Symbol} {
+    value.set(YYText());
+    return SYMBOL;
+}
+
+<INITIAL>{Identifier} { 
+    value.set(YYText());
+    return IDENT; 
+}
+
+<INITIAL>{Integer} { 
+    value.set(YYText());
+    return INTEGER; 
+}
+
+<INITIAL>{Comment} { /* discard */ }
+
+. {
+    value.set(std::format("unknown token: {}", YYText()));
+    return ERROR;
+}
 
 %%
 
-/* No main here, it's in your main.cpp */
+/* No main here, it's in your main.codepointp */
