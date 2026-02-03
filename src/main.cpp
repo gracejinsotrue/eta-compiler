@@ -67,7 +67,7 @@ int main(int argc, char **argv) {
         ->needs(lex_flag)
         ->expected(-1)
         ->check(CLI::ExistingFile)
-        ->each([](const std::string& path){ //anonymous function
+        ->each([](const std::string& path) { //anonymous function
             if (std::filesystem::path(path).extension() != ".eta") {
                 throw CLI::ValidationError{"Source file must end with .eta"};
             } else {
@@ -84,7 +84,7 @@ int main(int argc, char **argv) {
 
     // Now process the files
     for (const auto& src_file : src_files) {
-        std::ifstream file(src_file);
+        std::ifstream file{src_file};
         
         if (!file.is_open()) {
             std::cerr << "Could not open file: " << src_file << std::endl;
@@ -92,7 +92,7 @@ int main(int argc, char **argv) {
         }
         
         // Create output filename
-        std::filesystem::path p(src_file);
+        std::filesystem::path p{src_file};
         std::string filename_stem = p.stem().string();
         std::string output_filename = (std::filesystem::path(dir_path) / (filename_stem + ".lexed")).string();
         
