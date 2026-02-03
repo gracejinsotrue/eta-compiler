@@ -38,6 +38,7 @@ void test(Adapter &lexer, std::ostream &output = std::cout) {
 
         output << lexer.value.get_row() << ":" << lexer.value.get_col() << " "
                << token_type << lexer.value.get_display() << std::endl;
+        if (token == ERROR) break;
         token = lexer.next();
     }
 }

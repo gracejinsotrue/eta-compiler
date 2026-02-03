@@ -55,20 +55,23 @@ std::string encode_utf8(uint32_t codepoint) {
    then advance the 'current' column by the length of the match.
 */
 #define YY_USER_ACTION \
-    /* std::cout<<"Text\""<<YYText()<<"\" at line "<<lineno()<<", col "<<current_column_<<std::endl; */ \
     start_column_ = current_column_; \
     current_column_ += yyleng; \
-    value.set_position(lineno(), current_column_); \
-    /* std::cout<<"line "<<lineno()<<", col "<<start_column_<<std::endl; */
+    /* Only update the TokenValue's position if we are starting a new token */ \
+    if (YY_START == INITIAL) { \
+        value.set_position(lineno(), start_column_ + 1); \
+    }
 %}
+
+
 
 Newline       \n
 Whitespace    [ \t\f\r]
 Letter        [a-zA-Z]
 Digit         [0-9]
-Identifier    {Letter}({Digit}|{Letter}|\_)*
+Identifier    {Letter}({Digit}|{Letter}|\_|')*
 Integer       0|[1-9]{Digit}*
-Keyword       use|if|while|else|length|int|bool|true|false
+Keyword       use|if|while|else|length|int|bool|true|false|return
 Symbol        \+|\-|\*|\*>>|\/|\%|&|\||\!|=|==|!=|<|<=|>|>=|\(|\)|\[|\]|\{|\}|\:|\;|\,|_
 ASC           [\x00-\x21\x23-\x26\x28-\x7E]
 U             [\x80-\xbf]
@@ -97,15 +100,26 @@ Comment       \/\/.*$
 
 <INITIAL>' {
     value.reset();
+    value.set_position(lineno(), start_column_ + 1);
     BEGIN(CHAR_START);
 }
 
 <INITIAL>\" {
     value.reset();
+    // Capture the column of the opening quote immediately
+    value.set_position(lineno(), start_column_ + 1);
     BEGIN(STRING);
 }
 
 <CHAR_START>{
+
+    /* Rule to catch the empty character literal error */
+    ' {
+        BEGIN(INITIAL);
+        value.set("error:empty character literal"); 
+        return ERROR;
+    }
+
     \\\\ {
         value.set("\\");
         BEGIN(CHAR_END);
@@ -134,7 +148,7 @@ Comment       \/\/.*$
     {UnicodeLiteral} {
         auto codepoint = parse_codepoint(YYText());
         if (!is_valid_scalar(codepoint)) {
-            value.set("invalid unicode codepoint");
+            value.set("error:invalid unicode codepoint");
             return ERROR;
         }
 
@@ -151,6 +165,13 @@ Comment       \/\/.*$
         value.set(YYText());
         BEGIN(CHAR_END);
     }
+
+    /*  Add a fallback for illegal characters inside the character literal */
+    .|\n {
+        BEGIN(INITIAL);
+        value.set("error:Invalid character constant");
+        return ERROR;
+    }
 }
 
 <CHAR_END>{
@@ -160,7 +181,7 @@ Comment       \/\/.*$
     }
 
     . {
-        value.set("invalid character literal");
+        value.set("error:invalid character literal");
         return ERROR;
     }
 }
@@ -189,7 +210,7 @@ Comment       \/\/.*$
     {UnicodeLiteral} {
         auto codepoint = parse_codepoint(YYText());
         if (!is_valid_scalar(codepoint)) {
-            value.set("invalid unicode codepoint");
+            value.set("error:invalid unicode codepoint");
             return ERROR;
         }
 
@@ -234,7 +255,7 @@ Comment       \/\/.*$
 <INITIAL>{Comment} { /* discard */ }
 
 . {
-    value.set(std::format("unknown token: {}", YYText()));
+    value.set(std::format("error:unknown token: {}", YYText()));
     return ERROR;
 }
 
