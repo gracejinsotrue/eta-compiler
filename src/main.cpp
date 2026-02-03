@@ -44,22 +44,6 @@ void test(Adapter &lexer, std::ostream &output = std::cout) {
 }
 
 
-
-
-/**
- * 
- * Possible combinations
- * 
- * Expected:
- * ./etac --lex -D <output_directory> <source_files>
- * 
- * Illegal: (should print help message)
- * ./etac
- * ./etac --lex
- * ./etac --lex <blah> -D <blah>
- * ./etac --lex -D <not_directory>
- * etc.
- */
 int main(int argc, char **argv) {
 
 
@@ -93,37 +77,10 @@ int main(int argc, char **argv) {
 
     CLI11_PARSE(app, argc, argv);
 
-    if (lex == true) {
-        for (std::string source_file : src_files) {
-            if (!source_file.ends_with(".eta"))
-                continue;
-
-            std::filesystem::path src_path(source_file);
-            
-            // TODO:
-            // - create filesystem path to the specified location by -D
-            // - create a file handle for the source_file
-            // - lex the file handle at the target path
-
-            // we lex the file here
-            // -> lexer output
-            // write to dir_path/{source_file.name}.lexed
-        }
-    }
-
-    // Invoking etac without any source files should also print a synopsis.
     if (argc == 1) {
         std::cout << app.help() << std::endl;
         return 0;
     }
-
-    // Reinforce: --lex flag must have source files
-    if (lex && src_files.empty()) {
-        std::cerr << "Error: --lex flag requires source files" << std::endl;
-        std::cout << app.help() << std::endl;
-        return 1;
-    }
-
 
     // Now process the files
     for (const auto& src_file : src_files) {
