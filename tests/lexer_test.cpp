@@ -36,11 +36,9 @@ bool run_test(const std::string& name, const std::string& input, const std::vect
 
     std::cout << "[TEST] " << std::left << std::setw(30) << name << " : ";
 
-    int actual_token_count = 0;
     for (size_t i = 0; i < expected.size(); ++i) {
         const auto& exp = expected[i];
         TokenType actual_type = lexer.next();
-        actual_token_count++;
         
         // 1. Check Token Type
         if (actual_type != exp.type) {
@@ -109,7 +107,7 @@ int main() {
         {IDENT, "b", 1, 7}
     });
 
-    // String Column Start (Fixes 1:12 vs 1:18 error)
+    // String Column Start
     execute("String Start Column", "s = \"Hello\"", {
         {IDENT, "s", 1, 1},
         {SYMBOL, "=", 1, 3},
@@ -128,6 +126,10 @@ int main() {
         {IDENT, "this", 1, 4}
     });
 
+    execute("Empty String", "\"\"", {
+        {STRING, "", 1, 1}
+    });
+
     // Multi-line Coordinate Tracking
     execute("Multi-line Tracking", "int x\nwhile true", {
         {KEYWORD, "int", 1, 1},
@@ -144,7 +146,7 @@ int main() {
         {ERROR, "error:invalid unicode codepoint", 1, 1}
     });
 
-    // Complex Case (from your prompt)
+    // Complex Case
     execute("Mixed Input", "x:bool = 4all", {
         {IDENT, "x", 1, 1},
         {SYMBOL, ":", 1, 2},
