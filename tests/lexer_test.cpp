@@ -1,0 +1,160 @@
+#include <iostream>
+#include <sstream>
+#include <vector>
+#include <string>
+#include <iomanip>
+#include "adapter.hpp"
+#include "token.hpp"
+
+// Structure to define what we expect from the lexer
+struct ExpectedToken {
+    TokenType type;
+    std::string display;
+    int line;
+    int col;
+};
+
+// Helper to convert TokenType to string for better error messages
+std::string to_string(TokenType t) {
+    switch (t) {
+        case END:     return "END";
+        case IDENT:   return "IDENT";
+        case CHAR:    return "CHAR";
+        case STRING:  return "STRING";
+        case INTEGER: return "INTEGER";
+        case SYMBOL:  return "SYMBOL";
+        case KEYWORD: return "KEYWORD";
+        case ERROR:   return "ERROR";
+        default:      return "UNKNOWN";
+    }
+}
+
+bool run_test(const std::string& name, const std::string& input, const std::vector<ExpectedToken>& expected) {
+    std::stringstream in(input);
+    std::stringstream dummy_out; // Lexer requires an ostream but we won't use it
+    Adapter lexer(in, dummy_out);
+
+    std::cout << "[TEST] " << std::left << std::setw(30) << name << " : ";
+
+    int actual_token_count = 0;
+    for (size_t i = 0; i < expected.size(); ++i) {
+        const auto& exp = expected[i];
+        TokenType actual_type = lexer.next();
+        actual_token_count++;
+        
+        // 1. Check Token Type
+        if (actual_type != exp.type) {
+            std::cout << "FAILED\n  Mismatch @ token " << i << ". Expected " << to_string(exp.type) 
+                      << ", got " << to_string(actual_type) << std::endl;
+            return false;
+        }
+
+        // 2. Check Display Value
+        if (lexer.value.get_display() != exp.display) {
+            std::cout << "FAILED\n  Value mismatch @ token " << i << ". Expected '" << exp.display 
+                      << "', got '" << lexer.value.get_display() << "'" << std::endl;
+            return false;
+        }
+
+        // 3. Check Position (Row:Col)
+        if (lexer.value.get_row() != exp.line || lexer.value.get_col() != exp.col) {
+            std::cout << "FAILED\n  Pos mismatch @ token " << i << ". Expected " << exp.line << ":" << exp.col 
+                      << ", got " << lexer.value.get_row() << ":" << lexer.value.get_col() << std::endl;
+            return false;
+        }
+
+        if (actual_type == ERROR && exp.type == ERROR) {
+            // Stop further checks on error token
+            std::cout << "PASSED" << std::endl;
+            return true;
+        }
+    }
+
+
+
+
+    // Ensure no trailing unexpected tokens
+    TokenType final_token = lexer.next();
+    if (final_token != END) {
+        std::cout << "FAILED\n  Extra unexpected token after expected sequence." << std::endl;
+        return false;
+    }
+
+    std::cout << "PASSED" << std::endl;
+    return true;
+}
+
+int main() {
+    int passed = 0;
+    int total = 0;
+
+    auto execute = [&](const std::string& name, const std::string& input, const std::vector<ExpectedToken>& expected) {
+        total++;
+        if (run_test(name, input, expected)) passed++;
+    };
+
+    std::cout << "--- Starting Eta Lexer In-Memory Suite ---\n" << std::endl;
+
+    // Keyword vs Identifier Priority
+    execute("Keyword Priority", "return use if", {
+        {KEYWORD, "return", 1, 1},
+        {KEYWORD, "use", 1, 8},
+        {KEYWORD, "if", 1, 12}
+    });
+
+    // High Multiplication Operator
+    execute("Special Operators", "a *>> b", {
+        {IDENT, "a", 1, 1},
+        {SYMBOL, "*>>", 1, 3},
+        {IDENT, "b", 1, 7}
+    });
+
+    // String Column Start (Fixes 1:12 vs 1:18 error)
+    execute("String Start Column", "s = \"Hello\"", {
+        {IDENT, "s", 1, 1},
+        {SYMBOL, "=", 1, 3},
+        {STRING, "Hello", 1, 5} 
+    });
+
+    // Character Literal with Escapes
+    execute("Char Escapes", "'\\n' '\\x{64}'", {
+        {CHAR, "\\n", 1, 1},
+        {CHAR, "d", 1, 6}
+    });
+
+    // Empty Char Literal (The infinite loop fix)
+    execute("Empty Char Error", "'' this", {
+        {ERROR, "error:empty character literal", 1, 1},
+        {IDENT, "this", 1, 4}
+    });
+
+    // Multi-line Coordinate Tracking
+    execute("Multi-line Tracking", "int x\nwhile true", {
+        {KEYWORD, "int", 1, 1},
+        {IDENT, "x", 1, 5},
+        {KEYWORD, "while", 2, 1},
+        {KEYWORD, "true", 2, 7}
+    });
+
+    // Unicode Boundaries
+    execute("Unicode Max Valid", "'\\x{10FFFF}'", {
+        {CHAR, "\\x{10FFFF}", 1, 1} 
+    });
+    execute("Unicode Invalid Surrogate", "'\\x{D800}'", {
+        {ERROR, "error:invalid unicode codepoint", 1, 1}
+    });
+
+    // Complex Case (from your prompt)
+    execute("Mixed Input", "x:bool = 4all", {
+        {IDENT, "x", 1, 1},
+        {SYMBOL, ":", 1, 2},
+        {KEYWORD, "bool", 1, 3},
+        {SYMBOL, "=", 1, 8},
+        {INTEGER, "4", 1, 10},
+        {IDENT, "all", 1, 11}
+    });
+
+    std::cout << "\n--- Summary: " << passed << " / " << total << " tests passed ---" << std::endl;
+    
+    return (passed == total) ? 0 : 1;
+}
