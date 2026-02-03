@@ -11,9 +11,9 @@ set(CMAKE_CXX_FLAGS "-Wall -g")
 
 add_library(CLI11 INTERFACE)
 target_include_directories(CLI11 INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}/vendor/CLI11
+    ${CMAKE_CURRENT_SOURCE_DIR}/nrr36/vendor/CLI11
 )
 
-add_subdirectory(src/lib)
-add_executable(etac src/main.cpp)
+add_subdirectory(nrr36/src/lib)
+add_executable(etac nrr36/src/main.cpp)
 target_link_libraries(etac PRIVATE CLI11 libeta)
