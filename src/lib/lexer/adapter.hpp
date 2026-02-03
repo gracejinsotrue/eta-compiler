@@ -12,7 +12,7 @@ public:
     /**
      * Attributes of a token currently being lexed.
      * Modified by Adapter::next().
-     * Side effect is defined in lexer.lex under #define YY_USER_ACTION
+     * Side effect is defined in lexer.lex under #define YY_USER_ACTION and each action.
      */
     TokenValue value;
 
