@@ -4,7 +4,7 @@ export CC=/usr/bin/gcc-13
 export CXX=/usr/bin/g++-13
 
 chmod +x ./cmake-init
-rm -rf build
-./cmake-init
-cmake --build build
-mv build/etac etac
+rm -rf test-build
+cmake -B test-build
+cmake --build test-build
+mv test-build/etac etac
