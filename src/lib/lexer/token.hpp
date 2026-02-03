@@ -7,30 +7,29 @@
 enum TokenType { END, IDENT, CHAR, STRING, INTEGER, SYMBOL, KEYWORD, ERROR };
 
 class TokenValue {
-  private:
-    std::string text;
-    std::string display_text;
+private:
+    std::string text_;
+    std::string display_text_;
     int row_;
     int col_;
-    
 
-  public:
+
+public:
     /** Reset the text and display text values of the current token */
     void reset() {
-        this->text = "";
-        this->display_text = "";
-        this->row_ = 0;
-        this->col_ = 0;
+        text_ = "";
+        display_text_ = "";
+        row_ = 0;
+        col_ = 0;
     }
 
     /** Set the text value, and optionally, display value, of the current
      * token
      */
-    void set(std::string text,
-             std::optional<std::string> display_text = std::nullopt) {
-        this->text = text;
-        this->display_text =
-            display_text.has_value() ? display_text.value() : text;
+    void set(std::string new_text,
+             std::optional<std::string> new_display_text = std::nullopt) {
+        text_ = new_text;
+        display_text_ = new_display_text.value_or(new_text);
     }
 
     /** Set the row and column of the current token */
@@ -39,24 +38,20 @@ class TokenValue {
         col_ = col;
     }
 
-    /** Append to the text value, and optionally, display value, of the current
-     * token
+    /** 
+     * Append to the text value, and optionally, display value, of the current token
      */
-    void append(std::string text,
-                std::optional<std::string> display_text = std::nullopt) {
-        this->text += text;
-        if (display_text.has_value()) {
-            this->display_text.append(display_text.value());
-        } else {
-            this->display_text.append(text);
-        }
+    void append(std::string new_text,
+                std::optional<std::string> new_display_text = std::nullopt) {
+        text_ += new_text;
+        display_text_.append(new_display_text.value_or(new_text));
     }
 
     /** Get the displayable value of the current token */
-    std::string get_display() { return display_text; }
+    std::string get_display() { return display_text_; }
 
     /** Get the raw text value of the current token */
-    std::string get_raw() { return text; }
+    std::string get_raw() { return text_; }
 
     /** Get the row of the current token */
     int get_row() { return row_; }
