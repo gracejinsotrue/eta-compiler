@@ -8,15 +8,28 @@
 #endif
 
 class Adapter : public yyFlexLexer {
-  public:
+public:
+    /**
+     * Attributes of a token currently being lexed.
+     * Modified by Adapter::next().
+     * Side effect is defined in lexer.lex under #define YY_USER_ACTION
+     */
     TokenValue value;
 
-    Adapter(); // Call if reading from stdin/terminal
+    /**
+     * Default constructor whose input output streams are std::cin std::cout.
+     */
+    Adapter();
 
-    Adapter(std::istream& stream, std::ostream& output = std::cout); // Call if reading from an existing stream/file
+    /**
+     * Constructs a lexer that reads from [stream] and writes to [output].
+     * The default [output] is std::cout.
+     */
+    Adapter(std::istream& stream, std::ostream& output = std::cout);
     
     /**
      * Advances the lexer by one step and returns a token type.
+     * Modifies this->value.
      */
     TokenType next();
 
@@ -24,8 +37,7 @@ class Adapter : public yyFlexLexer {
     int get_current_column() const { return current_column_; }
 
 
-  private:
-    // This is the raw scanner function Flex generates
+private:
     int yylex() override;
     int start_column_;
     int current_line_;
