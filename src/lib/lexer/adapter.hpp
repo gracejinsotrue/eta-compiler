@@ -8,17 +8,28 @@
 #endif
 
 class Adapter : public yyFlexLexer {
-private:
+  private:
     int yylex() override;
     int start_column_;
     int current_line_;
     int current_column_;
 
-public:
+    // Parses a Unicode codepoint from a Unicode literal lexeme of the form
+    // \x{XXXXXX}
+    uint32_t parse_codepoint(std::string_view lexeme);
+
+    // Checks if a Unicode codepoint is a valid scalar value
+    bool is_valid_scalar(uint32_t codepoint);
+
+    // Encodes a Unicode codepoint into a UTF-8 string
+    std::string encode_utf8(uint32_t codepoint);
+
+  public:
     /**
      * Attributes of a token currently being lexed.
      * Modified by Adapter::next().
-     * Side effect is defined in lexer.lex under #define YY_USER_ACTION and each action.
+     * Side effect is defined in lexer.lex under #define YY_USER_ACTION and each
+     * action.
      */
     TokenValue value;
 
@@ -31,8 +42,8 @@ public:
      * Constructs a lexer that reads from [stream] and writes to [output].
      * The default [output] is std::cout.
      */
-    Adapter(std::istream& stream, std::ostream& output = std::cout);
-    
+    Adapter(std::istream &stream, std::ostream &output = std::cout);
+
     /**
      * Advances the lexer by one step and returns a token type.
      * Modifies this->value.
@@ -45,10 +56,10 @@ public:
     int get_current_line() const { return current_line_; }
 
     /**
-     * Returns the current column position (character offset) on the current line.
+     * Returns the current column position (character offset) on the current
+     * line.
      */
     int get_current_column() const { return current_column_; }
-
 };
 
 #endif

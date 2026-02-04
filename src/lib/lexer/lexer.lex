@@ -8,9 +8,8 @@
 #include <string>
 #include "adapter.hpp"
 #include "token.hpp"
-#include "lexer_utils.hpp"
-#include <cstdint>
 #include <format>
+#include <limits>
 
 /* YY_USER_ACTION is called before every rule's action code.
    We save the 'current' column as the 'start' of the token,
@@ -111,7 +110,7 @@ Comment       \/\/.*$
         }
 
         auto char_val = encode_utf8(codepoint);
-        if (!std::isprint(codepoint)) {
+        if (codepoint > std::numeric_limits<unsigned char>::max() || !std::isprint(codepoint)) {
             value.set(char_val, std::format("\\x{{{:02X}}}", codepoint));
         } else {
             value.set(encode_utf8(codepoint));
@@ -208,7 +207,7 @@ Comment       \/\/.*$
         }
 
         auto char_val = encode_utf8(codepoint);
-        if (!std::isprint(codepoint)) {
+        if (codepoint > std::numeric_limits<unsigned char>::max() || !std::isprint(codepoint)) {
             value.append(char_val, std::format("\\x{{{:02X}}}", codepoint));
         } else {
             value.append(encode_utf8(codepoint));

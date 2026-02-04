@@ -13,7 +13,6 @@ flex_target(
 
 add_library(lexer 
     adapter.cpp 
-    lexer_utils.cpp
     ${FLEX_lexer_OUTPUTS} 
 )
 
