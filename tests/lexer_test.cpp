@@ -237,6 +237,37 @@ int main() {
     });
 
 
+    // Verifies that strings are forbidden from spanning multiple lines
+    execute("Multi-line String Error", "\"Hello\nWorld\"", {
+        {ERROR, "error:string literal spans multiple lines", 1, 1}
+    });
+
+    execute("Multi-line Char Error", "\'\n\'", {
+        {ERROR, "error:Invalid character constant", 1, 1}
+    });
+
+    // Verifies that unclosed strings at the end of the file are caught
+    execute("Unexpected EOD: String", "\"Hello", {
+        {ERROR, "error:unclosed string literal", 1, 1}
+    });
+
+    // Verifies that unclosed character literals at the end of the file are caught
+    execute("Unexpected EOD: Char", "'a", {
+        {ERROR, "error:unclosed character literal", 1, 1}
+    });
+
+    // Verifies that comments (//) are treated as literal text inside strings
+    execute("Comment Inside String", "\"// No Han Solo\"", {
+        {STRING, "// No Han Solo", 1, 1}
+    });
+
+    // Verifies the corrected diagnostic output for internal escaped quotes
+    // The internal \" is displayed as just "
+    execute("Complex String Escapes", "\"Tab\\tNull\\0Quote\\\"//\"", {
+        {STRING, "Tab\\tNull\\0Quote\"//", 1, 1}
+    });
+
+
     std::cout << "\n--- Summary: " << passed << " / " << total << " tests passed ---" << std::endl;
     
     return (passed == total) ? 0 : 1;
