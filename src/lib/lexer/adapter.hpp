@@ -1,4 +1,5 @@
 #include "token.hpp"
+#include <cstdint>
 
 #ifndef CPPLEXER_H
 #define CPPLEXER_H
