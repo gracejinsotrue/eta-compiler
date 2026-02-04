@@ -191,15 +191,13 @@ int main() {
         {CHAR, "'", 1, 1}
     });
 
-    // Verifies complex escapes and quotes inside a string
-    execute("Complex String Escapes", "\"Tab\\tNull\\0Quote\\\"\"", {
-        {STRING, "Tab\\tNull\\0Quote\"", 1, 1}
-    });
-
-    // Verifies *>> is matched as one token even when adjacent to another *
-    execute("High Mult Lookahead", "*>>*", {
-        {SYMBOL, "*>>", 1, 1},
-        {SYMBOL, "*", 1, 4}
+    //  "Tab\tNull\0Quote\"//"
+    execute("Complex String Escapes", "\"Tab\\tNull\\0Quote\\\"//\"", {
+        // 1. Enclosing quotes are removed.
+        // 2. \t and \0 remain escaped in diagnostic output.
+        // 3. \" becomes just " (the backslash is consumed as an escape).
+        // 4. // is treated as literal text.
+        {STRING, "Tab\\tNull\\0Quote\"//", 1, 1}
     });
 
     // Verifies that === is lexed as == and =

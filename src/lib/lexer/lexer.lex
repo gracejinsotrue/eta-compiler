@@ -142,9 +142,44 @@ Comment       \/\/.*$
         value.set("error:invalid character literal");
         return ERROR;
     }
+    (.|\n) { 
+        BEGIN(INITIAL);
+        if (YYText()[0] == '\n') current_column_ = 0;
+        value.set("error:invalid character literal");
+        return ERROR;
+    }
 }
 
+
+<CHAR_START><<EOF>> {
+    BEGIN(INITIAL);
+    value.set("error:unclosed character literal");
+    return ERROR;
+}
+
+<CHAR_END><<EOF>> {
+    BEGIN(INITIAL);
+    value.set("error:unclosed character literal");
+    return ERROR;
+}
+
+<STRING><<EOF>> {
+    BEGIN(INITIAL);
+    value.set("error:unclosed string literal");
+    return ERROR;
+}
+
+
 <STRING>{
+
+    /* Rule to fail if string spans multiple lines */
+    \n {
+        BEGIN(INITIAL);
+        current_column_ = 0;
+        value.set("error:string literal spans multiple lines");
+        return ERROR;
+    }
+    
     \\\\ {
         value.append("\\");
     }
