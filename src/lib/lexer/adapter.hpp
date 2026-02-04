@@ -17,13 +17,13 @@ class Adapter : public yyFlexLexer {
 
     // Parses a Unicode codepoint from a Unicode literal lexeme of the form
     // \x{XXXXXX}
-    uint32_t parse_codepoint(std::string_view lexeme);
+    const uint32_t parse_codepoint(std::string lexeme) const;
 
     // Checks if a Unicode codepoint is a valid scalar value
-    bool is_valid_scalar(uint32_t codepoint);
+    const bool is_valid_scalar(uint32_t codepoint) const;
 
     // Encodes a Unicode codepoint into a UTF-8 string
-    std::string encode_utf8(uint32_t codepoint);
+    const std::string encode_utf8(uint32_t codepoint) const;
 
   public:
     /**
