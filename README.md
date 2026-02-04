@@ -13,7 +13,7 @@ The project is built with CMake.
 1. install docker
 2. start the docker daemon
 3. `docker build -t custom-compiler .`
-4. `docker run -it -v "$PWD:/home/student/shared" custom-compiler"`
+4. `docker run -it --name compiler-test -v "$PWD:/home/student/shared" custom-compiler"`
 
 #### To run this on Apple Silicon:
 1. install docker (brew install --cask docker)
@@ -24,9 +24,12 @@ The project is built with CMake.
 ### Executing Eta Compiler:
 1. Go the the project directory (/home/student/shared)
 2. Execute the following commands:
-`./cmake-init`
+`cmake -B build`
 `cmake --build build`
-3. To run lexer on .eta files, execute the following
+3. Change the execution permission for scripts
+`chmod +x ./etac-build`
+`chmod +x ./run-tests`
+4. To run lexer on .eta files, execute the following
 `./build/etac --lex <source_files>`
 This generates output files .lexed with the same name as input files, under the root directory.
 To specify an output directory, supply -D <path> command, where path is relative to the root.
