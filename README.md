@@ -1,6 +1,6 @@
 ### Run Instructions
 
-#### To run this image on something that isn't an M1:
+#### To run this image on something that isn't an M1+:
 1. install docker
 2. start the docker daemon
 3. `docker build -t custom-compiler .`

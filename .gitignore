@@ -6,6 +6,8 @@ lex.yy.cc
 .cache
 build
 .vscode
+test-build
+test-folder
 
 etac
 **/lexer/lexer.cpp

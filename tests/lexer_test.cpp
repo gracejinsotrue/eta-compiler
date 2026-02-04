@@ -116,11 +116,11 @@ int main() {
 
     // Character Literal with Escapes
     execute("Char Escapes", "'\\n' '\\x{64}'", {
-        {CHAR, "\\n", 1, 1},
-        {CHAR, "d", 1, 6}
+        {CHAR, "\\n", 1, 1}, // \n
+        {CHAR, "d", 1, 6} // \x{64} -> d
     });
 
-    // Empty Char Literal (The infinite loop fix)
+    // Empty Char Literal
     execute("Empty Char Error", "'' this", {
         {ERROR, "error:empty character literal", 1, 1},
         {IDENT, "this", 1, 4}
@@ -139,10 +139,30 @@ int main() {
     });
 
     // Unicode Boundaries
-    execute("Unicode Max Valid", "'\\x{10FFFF}'", {
+    execute("Char: Unicode Max Valid", "'\\x{10FFFF}'", {
         {CHAR, "\\x{10FFFF}", 1, 1} 
     });
-    execute("Unicode Invalid Surrogate", "'\\x{D800}'", {
+    execute("Char: Unicode Min Valid", "'\\x{0}'", {
+        {CHAR, "\\x{00}", 1, 1} 
+    });
+    execute("Char: Unicode Smallest Invalid", "'\\x{110000}'", {
+        {ERROR, "error:invalid unicode codepoint", 1, 1},
+    });
+    execute("Char: Unicode Invalid Surrogate", "'\\x{D800}'", {
+        {ERROR, "error:invalid unicode codepoint", 1, 1}
+    });
+
+
+    execute("String: Unicode Max Valid", "\"\\x{10FFFF}\"", {
+        {STRING, "\\x{10FFFF}", 1, 1} 
+    });
+    execute("String: Unicode Min Valid", "\"\\x{0}\"", {
+        {STRING, "\\x{00}", 1, 1} 
+    });
+    execute("String: Unicode Smallest Invalid", "\"\\x{110000}\"", {
+        {ERROR, "error:invalid unicode codepoint", 1, 1},
+    });
+    execute("String: Unicode Invalid Surrogate", "\"\\x{D800}\"", {
         {ERROR, "error:invalid unicode codepoint", 1, 1}
     });
 
@@ -155,6 +175,69 @@ int main() {
         {INTEGER, "4", 1, 10},
         {IDENT, "all", 1, 11}
     });
+
+
+    // --- Additional String & Char Escape Tests ---
+    
+    // Verifies the \t, \0, and \\ escapes missing from the harness
+    execute("Uncommon Char Escapes", "'\\t' '\\0' '\\\\'", {
+        {CHAR, "\\t", 1, 1},
+        {CHAR, "\\0", 1, 6},
+        {CHAR, "\\", 1, 11}
+    });
+
+    // Verifies escaped single quote inside a character literal
+    execute("Escaped Quote Char", "'\\''", {
+        {CHAR, "'", 1, 1}
+    });
+
+    // Verifies complex escapes and quotes inside a string
+    execute("Complex String Escapes", "\"Tab\\tNull\\0Quote\\\"\"", {
+        {STRING, "Tab\\tNull\\0Quote\"", 1, 1}
+    });
+
+    // Verifies *>> is matched as one token even when adjacent to another *
+    execute("High Mult Lookahead", "*>>*", {
+        {SYMBOL, "*>>", 1, 1},
+        {SYMBOL, "*", 1, 4}
+    });
+
+    // Verifies that === is lexed as == and =
+    execute("Greedy Equals Munch", "===", {
+        {SYMBOL, "==", 1, 1},
+        {SYMBOL, "=", 1, 3}
+    });
+
+    // Verifies that leading zeros split into individual '0' integers (No Octal)
+    execute("Leading Zero Split", "007", {
+        {INTEGER, "0", 1, 1},
+        {INTEGER, "0", 1, 2},
+        {INTEGER, "7", 1, 3}
+    });
+
+    // Verifies columns reset correctly after a comment and a newline
+    execute("Comment and Newline Reset", "x // comment\ny", {
+        {IDENT, "x", 1, 1},
+        {IDENT, "y", 2, 1}
+    });
+
+    // The first two backslashes form a single escaped backslash; the quote terminates the string
+    execute("String Escape: Backslash before Quote", "\"\\\\\"", {
+        {STRING, "\\", 1, 1}
+    });
+
+    // Verifies that \" is treated as a literal quote and does not end the string
+    execute("String Escape: Escaped Quote", "\"A\\\"B\"", {
+        {STRING, "A\"B", 1, 1}
+    });
+
+    // Ensure \r (carriage return) or \f (form feed) do not break column counts
+    execute("Layout: Non-standard Whitespace", "x\ry\fz", {
+        {IDENT, "x", 1, 1},
+        {IDENT, "y", 1, 3},
+        {IDENT, "z", 1, 5}
+    });
+
 
     std::cout << "\n--- Summary: " << passed << " / " << total << " tests passed ---" << std::endl;
     
