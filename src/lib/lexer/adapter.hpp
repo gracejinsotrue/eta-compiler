@@ -8,6 +8,12 @@
 #endif
 
 class Adapter : public yyFlexLexer {
+private:
+    int yylex() override;
+    int start_column_;
+    int current_line_;
+    int current_column_;
+
 public:
     /**
      * Attributes of a token currently being lexed.
@@ -33,15 +39,16 @@ public:
      */
     TokenType next();
 
+    /**
+     * Returns the current line number in the source text.
+     */
     int get_current_line() const { return current_line_; }
+
+    /**
+     * Returns the current column position (character offset) on the current line.
+     */
     int get_current_column() const { return current_column_; }
 
-
-private:
-    int yylex() override;
-    int start_column_;
-    int current_line_;
-    int current_column_;
 };
 
 #endif

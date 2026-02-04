@@ -6,7 +6,6 @@ project(
 )
 
 set(CMAKE_CXX_STANDARD 23)
-# set(CMAKE_CXX_FLAGS "-Wall -O3")
 set(CMAKE_CXX_FLAGS "-Wall -g")
 
 enable_testing()

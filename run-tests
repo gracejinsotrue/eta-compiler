@@ -1,0 +1,7 @@
+#!/bin/sh
+
+rm -rf build
+./cmake-init
+cmake --build build
+cd build/tests
+./lexer_test

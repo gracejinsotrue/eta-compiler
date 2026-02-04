@@ -7,7 +7,7 @@
 #include <vector>
 
 
-void test(Adapter &lexer, std::ostream &output = std::cout) {
+void run_lexer(Adapter &lexer, std::ostream &output = std::cout) {
     TokenType token = lexer.next();
 
     std::string token_type = "";
@@ -54,7 +54,8 @@ int main(int argc, char **argv) {
 
     // --lex: Generate output from lexical analysis.
     bool lex = false;
-    auto* lex_flag = app.add_flag("--lex", lex, "Generate output from lexical analysis"); //no need to delete this pointer ourselves as CLI::App app deletes it.
+    // No need to delete this pointer ourselves as CLI::App app deletes it.
+    auto* lex_flag = app.add_flag("--lex", lex, "Generate output from lexical analysis"); 
 
     // -D <path>: Specify where to place generated diagnostic files.
     std::string dir_path = ".";
@@ -104,7 +105,7 @@ int main(int argc, char **argv) {
         }
         
         Adapter lexer{file, output_file};
-        test(lexer, output_file);
+        run_lexer(lexer, output_file);
         
         file.close();
         output_file.close();

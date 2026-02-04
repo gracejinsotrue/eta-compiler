@@ -11,6 +11,13 @@ flex_target(
     DEFINES_FILE "${LEXER_HDR}"
 )
 
-add_library(lexer adapter.cpp lexer.cpp)
+add_library(lexer 
+    adapter.cpp 
+    lexer_utils.cpp
+    ${FLEX_lexer_OUTPUTS} 
+)
 
-target_include_directories(lexer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(lexer PUBLIC 
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_BINARY_DIR}
+)
