@@ -110,10 +110,11 @@ Comment       \/\/.*$
         }
 
         auto char_val = encode_utf8(codepoint);
-        if (codepoint > std::numeric_limits<unsigned char>::max() || !std::isprint(codepoint)) {
-            value.set(char_val, std::format("\\x{{{:02X}}}", codepoint));
+        if (codepoint > std::numeric_limits<uint8_t>::max() ||
+            !std::isprint(codepoint)) {
+            value.append(char_val, std::format("\\x{{{:02X}}}", codepoint));
         } else {
-            value.set(encode_utf8(codepoint));
+            value.append(encode_utf8(codepoint));
         }
         BEGIN(CHAR_END);
     }
@@ -207,7 +208,8 @@ Comment       \/\/.*$
         }
 
         auto char_val = encode_utf8(codepoint);
-        if (codepoint > std::numeric_limits<unsigned char>::max() || !std::isprint(codepoint)) {
+        if (codepoint > std::numeric_limits<uint8_t>::max() ||
+            !std::isprint(codepoint)) {
             value.append(char_val, std::format("\\x{{{:02X}}}", codepoint));
         } else {
             value.append(encode_utf8(codepoint));
