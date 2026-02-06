@@ -1,5 +1,6 @@
 #!/bin/sh
 
+# Builds the program and runs unit tests stored in ./tests
 rm -rf build
 ./cmake-init
 cmake --build build
