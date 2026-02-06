@@ -20,7 +20,8 @@
     current_column_ += yyleng; \
     /* Only update the TokenValue's position if we are starting a new token */ \
     if (YY_START == INITIAL) { \
-        value.set_position(lineno(), start_column_ + 1); \
+        token.set_row(lineno()); \
+        token.set_col(start_column_ + 1); \
     }
 %}
 
@@ -56,15 +57,17 @@ Comment       \/\/.*$
 }
 
 <INITIAL>' {
-    value.reset();
-    value.set_position(lineno(), start_column_ + 1);
+    token.reset();
+    token.set_row(lineno());
+    token.set_col(start_column_ + 1);
     BEGIN(CHAR_START);
 }
 
 <INITIAL>\" {
-    value.reset();
+    token.reset();
     // Capture the column of the opening quote immediately
-    value.set_position(lineno(), start_column_ + 1);
+    token.set_row(lineno());
+    token.set_col(start_column_ + 1);
     BEGIN(STRING);
 }
 
@@ -73,61 +76,61 @@ Comment       \/\/.*$
     /* Rule to catch the empty character literal error */
     ' {
         BEGIN(INITIAL);
-        value.set("error:empty character literal"); 
+        token.set_text("error:empty character literal"); 
         return ERROR;
     }
 
     \\\\ {
-        value.set("\\");
+        token.set_text("\\");
         BEGIN(CHAR_END);
     }
 
     \\n {
-        value.set("\n", "\\n");
+        token.set_text("\n", "\\n");
         BEGIN(CHAR_END);
     }
 
     \\' {
-        value.set("'");
+        token.set_text("'");
         BEGIN(CHAR_END);
     }
 
     \\0 {
-        value.set("\0", "\\0");
+        token.set_text("\0", "\\0");
         BEGIN(CHAR_END);
     }
 
     \\t {
-        value.set("\t", "\\t");
+        token.set_text("\t", "\\t");
         BEGIN(CHAR_END);
     }
 
     {UnicodeLiteral} {
         auto codepoint = parse_codepoint(YYText());
         if (!is_valid_scalar(codepoint)) {
-            value.set("error:invalid unicode codepoint");
+            token.set_text("error:invalid unicode codepoint");
             return ERROR;
         }
 
         auto char_val = encode_utf8(codepoint);
         if (codepoint > std::numeric_limits<uint8_t>::max() ||
             !std::isprint(codepoint)) {
-            value.append(char_val, std::format("\\x{{{:02X}}}", codepoint));
+            token.append_text(char_val, std::format("\\x{{{:02X}}}", codepoint));
         } else {
-            value.append(encode_utf8(codepoint));
+            token.append_text(encode_utf8(codepoint));
         }
         BEGIN(CHAR_END);
     }
 
     {Char} {
-        value.set(YYText());
+        token.set_text(YYText());
         BEGIN(CHAR_END);
     }
 
     /*  Add a fallback for illegal characters inside the character literal */
     .|\n {
         BEGIN(INITIAL);
-        value.set("error:Invalid character constant");
+        token.set_text("error:Invalid character constant");
         return ERROR;
     }
 }
@@ -139,13 +142,13 @@ Comment       \/\/.*$
     }
 
     . {
-        value.set("error:invalid character literal");
+        token.set_text("error:invalid character literal");
         return ERROR;
     }
     (.|\n) { 
         BEGIN(INITIAL);
         if (YYText()[0] == '\n') current_column_ = 0;
-        value.set("error:invalid character literal");
+        token.set_text("error:invalid character literal");
         return ERROR;
     }
 }
@@ -153,19 +156,19 @@ Comment       \/\/.*$
 
 <CHAR_START><<EOF>> {
     BEGIN(INITIAL);
-    value.set("error:unclosed character literal");
+    token.set_text("error:unclosed character literal");
     return ERROR;
 }
 
 <CHAR_END><<EOF>> {
     BEGIN(INITIAL);
-    value.set("error:unclosed character literal");
+    token.set_text("error:unclosed character literal");
     return ERROR;
 }
 
 <STRING><<EOF>> {
     BEGIN(INITIAL);
-    value.set("error:unclosed string literal");
+    token.set_text("error:unclosed string literal");
     return ERROR;
 }
 
@@ -176,48 +179,48 @@ Comment       \/\/.*$
     \n {
         BEGIN(INITIAL);
         current_column_ = 0;
-        value.set("error:string literal spans multiple lines");
+        token.set_text("error:string literal spans multiple lines");
         return ERROR;
     }
     
     \\\\ {
-        value.append("\\");
+        token.append_text("\\");
     }
 
     \\n {
-        value.append("\n", "\\n");
+        token.append_text("\n", "\\n");
     }
 
     \\\" {
-        value.append("\"");
+        token.append_text("\"");
     }
 
     \\0 {
-        value.append("\\0", "\\0");
+        token.append_text("\\0", "\\0");
     }
 
     \\t {
-        value.append("\t", "\\t");
+        token.append_text("\t", "\\t");
     }
 
     {UnicodeLiteral} {
         auto codepoint = parse_codepoint(YYText());
         if (!is_valid_scalar(codepoint)) {
-            value.set("error:invalid unicode codepoint");
+            token.set_text("error:invalid unicode codepoint");
             return ERROR;
         }
 
         auto char_val = encode_utf8(codepoint);
         if (codepoint > std::numeric_limits<uint8_t>::max() ||
             !std::isprint(codepoint)) {
-            value.append(char_val, std::format("\\x{{{:02X}}}", codepoint));
+            token.append_text(char_val, std::format("\\x{{{:02X}}}", codepoint));
         } else {
-            value.append(encode_utf8(codepoint));
+            token.append_text(encode_utf8(codepoint));
         }
     }
 
     {StringLiteral} {
-        value.append(YYText());
+        token.append_text(YYText());
     }
 
     \" {
@@ -227,29 +230,29 @@ Comment       \/\/.*$
 }
 
 <INITIAL>{Keyword} {
-    value.set(YYText());
+    token.set_text(YYText());
     return KEYWORD;
 }
 
 <INITIAL>{Symbol} {
-    value.set(YYText());
+    token.set_text(YYText());
     return SYMBOL;
 }
 
 <INITIAL>{Identifier} { 
-    value.set(YYText());
+    token.set_text(YYText());
     return IDENT; 
 }
 
 <INITIAL>{Integer} { 
-    value.set(YYText());
+    token.set_text(YYText());
     return INTEGER; 
 }
 
 <INITIAL>{Comment} { /* discard */ }
 
 . {
-    value.set(std::format("error:unknown token: {}", YYText()));
+    token.set_text(std::format("error:unknown token: {}", YYText()));
     return ERROR;
 }
 

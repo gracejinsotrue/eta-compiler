@@ -4,7 +4,11 @@
 #include <locale>
 #include <string>
 
-TokenType Adapter::next() { return static_cast<TokenType>(yylex()); }
+Token Adapter::next() { 
+    TokenType t = static_cast<TokenType>(yylex());
+    token.set_type(t); //Important
+    return token;
+}
 
 Adapter::Adapter() : yyFlexLexer(), current_line_(1), current_column_(0) {}
 

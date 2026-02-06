@@ -8,37 +8,10 @@
 
 
 void run_lexer(Adapter &lexer, std::ostream &output = std::cout) {
-    TokenType token = lexer.next();
-
-    std::string token_type = "";
-    while (token != END) {
-        switch (token) {
-        case IDENT:
-            token_type = "id ";
-            break;
-        case CHAR:
-            token_type = "character ";
-            break;
-        case STRING:
-            token_type = "string ";
-            break;
-        case INTEGER:
-            token_type = "integer ";
-            break;
-        case SYMBOL:
-            token_type = "";
-            break;
-        case KEYWORD:
-            token_type = "";
-            break;
-        default:
-            token_type = "";
-            break;
-        }
-
-        output << lexer.value.get_row() << ":" << lexer.value.get_col() << " "
-               << token_type << lexer.value.get_display() << std::endl;
-        if (token == ERROR) break;
+    Token token = lexer.next();
+    while (token.get_type() != END) {
+        output << token.to_string() << std::endl;
+        if (token.get_type() == ERROR) break;
         token = lexer.next();
     }
 }

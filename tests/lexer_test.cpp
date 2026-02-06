@@ -38,8 +38,9 @@ bool run_test(const std::string& name, const std::string& input, const std::vect
 
     for (size_t i = 0; i < expected.size(); ++i) {
         const auto& exp = expected[i];
-        TokenType actual_type = lexer.next();
-        
+        Token actual_token = lexer.next();
+        TokenType actual_type = actual_token.get_type();
+
         // 1. Check Token Type
         if (actual_type != exp.type) {
             std::cout << "FAILED\n  Mismatch @ token " << i << ". Expected " << to_string(exp.type) 
@@ -48,16 +49,16 @@ bool run_test(const std::string& name, const std::string& input, const std::vect
         }
 
         // 2. Check Display Value
-        if (lexer.value.get_display() != exp.display) {
+        if (actual_token.get_display_text() != exp.display) {
             std::cout << "FAILED\n  Value mismatch @ token " << i << ". Expected '" << exp.display 
-                      << "', got '" << lexer.value.get_display() << "'" << std::endl;
+                      << "', got '" << actual_token.get_display_text() << "'" << std::endl;
             return false;
         }
 
         // 3. Check Position (Row:Col)
-        if (lexer.value.get_row() != exp.line || lexer.value.get_col() != exp.col) {
+        if (actual_token.get_row() != exp.line || actual_token.get_col() != exp.col) {
             std::cout << "FAILED\n  Pos mismatch @ token " << i << ". Expected " << exp.line << ":" << exp.col 
-                      << ", got " << lexer.value.get_row() << ":" << lexer.value.get_col() << std::endl;
+                      << ", got " << actual_token.get_row() << ":" << actual_token.get_col() << std::endl;
             return false;
         }
 
@@ -72,8 +73,9 @@ bool run_test(const std::string& name, const std::string& input, const std::vect
 
 
     // Ensure no trailing unexpected tokens
-    TokenType final_token = lexer.next();
-    if (final_token != END) {
+    Token final_token = lexer.next();
+    TokenType final_token_type = final_token.get_type();
+    if (final_token_type != END) {
         std::cout << "FAILED\n  Extra unexpected token after expected sequence." << std::endl;
         return false;
     }
