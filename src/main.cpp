@@ -19,6 +19,7 @@ void run_lexer(Adapter &lexer, std::ostream &output = std::cout) {
 int main(int argc, char **argv) {
 
     // convert - sourcepath to --sourcepath for CLI11 b/c they want double dash
+    // todo: this might not be too deep and can get rid of it later.
     std::vector<std::string> args_storage;
     std::vector<char *> new_argv;
 
@@ -67,9 +68,7 @@ int main(int argc, char **argv) {
     // --lex flag is on.
     std::vector<std::string> src_files;
     app.add_option("src_files", src_files, "Source files (.eta or .eti)")
-        // ->needs(lex_flag, parse_flag) // needs at least one of these two
         ->expected(-1)
-        // ->check(CLI::ExistingFile)
         ->each([](const std::string &path) { // anonymous function
             auto ext = std::filesystem::path(path).extension();
             if (ext != ".eta" && ext != ".eti") {
@@ -77,11 +76,6 @@ int main(int argc, char **argv) {
                     "Source file must end with .eta or .eti"};
             }
             return path;
-            // if (std::filesystem::path(path).extension() != ".eta") {
-            //     throw CLI::ValidationError{"Source file must end with .eta"};
-            // } else {
-            //     return path;
-            // }
         });
 
     CLI11_PARSE(app, argc, argv);
@@ -100,7 +94,6 @@ int main(int argc, char **argv) {
 
     // Now process the files
     for (const auto &src_file : src_files) {
-        // std::ifstream file{src_file};
         // For example, if this path is p and the given source file is
         // a/r/se.eta, the compiler should f ind this file at p/a/r/se.eta. W
         std::filesystem::path actual_file_path =
@@ -140,7 +133,6 @@ int main(int argc, char **argv) {
                            // beginning of file!
         }
         // file.close();
-        // output_file.close();
         if (parse) {
             std::string output_filename =
                 (std::filesystem::path(dir_path) / (filename_stem + ".parsed"))
