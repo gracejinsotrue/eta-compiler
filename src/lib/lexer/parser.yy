@@ -32,10 +32,10 @@
 %code {
     namespace analysis {
         template<typename RHS>
-        void calcLocation(location_t &current, const RHS &rhs, const std::size_t n);
+        void calc_location(location_t &current, const RHS &rhs, const std::size_t n);
     }
     
-    #define YYLLOC_DEFAULT(Cur, Rhs, N) calcLocation(Cur, Rhs, N)
+    #define YYLLOC_DEFAULT(Cur, Rhs, N) calc_location(Cur, Rhs, N)
     #define yylex lexer.yylex
 }
 
@@ -53,7 +53,7 @@ hello_world: HELLO WORLD '!' { std::cout << "Goodbye " << $WORLD << '!' << std::
 
 %%
 
-namespace foo
+namespace analysis
 {
     template<typename RHS>
     inline void calc_location(location_t &current, const RHS &rhs, const std::size_t n)
