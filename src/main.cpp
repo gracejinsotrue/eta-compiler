@@ -18,19 +18,38 @@ void run_lexer(Adapter &lexer, std::ostream &output = std::cout) {
 
 int main(int argc, char **argv) {
 
+    // convert - sourcepath to --sourcepath for CLI11 b/c they want double dash
+    std::vector<std::string> args_storage;
+    std::vector<char *> new_argv;
+
+    for (int i = 0; i < argc; ++i) {
+        std::string arg = argv[i];
+        if (arg == "-sourcepath") {
+            args_storage.push_back("--sourcepath");
+            new_argv.push_back(args_storage.back().data());
+        } else {
+            new_argv.push_back(argv[i]);
+        }
+    }
+    argv = new_argv.data();
+
     CLI::App app{"etac"};
 
     argv = app.ensure_utf8(argv);
     app.positionals_at_end(true);
+
     // --parse
     bool parse = false;
     auto *parse_flag =
         app.add_flag("--parse", parse, "Generate output from parsing");
-    //--sourcepath <path> specify where to find input source files.
+    //-sourcepath <path> specify where to find input source files.
     std::string source_path = ".";
-    app.add_option("-sourcepath", source_path,
-                   "Specify where to find input source files")
-        ->check(CLI::ExistingDirectory);
+    auto *sp = app.add_option("--sourcepath", source_path,
+                              "Specify where to find input source files")
+                   ->check(CLI::ExistingDirectory);
+    // change disply name to single dash
+    sp->option_text("-sourcepath");
+    // sp->option_text("-sourcepath");
 
     // --lex: Generate output from lexical analysis.
     bool lex = false;
