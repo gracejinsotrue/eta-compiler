@@ -4,11 +4,11 @@
 %code requires {
     #include <string>
     #include "location_t.hpp"
-    #include "my_lexer.hpp"
+    #include "eta-lexer.hpp"
 }
 
 %define api.namespace {eta} /* Instructs bison to put all the code into eta namespace instead of foo. */
-%define api.parser.class {MyBisonParser} /* Name of the parser class */
+%define api.parser.class {EtaBisonParser} /* Name of the parser class */
 %define api.value.type {std::string}
 %define api.location.type {location_t} /* Instructs bison to use our custom defined location type, defined in location_t.hpp*/
 
@@ -19,7 +19,7 @@
 %header
 %verbose
 
-%parse-param {MyLexer &lexer}
+%parse-param {EtaLexer &lexer}
 %parse-param {const bool debug}
 
 %initial-action
@@ -67,7 +67,7 @@ namespace eta
         current.end.column   = lastLoc.end.column;
     }
     
-    void MyBisonParser::error(const location_t &location, const std::string &message)
+    void EtaBisonParser::error(const location_t &location, const std::string &message)
     {
         std::cerr << "Error at [" 
                 << location.start.line << "," << location.start.column << "]-[" 

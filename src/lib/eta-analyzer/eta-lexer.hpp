@@ -9,7 +9,7 @@
 #include "location_t.hpp"
 
 namespace eta{
-    class MyLexer : public yy_eta_FlexLexer {
+    class EtaLexer : public yy_eta_FlexLexer {
     private:
         std::size_t current_line = 1;
         std::size_t current_column = 1;
@@ -17,7 +17,7 @@ namespace eta{
         location_t *yylloc = nullptr;
 
     public:
-        MyLexer(std::istream &in, const bool debug) : yy_eta_FlexLexer(&in) 
+        EtaLexer(std::istream &in, const bool debug) : yy_eta_FlexLexer(&in) 
         { 
             yy_eta_FlexLexer::set_debug(debug); 
         }
@@ -58,7 +58,7 @@ namespace eta{
     };
 
 
-    inline void MyLexer::copy_value(const std::size_t leftTrim,
+    inline void EtaLexer::copy_value(const std::size_t leftTrim,
                                     const std::size_t rightTrim,
                                     const bool trimCr) 
     {

@@ -6,17 +6,17 @@ Format goes like this:
 
 regex { side_effect(); return Token::<token_type> }
 where <token_type> needs to be replaced by the actual token type
-defined in MyBisonParser::token.
+defined in EtaBisonParser::token.
 */
 
 %{
-    #include "my_lexer.hpp"
-    #include "my_parser.tab.hpp"
+    #include "eta-lexer.hpp"
+    #include "eta-parser.tab.hpp"
     
     using namespace eta;
     
     #undef  YY_DECL
-    #define YY_DECL int MyLexer::yylex(std::string *const lval, location_t *const lloc)
+    #define YY_DECL int EtaLexer::yylex(std::string *const lval, location_t *const lloc)
     
     #define YY_USER_INIT yylval = lval; yylloc = lloc;
     
@@ -25,13 +25,13 @@ defined in MyBisonParser::token.
 
 %option c++ noyywrap debug
 
-%option yyclass="MyLexer"
+%option yyclass="EtaLexer"
 %option prefix="yy_eta_"
 
 %%
 
 %{
-    using Token = MyBisonParser::token;
+    using Token = EtaBisonParser::token;
 %}
 
 \n { ++current_line; }

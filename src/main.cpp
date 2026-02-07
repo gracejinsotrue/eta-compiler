@@ -4,8 +4,8 @@
 #include <string>
 #include <vector>
 #include <cstring>
-#include "my_lexer.hpp"
-#include "my_parser.tab.hpp"
+#include "eta-lexer.hpp"
+#include "eta-parser.tab.hpp"
 
 
 // int run(eta::MyLexer &lexer, std::ostream &output = std::cout) {
@@ -21,8 +21,8 @@
 // }
 
 int run(){
-    eta::MyLexer lexer(std::cin, false);
-    eta::MyBisonParser parser(lexer, false);
+    eta::EtaLexer lexer(std::cin, false);
+    eta::EtaBisonParser parser(lexer, false);
     return parser();
 }
 

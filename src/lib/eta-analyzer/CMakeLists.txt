@@ -1,16 +1,17 @@
 find_package(FLEX REQUIRED)
 find_package(BISON REQUIRED)
 
-set(LEXER_SPEC ${CMAKE_CURRENT_SOURCE_DIR}/lexer.ll)
-set(LEXER_OUT ${CMAKE_CURRENT_BINARY_DIR}/lex.yy.cpp)
-set(PARSER_SPEC ${CMAKE_CURRENT_SOURCE_DIR}/parser.yy)
-set(PARSER_OUT ${CMAKE_CURRENT_BINARY_DIR}/my_parser.tab.cpp)
+set(LEXER_SPEC ${CMAKE_CURRENT_SOURCE_DIR}/eta-lexer.ll)
+set(LEXER_OUT ${CMAKE_CURRENT_BINARY_DIR}/eta-lex.yy.cpp)
+set(PARSER_SPEC ${CMAKE_CURRENT_SOURCE_DIR}/eta-parser.yy)
+set(PARSER_OUT ${CMAKE_CURRENT_BINARY_DIR}/eta-parser.tab.cpp)
+set(PARSER_HDR ${CMAKE_CURRENT_BINARY_DIR}/eta-parser.tab.hpp)
 
 BISON_TARGET(
     parser 
     "${PARSER_SPEC}"
     "${PARSER_OUT}"
-    DEFINES_FILE ${CMAKE_CURRENT_BINARY_DIR}/my_parser.tab.hpp
+    DEFINES_FILE "${PARSER_HDR}"
     COMPILE_FLAGS "--language=c++"
     )
 
