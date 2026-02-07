@@ -1,20 +1,21 @@
 #include "CLI11.hpp"
-#include "adapter.hpp"
-#include <FlexLexer.h>
 #include <filesystem>
 #include <iostream>
 #include <string>
 #include <vector>
+#include <cstring>
+#include "my_lexer.hpp"
+#include "my_parser.tab.hpp"
 
 
-void run_lexer(Adapter &lexer, std::ostream &output = std::cout) {
-    Token token = lexer.next();
-    while (token.get_type() != END) {
-        output << token.to_string() << std::endl;
-        if (token.get_type() == ERROR) break;
-        token = lexer.next();
-    }
-}
+// void run_lexer(Adapter &lexer, std::ostream &output = std::cout) {
+//     Token token = lexer.next();
+//     while (token.get_type() != END) {
+//         output << token.to_string() << std::endl;
+//         if (token.get_type() == ERROR) break;
+//         token = lexer.next();
+//     }
+// }
 
 
 int main(int argc, char **argv) {
@@ -77,8 +78,8 @@ int main(int argc, char **argv) {
             continue;
         }
         
-        Adapter lexer{file, output_file};
-        run_lexer(lexer, output_file);
+        // Adapter lexer{file, output_file};
+        // run_lexer(lexer, output_file);
         
         file.close();
         output_file.close();

@@ -1,0 +1,35 @@
+/* Lines between %{...%} are copy and pasted directly 
+into the generated lexer.*/
+%{
+    #include "my_lexer.hpp"
+    #include "my_parser.tab.hpp"
+    
+    using namespace analysis;
+    
+    #undef  YY_DECL
+    #define YY_DECL int MyLexer::yylex(std::string *const lval, location_t *const lloc)
+    
+    #define YY_USER_INIT yylval = lval; yylloc = lloc;
+    
+    #define YY_USER_ACTION copyLocation();
+%}
+
+%option c++ noyywrap debug
+
+%option yyclass="MyLexer"
+%option prefix="yy_analysis_"
+
+%%
+
+%{
+    using Token = MyBisonParser::token;
+%}
+
+
+/* TODO: Define actions here.
+Format goes like this:
+
+regex { side_effect(); return Token::<token_type> }
+where <token_type> needs to be replaced by the actual token type
+defined in MyBisonParser::token.
+*/
