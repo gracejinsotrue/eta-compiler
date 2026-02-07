@@ -1,4 +1,4 @@
-/* Lines between %{...%} are copy and pasted directly 
+/* Lines between %{...%} at the top are copied and pasted directly 
 into the generated lexer.*/
 
 /* TODO: Define actions.
@@ -13,7 +13,7 @@ defined in MyBisonParser::token.
     #include "my_lexer.hpp"
     #include "my_parser.tab.hpp"
     
-    using namespace analysis;
+    using namespace eta;
     
     #undef  YY_DECL
     #define YY_DECL int MyLexer::yylex(std::string *const lval, location_t *const lloc)

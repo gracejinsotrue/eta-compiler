@@ -7,7 +7,7 @@
     #include "my_lexer.hpp"
 }
 
-%define api.namespace {analysis} /* Instructs bison to put all the code into analysis namespace instead of foo. */
+%define api.namespace {eta} /* Instructs bison to put all the code into eta namespace instead of foo. */
 %define api.parser.class {MyBisonParser} /* Name of the parser class */
 %define api.value.type {std::string}
 %define api.location.type {location_t} /* Instructs bison to use our custom defined location type, defined in location_t.hpp*/
@@ -30,7 +30,7 @@
 };
 
 %code {
-    namespace analysis {
+    namespace eta {
         template<typename RHS>
         void calc_location(location_t &current, const RHS &rhs, const std::size_t n);
     }
@@ -53,7 +53,7 @@ hello_world: HELLO WORLD '!' { std::cout << "Goodbye " << $WORLD << '!' << std::
 
 %%
 
-namespace analysis
+namespace eta
 {
     template<typename RHS>
     inline void calc_location(location_t &current, const RHS &rhs, const std::size_t n)

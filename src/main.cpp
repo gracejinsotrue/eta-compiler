@@ -8,21 +8,21 @@
 #include "my_parser.tab.hpp"
 
 
-// int run(analysis::MyLexer &lexer, std::ostream &output = std::cout) {
+// int run(eta::MyLexer &lexer, std::ostream &output = std::cout) {
 //     // Token token = lexer.next();
 //     // while (token.get_type() != END) {
 //     //     output << token.to_string() << std::endl;
 //     //     if (token.get_type() == ERROR) break;
 //     //     token = lexer.next();
 //     // }
-//     analysis::MyLexer lexer(std::cin, false);
-//     analysis::MyBisonParser parser(lexer, false);
+//     eta::MyLexer lexer(std::cin, false);
+//     eta::MyBisonParser parser(lexer, false);
 //     return parser();
 // }
 
 int run(){
-    analysis::MyLexer lexer(std::cin, false);
-    analysis::MyBisonParser parser(lexer, false);
+    eta::MyLexer lexer(std::cin, false);
+    eta::MyBisonParser parser(lexer, false);
     return parser();
 }
 

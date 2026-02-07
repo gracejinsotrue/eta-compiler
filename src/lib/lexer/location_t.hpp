@@ -4,7 +4,7 @@
 #include <ostream>
 #include <utility>
 
-namespace analysis {
+namespace eta {
     /**
      * Line and column
      */
@@ -27,7 +27,10 @@ namespace analysis {
     };
 }
 
-inline std::ostream& operator<<(std::ostream& os, const analysis::location_t& loc)
+/**
+ * Pushes the location [loc] to the output stream [os].
+ */
+inline std::ostream& operator<<(std::ostream& os, const eta::location_t& loc)
 {
     return os << "[" 
               << loc.start.line << ":" << loc.start.column
