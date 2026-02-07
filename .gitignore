@@ -13,4 +13,8 @@ etac
 **/lexer/lexer.cpp
 **/lexer/lexer.h
 **/lexer/liblexer.a
+
+
 4120-Compiler-Project.code-workspace
+hello.eta 
+test.eti 

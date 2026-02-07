@@ -67,7 +67,7 @@ int main(int argc, char **argv) {
     // --lex flag is on.
     std::vector<std::string> src_files;
     app.add_option("src_files", src_files, "Source files (.eta or .eti)")
-        ->needs(lex_flag, parse_flag) // needs at least one of these two
+        // ->needs(lex_flag, parse_flag) // needs at least one of these two
         ->expected(-1)
         ->check(CLI::ExistingFile)
         ->each([](const std::string &path) { // anonymous function
@@ -89,6 +89,13 @@ int main(int argc, char **argv) {
     if (argc == 1) {
         std::cout << app.help() << std::endl;
         return 0;
+    }
+    // check that at least one of --lex or --parse is provided
+    if (!src_files.empty() && !lex && !parse) {
+        std::cerr << "Error: At least one of --lex or --parse must be provided "
+                     "when source files are specified."
+                  << std::endl;
+        return 1;
     }
 
     // Now process the files
