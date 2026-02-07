@@ -80,6 +80,14 @@ Comment       \/\/.*$
         return ERROR;
     }
 
+    /* If we hit a literal newline byte, the literal is malformed. */
+    \n {
+        BEGIN(INITIAL);
+        current_column_ = 0; 
+        token.set_text("error:Invalid character constant");
+        return ERROR;
+    }
+
     \\\\ {
         token.set_text("\\");
         BEGIN(CHAR_END);
@@ -112,6 +120,7 @@ Comment       \/\/.*$
             return ERROR;
         }
 
+
         auto char_val = encode_utf8(codepoint);
         if (codepoint > std::numeric_limits<uint8_t>::max() ||
             !std::isprint(codepoint)) {
@@ -128,11 +137,12 @@ Comment       \/\/.*$
     }
 
     /*  Add a fallback for illegal characters inside the character literal */
-    .|\n {
+    . {
         BEGIN(INITIAL);
         token.set_text("error:Invalid character constant");
         return ERROR;
     }
+
 }
 
 <CHAR_END>{
@@ -141,13 +151,15 @@ Comment       \/\/.*$
         return CHAR;
     }
 
-    . {
+    \n {
+        BEGIN(INITIAL);
+        current_column_ = 0;
         token.set_text("error:invalid character literal");
         return ERROR;
     }
-    (.|\n) { 
+
+    . {
         BEGIN(INITIAL);
-        if (YYText()[0] == '\n') current_column_ = 0;
         token.set_text("error:invalid character literal");
         return ERROR;
     }
@@ -217,6 +229,7 @@ Comment       \/\/.*$
         } else {
             token.append_text(encode_utf8(codepoint));
         }
+
     }
 
     {StringLiteral} {
