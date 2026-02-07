@@ -69,7 +69,7 @@ int main(int argc, char **argv) {
     app.add_option("src_files", src_files, "Source files (.eta or .eti)")
         // ->needs(lex_flag, parse_flag) // needs at least one of these two
         ->expected(-1)
-        ->check(CLI::ExistingFile)
+        // ->check(CLI::ExistingFile)
         ->each([](const std::string &path) { // anonymous function
             auto ext = std::filesystem::path(path).extension();
             if (ext != ".eta" && ext != ".eti") {
