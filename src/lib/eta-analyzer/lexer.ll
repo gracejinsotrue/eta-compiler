@@ -26,7 +26,7 @@ defined in MyBisonParser::token.
 %option c++ noyywrap debug
 
 %option yyclass="MyLexer"
-%option prefix="yy_analysis_"
+%option prefix="yy_eta_"
 
 %%
 

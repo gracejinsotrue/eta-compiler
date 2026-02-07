@@ -2,14 +2,14 @@
 
 #include <string>
 #if ! defined(yyFlexLexerOnce)
-#define yyFlexLexer yy_analysis_FlexLexer
+#define yyFlexLexer yy_eta_FlexLexer
 #include <FlexLexer.h>
 #undef yyFlexLexer
 #endif
 #include "location_t.hpp"
 
 namespace eta{
-    class MyLexer : public yy_analysis_FlexLexer {
+    class MyLexer : public yy_eta_FlexLexer {
     private:
         std::size_t current_line = 1;
         std::size_t current_column = 1;
@@ -17,9 +17,9 @@ namespace eta{
         location_t *yylloc = nullptr;
 
     public:
-        MyLexer(std::istream &in, const bool debug) : yy_analysis_FlexLexer(&in) 
+        MyLexer(std::istream &in, const bool debug) : yy_eta_FlexLexer(&in) 
         { 
-            yy_analysis_FlexLexer::set_debug(debug); 
+            yy_eta_FlexLexer::set_debug(debug); 
         }
 
         /**
