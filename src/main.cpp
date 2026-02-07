@@ -28,7 +28,7 @@ int main(int argc, char **argv) {
         app.add_flag("--parse", parse, "Generate output from parsing");
     //--sourcepath <path> specify where to find input source files.
     std::string source_path = ".";
-    app.add_option("--sourcepath", source_path,
+    app.add_option("-sourcepath", source_path,
                    "Specify where to find input source files")
         ->check(CLI::ExistingDirectory);
 
@@ -74,7 +74,13 @@ int main(int argc, char **argv) {
 
     // Now process the files
     for (const auto &src_file : src_files) {
-        std::ifstream file{src_file};
+        // std::ifstream file{src_file};
+        // For example, if this path is p and the given source file is
+        // a/r/se.eta, the compiler should f ind this file at p/a/r/se.eta. W
+        std::filesystem::path actual_file_path =
+            std::filesystem::path(source_path) / src_file;
+        std::ifstream file{actual_file_path}; // this actually uses -sourcepath,
+                                              // which is correct
 
         if (!file.is_open()) {
             std::cerr << "Could not open file: " << src_file << std::endl;
@@ -84,22 +90,46 @@ int main(int argc, char **argv) {
         // Create output filename
         std::filesystem::path p{src_file};
         std::string filename_stem = p.stem().string();
-        std::string output_filename =
-            (std::filesystem::path(dir_path) / (filename_stem + ".lexed"))
-                .string();
 
-        std::ofstream output_file(output_filename);
-        if (!output_file.is_open()) {
-            std::cerr << "Could not create output file: " << output_filename
-                      << std::endl;
-            file.close();
-            continue;
+        if (lex) {
+
+            std::string output_filename =
+                (std::filesystem::path(dir_path) / (filename_stem + ".lexed"))
+                    .string();
+
+            std::ofstream output_file(output_filename);
+            if (!output_file.is_open()) {
+                std::cerr << "Could not create output file: " << output_filename
+                          << std::endl;
+                file.close();
+                continue;
+            }
+
+            Adapter lexer{file, output_file};
+            run_lexer(lexer, output_file);
+            output_file.close();
+            // reset the straem if we might need to parse as well
+            file.clear();
+            file.seekg(0); // seekg(0) repositions the file get pointer to
+                           // beginning of file!
         }
-
-        Adapter lexer{file, output_file};
-        run_lexer(lexer, output_file);
-
+        // file.close();
+        // output_file.close();
+        if (parse) {
+            std::string output_filename =
+                (std::filesystem::path(dir_path) / (filename_stem + ".parsed"))
+                    .string();
+            std::ofstream output_file(output_filename);
+            if (!output_file.is_open()) {
+                std::cerr << "Could not create output file: " << output_filename
+                          << std::endl;
+                file.close();
+                continue;
+            }
+            // here we stil have to call parser when implemented
+            // this would be run_parser(lexer, output_file);
+            output_file.close();
+        }
         file.close();
-        output_file.close();
     }
 }
