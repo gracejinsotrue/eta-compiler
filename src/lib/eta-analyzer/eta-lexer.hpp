@@ -11,10 +11,14 @@
 namespace eta{
     class EtaLexer : public yy_eta_FlexLexer {
     private:
-        std::size_t current_line = 1;
-        std::size_t current_column = 1;
-        std::string *yylval = nullptr;
-        location_t *yylloc = nullptr;
+        std::size_t current_line_ = 1;
+        std::size_t current_column_ = 1;
+
+        /**
+         * Pointers to the parser's internal variables, yylval and yylloc.
+         */
+        std::string *yylval_ = nullptr;
+        location_t *yylloc_ = nullptr;
 
     public:
         EtaLexer(std::istream &in, const bool debug) : yy_eta_FlexLexer(&in) 
@@ -24,11 +28,16 @@ namespace eta{
 
         /**
          * Returns the token type, represented as an int.
-         * Modifies yylval and yylloc via side effect of 
+         * Modifies yylval_ and yylloc_ via side effect of 
          * copy_value() and copy_location().
          * 
          * See the lexer specification (lexer.ll) to see exactly
          * where and what modifications occur.
+         * 
+         * Importantly, [lval] and [lloc] are filled by the parser,
+         * and the first thing yylex does is to set its members
+         * yylval_ and yylloc_ to [lval] and [lloc]. In other words,
+         * yylval_ and yylloc_ are pointers to the parser's internal variable.
          */
         int yylex(std::string* const lval, location_t* const lloc);
 
@@ -50,9 +59,9 @@ namespace eta{
          * start and end are (line, column).
          */
         void copy_location() {
-            *yylloc = location_t {
-                {current_line, current_column},
-                {current_line, current_column + yyleng - 1}
+            *yylloc_ = location_t {
+                {current_line_, current_column_},
+                {current_line_, current_column_ + yyleng - 1}
             }; 
         }
     };
@@ -64,6 +73,6 @@ namespace eta{
     {
         std::size_t endPos = yyleng - rightTrim;
         if (trimCr && endPos != 0 && yytext[endPos - 1] == '\r') { --endPos; };
-        *yylval = std::string(yytext + leftTrim, yytext + endPos);
+        *yylval_ = std::string(yytext + leftTrim, yytext + endPos);
     }
 }
