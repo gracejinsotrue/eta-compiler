@@ -24,7 +24,7 @@ TODO 2: Implement token column calculation
     
     #define YY_USER_INIT yylval_ = lval; yylloc_ = lloc;
     
-    #define YY_USER_ACTION copy_location();
+    #define YY_USER_ACTION copy_location(); current_column_ += yyleng;
 %}
 
 %option c++ noyywrap debug

@@ -59,7 +59,6 @@ class EtaLexer : public yy_eta_FlexLexer {
     void copy_location() {
         *yylloc_ = location_t{{current_line_, current_column_},
                               {current_line_, current_column_ + yyleng - 1}};
-        current_column_ += yyleng;
     }
 };
 
