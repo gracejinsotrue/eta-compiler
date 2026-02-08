@@ -1,5 +1,6 @@
 #pragma once
 
+#include <fstream>
 #include <string>
 #if ! defined(yyFlexLexerOnce)
 #define yyFlexLexer yy_eta_FlexLexer
@@ -7,6 +8,7 @@
 #undef yyFlexLexer
 #endif
 #include "location_t.hpp"
+#include "eta-parser.tab.hpp"
 
 namespace eta{
     class EtaLexer : public yy_eta_FlexLexer {
@@ -17,7 +19,7 @@ namespace eta{
         /**
          * Pointers to the parser's internal variables, yylval and yylloc.
          */
-        std::string *yylval_ = nullptr;
+        EtaBisonParser::semantic_type *yylval_ = nullptr;
         location_t *yylloc_ = nullptr;
 
     public:
@@ -40,6 +42,14 @@ namespace eta{
          * yylval_ and yylloc_ are pointers to the parser's internal variable.
          */
         int yylex(std::string* const lval, location_t* const lloc);
+
+
+        /**
+         * Writes a diagnostic file (tokens) from input eta source code.
+         * Returns true if successful, false otherwise.
+         * This method does not close the streams.
+         */
+        bool generate_diagnostic(std::ifstream& ifs, std::ofstream& os);
 
     private:
         /**
@@ -64,7 +74,36 @@ namespace eta{
                 {current_line_, current_column_ + yyleng - 1}
             }; 
         }
+
+        
+        std::string to_string(EtaBisonParser::semantic_type value);
     };
+
+    /**
+     * Writes lexed tokens to [ifs] given an eta source code [os].
+     * Returns false if streams are not open.
+     * Returns true if file is written successfully.
+     */
+    bool EtaLexer::generate_diagnostic(std::ifstream& ifs, std::ofstream& os){
+        if(!ifs.is_open()){
+            std::cerr << "Failed generating lexer diagnostic: input file stream is not open" << std::endl;
+            return false;
+        }
+
+        if (!os.is_open()) {
+            std::cerr << "Failed generating lexer diagnostic: output file stream is not open" << std::endl;
+            return false;
+        }
+    
+        EtaBisonParser::semantic_type token_value;
+        eta::location_t token_location;
+        int token_type;
+        while((token_type = yylex(&token_value, &token_location)) != 0){
+            os << to_string(token_value) << std::endl;
+        }
+        
+        return true;
+    }
 
 
     inline void EtaLexer::copy_value(const std::size_t leftTrim,
