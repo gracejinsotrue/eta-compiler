@@ -32,6 +32,26 @@ TODO 2: Implement token column calculation
 %option yyclass="EtaLexer"
 %option prefix="yy_eta_"
 
+Newline       \n
+Whitespace    [ \t\f\r]
+Letter        [a-zA-Z]
+Digit         [0-9]
+Identifier    {Letter}({Digit}|{Letter}|\_|')*
+Integer       0|[1-9]{Digit}*
+Keyword       use|if|while|else|length|int|bool|true|false|return
+Symbol        \+|\-|\*|\*>>|\/|\%|&|\||\!|=|==|!=|<|<=|>|>=|\(|\)|\[|\]|\{|\}|\:|\;|\,|_
+ASC           [\x00-\x21\x23-\x26\x28-\x7E]
+U             [\x80-\xbf]
+U2            [\xc2-\xdf]
+U3            [\xe0-\xef]
+U4            [\xf0-\xf4]
+UANY          {ASC}|{U2}{U}|{U3}{U}{U}|{U4}{U}{U}{U}
+UnicodeLiteral \\x\{[0-9a-fA-F]{1,6}\}
+Char          {UANY}|{UnicodeLiteral}
+CharLiteral   '{Char}'
+StringLiteral {Char}|{Whitespace}|'
+Comment       \/\/.*$
+
 %%
 
 %{
