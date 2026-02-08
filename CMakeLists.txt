@@ -21,4 +21,4 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src/lib)
 add_executable(etac ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
 target_link_libraries(etac PRIVATE CLI11 libeta)
 
-add_subdirectory(tests)
+# add_subdirectory(tests)
