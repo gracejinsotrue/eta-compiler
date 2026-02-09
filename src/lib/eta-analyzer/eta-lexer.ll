@@ -13,6 +13,11 @@ defined in EtaBisonParser::token.
 TODO 2: Implement token column calculation
 */
 
+
+/*
+TODO 3: implement raising error (consult documentation)
+*/
+
 %{
     #include "eta-lexer.hpp"
     #include "eta-parser.tab.hpp"
@@ -21,6 +26,7 @@ TODO 2: Implement token column calculation
     #include <locale>
     #include <string>
     #include <limits>
+    #include <format>
     
     using namespace eta;
     
@@ -51,7 +57,40 @@ TODO 2: Implement token column calculation
         return converter.to_bytes(ustring);
     }
 
-    std::string string_buf;
+    struct StringBuffer {
+        std::string display_text;
+        std::string text;
+
+        StringBuffer() : display_text(""), text("") {}
+
+        void append(std::string s) {
+            display_text.append(s);
+            text.append(s);
+        }
+
+        void append(std::string s, std::string ds){
+            display_text.append(ds);
+            text.append(s);
+        }
+
+
+        void set(std::string s) {
+            display_text = s;
+            text = s;
+        }
+
+        void set(std::string s, std::string ds){
+            display_text = ds;
+            text = s;
+        }
+
+        void clear(){
+            text.clear();
+            display_text.clear();
+        }
+    };
+
+    StringBuffer string_buf;
 %}
 
 %option c++ noyywrap debug
@@ -86,11 +125,12 @@ Comment       \/\/.*$
     using Token = EtaBisonParser::token;
 %}
 
+[[:space:]]+ {}
+
+<INITIAL>{Newline}  {}
+
 <INITIAL>' {
     string_buf.clear();
-    // token.reset();
-    // token.set_row(lineno());
-    // token.set_col(start_column_ + 1);
     BEGIN(CHAR_START);
 }
 
@@ -105,7 +145,7 @@ Comment       \/\/.*$
     ' {
         BEGIN(INITIAL);
         // token.set_text("error:empty character literal"); 
-        // return ERROR;
+        return Token::YYerror;
     }
 
     /* If we hit a literal newline byte, the literal is malformed. */
@@ -113,31 +153,31 @@ Comment       \/\/.*$
         BEGIN(INITIAL);
         // current_column_ = 0; 
         // token.set_text("error:Invalid character constant");
-        // return ERROR;
+        return Token::YYerror;
     }
 
     \\\\ {
-        string_buf = "\\";
+        string_buf.set("\\");
         BEGIN(CHAR_END);
     }
 
     \\n {
-        string_buf = "\n";
+        string_buf.set("\n", "\\n");
         BEGIN(CHAR_END);
     }
 
     \\' {
-        string_buf = "'";
+        string_buf.set("'");
         BEGIN(CHAR_END);
     }
 
     \\0 {
-        string_buf = "\0";
+        string_buf.set("\0", "\\0");
         BEGIN(CHAR_END);
     }
 
     \\t {
-        string_buf = "\t";
+        string_buf.set("\t", "\\t");
         BEGIN(CHAR_END);
     }
 
@@ -145,7 +185,7 @@ Comment       \/\/.*$
         auto codepoint = parse_codepoint(yytext);
         if (!is_valid_scalar(codepoint)) {
             // string_buf = ("error:invalid unicode codepoint");
-            // return ERROR;
+            return Token::YYerror;
         }
 
 
@@ -154,7 +194,7 @@ Comment       \/\/.*$
             !std::isprint(codepoint)) {
             // TODO: we need to add the diagnostic of the raw literal here:
             // std::format("\\x{{{:02X}}}", codepoint)
-            string_buf.append(char_val);
+            string_buf.append(char_val, std::format("\\x{{{:02X}}}", codepoint));
         } else {
             string_buf.append(encode_utf8(codepoint));
         }
@@ -162,7 +202,7 @@ Comment       \/\/.*$
     }
 
     {Char} {
-        string_buf = yytext;
+        string_buf.set(yytext);
         BEGIN(CHAR_END);
     }
 
@@ -170,7 +210,7 @@ Comment       \/\/.*$
     . {
         BEGIN(INITIAL);
         // token.set_text("error:Invalid character constant");
-        // return ERROR;
+        return Token::YYerror;
     }
 
 }
@@ -178,7 +218,8 @@ Comment       \/\/.*$
 <CHAR_END>{
     ' {
         BEGIN(INITIAL);
-        yylval_->emplace<std::string>(string_buf);
+        dump_token(Token::CHAR, string_buf.display_text);
+        yylval_->emplace<std::string>(string_buf.text);
         return Token::CHAR;
     }
 
@@ -186,13 +227,13 @@ Comment       \/\/.*$
         BEGIN(INITIAL);
         // current_column_ = 0;
         // token.set_text("error:invalid character literal");
-        // return ERROR;
+        return Token::YYerror;
     }
 
     . {
         BEGIN(INITIAL);
         // token.set_text("error:invalid character literal");
-        // return ERROR;
+        return Token::YYerror;
     }
 }
 
@@ -200,19 +241,19 @@ Comment       \/\/.*$
 <CHAR_START><<EOF>> {
     BEGIN(INITIAL);
     // token.set_text("error:unclosed character literal");
-    // return ERROR;
+    return Token::YYerror;
 }
 
 <CHAR_END><<EOF>> {
     BEGIN(INITIAL);
     // token.set_text("error:unclosed character literal");
-    // return ERROR;
+    return Token::YYerror;
 }
 
 <STRING_STATE><<EOF>> {
     BEGIN(INITIAL);
     // token.set_text("error:unclosed string literal");
-    // return ERROR;
+    return Token::YYerror;
 }
 
 <STRING_STATE>{
@@ -221,7 +262,7 @@ Comment       \/\/.*$
         BEGIN(INITIAL);
         // current_column_ = 0;
         // token.set_text("error:string literal spans multiple lines");
-        // return ERROR;
+        return Token::YYerror;
     }
     
     \\\\ {
@@ -248,7 +289,7 @@ Comment       \/\/.*$
         auto codepoint = parse_codepoint(yytext);
         if (!is_valid_scalar(codepoint)) {
             // token.set_text("error:invalid unicode codepoint");
-            // return ERROR;
+            return Token::YYerror;
         }
 
         auto char_val = encode_utf8(codepoint);
@@ -256,7 +297,7 @@ Comment       \/\/.*$
             !std::isprint(codepoint)) {
             // TODO: we need to add the diagnostic of the raw literal here:
             // std::format("\\x{{{:02X}}}", codepoint)
-            string_buf.append(char_val);
+            string_buf.append(char_val, std::format("\\x{{{:02X}}}", codepoint));
         } else {
             string_buf.append(encode_utf8(codepoint));
         }
@@ -267,7 +308,8 @@ Comment       \/\/.*$
     }
 
     \" {
-        yylval_->emplace<std::string>(string_buf);
+        dump_token(Token::STRING, string_buf.display_text);
+        yylval_->emplace<std::string>(string_buf.text);
         BEGIN(INITIAL);
         return Token::STRING;
     }
@@ -276,51 +318,58 @@ Comment       \/\/.*$
 <INITIAL>{
     {Comment} { /* discard */ }
 
-    "int" return Token::INT;
-    "bool" return Token::BOOL;
-    "true" return Token::TRUE;
-    "false" return Token::FALSE;
-    "if" return Token::IF;
-    "else" return Token::ELSE;
-    "while" return Token::WHILE;
-    "return" return Token::RETURN;
-    "use" return Token::USE;
-    "length" return Token::LENGTH;
+    "int"     { return dump_token(Token::INT, yytext); }
+    "bool"    { return dump_token(Token::BOOL, yytext); }
+    "true"    { return dump_token(Token::TRUE, yytext); }
+    "false"   { return dump_token(Token::FALSE, yytext); }
+    "if"      { return dump_token(Token::IF, yytext); }
+    "else"    { return dump_token(Token::ELSE, yytext); }
+    "while"   { return dump_token(Token::WHILE, yytext); }
+    "return"  { return dump_token(Token::RETURN, yytext); }
+    "use"     { return dump_token(Token::USE, yytext); }
+    "length"  { return dump_token(Token::LENGTH, yytext); }
 
-    "+" return Token::PLUS;
-    "-" return Token::MINUS;
-    "*" return Token::TIMES;
-    "*>>" return Token::HIGH_MULT;
-    "/" return Token::DIV;
-    "%" return Token::MOD;
-    "==" return Token::EQ;
-    "!=" return Token::NEQ;
-    "<" return Token::LT;
-    "<=" return Token::LEQ;
-    ">=" return Token::GEQ;
-    ">" return Token::GT;
-    "&" return Token::AND;
-    "|" return Token::OR;
-    "!" return Token::NOT;
-    "=" return Token::GETS;
+    /* operators — longest first */
+    "*>>"     { return dump_token(Token::HIGH_MULT, yytext); }
+    "+"       { return dump_token(Token::PLUS, yytext); }
+    "-"       { return dump_token(Token::MINUS, yytext); }
+    "*"       { return dump_token(Token::TIMES, yytext); }
+    "/"       { return dump_token(Token::DIV, yytext); }
+    "%"       { return dump_token(Token::MOD, yytext); }
 
-    "(" return Token::LPAREN;
-    ")" return Token::RPAREN;
-    "{" return Token::LBRACE;
-    "}" return Token::RBRACE;
-    "[" return Token::LBRACKET;
-    "]" return Token::RBRACKET;
-    "," return Token::COMMA;
-    ":" return Token::COLON;
-    ";" return Token::SEMICOLON;
-    "_" return Token::UNDERSCORE;
+    "=="      { return dump_token(Token::EQ, yytext); }
+    "!="      { return dump_token(Token::NEQ, yytext); }
+    "<="      { return dump_token(Token::LEQ, yytext); }
+    ">="      { return dump_token(Token::GEQ, yytext); }
+    "<"       { return dump_token(Token::LT, yytext); }
+    ">"       { return dump_token(Token::GT, yytext); }
+
+    "&"       { return dump_token(Token::AND, yytext); }
+    "|"       { return dump_token(Token::OR, yytext); }
+    "!"       { return dump_token(Token::NOT, yytext); }
+    "="       { return dump_token(Token::GETS, yytext); }
+
+    /* punctuation */
+    "("       { return dump_token(Token::LPAREN, yytext); }
+    ")"       { return dump_token(Token::RPAREN, yytext); }
+    "{"       { return dump_token(Token::LBRACE, yytext); }
+    "}"       { return dump_token(Token::RBRACE, yytext); }
+    "["       { return dump_token(Token::LBRACKET, yytext); }
+    "]"       { return dump_token(Token::RBRACKET, yytext); }
+    ","       { return dump_token(Token::COMMA, yytext); }
+    ":"       { return dump_token(Token::COLON, yytext); }
+    ";"       { return dump_token(Token::SEMICOLON, yytext); }
+    "_"       { return dump_token(Token::UNDERSCORE, yytext); }
+
 
     {Integer} {
+        dump_token(Token::INTEGER, yytext);
         yylval_->emplace<uint64_t>(std::stoull(yytext));
         return Token::INTEGER;
     }
 
     {Identifier} { 
+        dump_token(Token::IDENTIFIER, yytext);
         yylval_->emplace<std::string>(yytext);
         return Token::IDENTIFIER;
     }
