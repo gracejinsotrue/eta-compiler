@@ -25,6 +25,7 @@ flex_target(
 ADD_FLEX_BISON_DEPENDENCY(lexer parser)
 
 add_library(analyzers
+    lexer.cpp
     ${FLEX_lexer_OUTPUTS}
     ${BISON_parser_OUTPUTS}
 )

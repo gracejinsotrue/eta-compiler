@@ -2,7 +2,6 @@
 
 #include "parser.tab.hpp"
 #include <cstring>
-#include <memory>
 #include <string>
 #if !defined(yyFlexLexerOnce)
 #define yyFlexLexer yy_eta_FlexLexer
@@ -25,7 +24,9 @@ class Lexer : public yy_eta_FlexLexer {
     location_t *yylloc_ = nullptr;
 
   public:
-    Lexer(std::istream &in, std::ostream& out, const bool dump, const bool debug) : yy_eta_FlexLexer(&in, &out), dump(dump) {
+    Lexer(std::istream &in, std::ostream &out, const bool dump,
+          const bool debug)
+        : yy_eta_FlexLexer(&in, &out), dump(dump) {
         yy_eta_FlexLexer::set_debug(debug);
     }
 
@@ -43,15 +44,15 @@ class Lexer : public yy_eta_FlexLexer {
      * yylval_ and yylloc_ to [lval] and [lloc]. In other words,
      * yylval_ and yylloc_ are pointers to the parser's internal variable.
      */
-    int yylex(BisonParser::semantic_type *const lval,
-              location_t *const lloc);
+    int yylex(BisonParser::semantic_type *const lval, location_t *const lloc);
 
   private:
-    
-    /* Writes the token into the output stream of this lexer. 
-    * Returns the token.
-    */
-    BisonParser::token::token_kind_type dump_token(BisonParser::token::token_kind_type token_type, const std::string& text);
+    /* Writes the token into the output stream of this lexer.
+     * Returns the token.
+     */
+    BisonParser::token::token_kind_type
+    dump_token(BisonParser::token::token_kind_type token_type,
+               const std::string &text);
 
     /**
      * Copies the value of yytext to yylval
@@ -68,31 +69,7 @@ class Lexer : public yy_eta_FlexLexer {
      * Location is defined as (start, end), where
      * start and end are (line, column).
      */
-    void copy_location() {
-        *yylloc_ = location_t{{current_line_, current_column_},
-                              {current_line_, current_column_ + yyleng - 1}};
-    }
+    void copy_location();
 };
-
-inline void Lexer::copy_value(const std::size_t leftTrim,
-                                 const std::size_t rightTrim,
-                                 const bool trimCr) {
-    std::size_t endPos = yyleng - rightTrim;
-    if (trimCr && endPos != 0 && yytext[endPos - 1] == '\r') {
-        --endPos;
-    };
-    yylval_->emplace<std::string>(yytext + leftTrim, yytext + endPos);
-    // *yylval_ = std::string(yytext + leftTrim, yytext + endPos);
-}
-
-
-
- //TODO: add token type as string.
-inline BisonParser::token::token_kind_type Lexer::dump_token(BisonParser::token::token_kind_type token_type, const std::string& text){
-    if(dump){
-        yyout << current_line_ << ":" << current_column_ << " " << text << std::endl;
-    }
-    return token_type;
-}
 
 } // namespace eta
