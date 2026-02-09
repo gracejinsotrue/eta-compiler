@@ -1,6 +1,6 @@
 #pragma once
 
-#include "eta-parser.tab.hpp"
+#include "parser.tab.hpp"
 #include <cstring>
 #include <memory>
 #include <string>
@@ -12,7 +12,7 @@
 #include "location_t.hpp"
 
 namespace eta {
-class EtaLexer : public yy_eta_FlexLexer {
+class Lexer : public yy_eta_FlexLexer {
   private:
     std::size_t current_line_ = 1;
     std::size_t current_column_ = 1;
@@ -21,11 +21,11 @@ class EtaLexer : public yy_eta_FlexLexer {
     /**
      * Pointers to the parser's internal variables, yylval and yylloc.
      */
-    EtaBisonParser::semantic_type *yylval_ = nullptr;
+    BisonParser::semantic_type *yylval_ = nullptr;
     location_t *yylloc_ = nullptr;
 
   public:
-    EtaLexer(std::istream &in, std::ostream& out, const bool dump, const bool debug) : yy_eta_FlexLexer(&in, &out), dump(dump) {
+    Lexer(std::istream &in, std::ostream& out, const bool dump, const bool debug) : yy_eta_FlexLexer(&in, &out), dump(dump) {
         yy_eta_FlexLexer::set_debug(debug);
     }
 
@@ -43,7 +43,7 @@ class EtaLexer : public yy_eta_FlexLexer {
      * yylval_ and yylloc_ to [lval] and [lloc]. In other words,
      * yylval_ and yylloc_ are pointers to the parser's internal variable.
      */
-    int yylex(EtaBisonParser::semantic_type *const lval,
+    int yylex(BisonParser::semantic_type *const lval,
               location_t *const lloc);
 
   private:
@@ -51,7 +51,7 @@ class EtaLexer : public yy_eta_FlexLexer {
     /* Writes the token into the output stream of this lexer. 
     * Returns the token.
     */
-    EtaBisonParser::token::token_kind_type dump_token(EtaBisonParser::token::token_kind_type token_type, const std::string& text);
+    BisonParser::token::token_kind_type dump_token(BisonParser::token::token_kind_type token_type, const std::string& text);
 
     /**
      * Copies the value of yytext to yylval
@@ -74,7 +74,7 @@ class EtaLexer : public yy_eta_FlexLexer {
     }
 };
 
-inline void EtaLexer::copy_value(const std::size_t leftTrim,
+inline void Lexer::copy_value(const std::size_t leftTrim,
                                  const std::size_t rightTrim,
                                  const bool trimCr) {
     std::size_t endPos = yyleng - rightTrim;
@@ -88,7 +88,7 @@ inline void EtaLexer::copy_value(const std::size_t leftTrim,
 
 
  //TODO: add token type as string.
-inline EtaBisonParser::token::token_kind_type EtaLexer::dump_token(EtaBisonParser::token::token_kind_type token_type, const std::string& text){
+inline BisonParser::token::token_kind_type Lexer::dump_token(BisonParser::token::token_kind_type token_type, const std::string& text){
     if(dump){
         yyout << current_line_ << ":" << current_column_ << " " << text << std::endl;
     }

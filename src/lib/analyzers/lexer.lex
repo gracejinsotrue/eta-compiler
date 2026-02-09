@@ -19,8 +19,8 @@ TODO 3: implement raising error (consult documentation)
 */
 
 %{
-    #include "eta-lexer.hpp"
-    #include "eta-parser.tab.hpp"
+    #include "lexer.hpp"
+    #include "parser.tab.hpp"
     #include <codecvt>
     #include <cstdint>
     #include <locale>
@@ -31,7 +31,7 @@ TODO 3: implement raising error (consult documentation)
     using namespace eta;
     
     #undef  YY_DECL
-    #define YY_DECL int EtaLexer::yylex(EtaBisonParser::semantic_type* const lval, location_t *const lloc)
+    #define YY_DECL int Lexer::yylex(BisonParser::semantic_type* const lval, location_t *const lloc)
     
     #define YY_USER_INIT yylval_ = lval; yylloc_ = lloc;
     
@@ -122,12 +122,10 @@ Comment       \/\/.*$
 %%
 
 %{
-    using Token = EtaBisonParser::token;
+    using Token = BisonParser::token;
 %}
 
-[[:space:]]+ {}
-
-<INITIAL>{Newline}  {}
+<INITIAL>{Newline}|{Whitespace}  {}
 
 <INITIAL>' {
     string_buf.clear();

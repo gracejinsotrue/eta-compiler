@@ -9,7 +9,7 @@
     #include "ast.hpp"
 
     namespace eta {
-        class EtaLexer;
+        class Lexer;
     }
 
     /* Placeholder for AST nodes other than Expr (e.g. stmt, block, function_def) */
@@ -17,7 +17,7 @@
 }
 
 %define api.namespace {eta} /* Instructs bison to put all the code into eta namespace instead of foo. */
-%define api.parser.class {EtaBisonParser} /* Name of the parser class */
+%define api.parser.class {BisonParser} /* Name of the parser class */
 %define api.value.type variant
 %define api.location.type {location_t} /* Instructs bison to use our custom defined location type, defined in location_t.hpp*/
 
@@ -28,7 +28,7 @@
 %header
 %verbose
 
-%parse-param {EtaLexer &lexer}
+%parse-param {Lexer &lexer}
 %parse-param {const bool debug}
 
 %initial-action
@@ -39,7 +39,7 @@
 };
 
 %code {
-    #include "eta-lexer.hpp"
+    #include "lexer.hpp"
 
     namespace eta {
         template<typename RHS>
@@ -263,7 +263,7 @@ namespace eta
         current.end.column   = lastLoc.end.column;
     }
     
-    void EtaBisonParser::error(const location_t &location, const std::string &message)
+    void BisonParser::error(const location_t &location, const std::string &message)
     {
         std::cerr << "Error at [" 
                 << location.start.line << "," << location.start.column << "]-[" 

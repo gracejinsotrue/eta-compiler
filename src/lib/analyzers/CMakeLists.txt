@@ -1,11 +1,11 @@
 find_package(FLEX REQUIRED)
 find_package(BISON REQUIRED)
 
-set(LEXER_SPEC ${CMAKE_CURRENT_SOURCE_DIR}/eta-lexer.ll)
-set(LEXER_OUT ${CMAKE_CURRENT_BINARY_DIR}/eta-lex.yy.cpp)
-set(PARSER_SPEC ${CMAKE_CURRENT_SOURCE_DIR}/eta-parser.yy)
-set(PARSER_OUT ${CMAKE_CURRENT_BINARY_DIR}/eta-parser.tab.cpp)
-set(PARSER_HDR ${CMAKE_CURRENT_BINARY_DIR}/eta-parser.tab.hpp)
+set(LEXER_SPEC ${CMAKE_CURRENT_SOURCE_DIR}/lexer.lex)
+set(LEXER_OUT ${CMAKE_CURRENT_BINARY_DIR}/lex.yy.cpp)
+set(PARSER_SPEC ${CMAKE_CURRENT_SOURCE_DIR}/parser.yy)
+set(PARSER_OUT ${CMAKE_CURRENT_BINARY_DIR}/parser.tab.cpp)
+set(PARSER_HDR ${CMAKE_CURRENT_BINARY_DIR}/parser.tab.hpp)
 
 BISON_TARGET(
     parser 
@@ -24,13 +24,13 @@ flex_target(
 
 ADD_FLEX_BISON_DEPENDENCY(lexer parser)
 
-add_library(eta-analyzers
+add_library(analyzers
     ${FLEX_lexer_OUTPUTS}
     ${BISON_parser_OUTPUTS}
 )
 
 
-target_include_directories(eta-analyzers PUBLIC 
+target_include_directories(analyzers PUBLIC 
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_BINARY_DIR}
 )
