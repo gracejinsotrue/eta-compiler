@@ -30,11 +30,6 @@ TODO 2: Implement token column calculation
     
     #define YY_USER_ACTION copy_location();
 
-#define LOG_RETURN(tokentype)
-    update the diagnostic string here
-    return tokentype;
-
-
     const uint32_t parse_codepoint(std::string lexeme) {
         auto hex = lexeme.substr(3, lexeme.size() - 4);
         return std::stoul("0x" + hex, nullptr, 16);

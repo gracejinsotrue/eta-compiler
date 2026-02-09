@@ -11,6 +11,9 @@
     namespace eta {
         class EtaLexer;
     }
+
+    /* Placeholder for AST nodes other than Expr (e.g. stmt, block, function_def) */
+    struct Node { int dummy; };
 }
 
 %define api.namespace {eta} /* Instructs bison to put all the code into eta namespace instead of foo. */
@@ -47,44 +50,197 @@
     #define yylex lexer.yylex
 }
 
-/*
-TODO: Define all token types below
-*/
+/* Token definitions (with value types for literals/identifiers) */
 %token <uint64_t> INTEGER
 %token <std::string> IDENTIFIER STRING CHAR
 
 %token INT BOOL TRUE FALSE IF ELSE WHILE RETURN USE LENGTH
 %token PLUS MINUS TIMES HIGH_MULT DIV MOD EQ NEQ LT LEQ GEQ GT AND OR NOT GETS
 %token LPAREN RPAREN LBRACE RBRACE LBRACKET RBRACKET COMMA COLON SEMICOLON UNDERSCORE
-// %token <int_val> INT_LITERAL
-// %token <str_val> ID STRING_LITERAL
-// %token <char_val> CHAR_LITERAL
-// 
-// /* Non-terminals */
-// %type <ast_node> expr stmt block function_def definitions definition program
-// %type <ast_node> assignment_or_decl if_stmt while_stmt procedure_call return_stmt
-// 
-// /* Add these to your Non-terminals section */
-// %type <ast_node> lvalue_list lvalue 
-// 
 
+/* Non-terminals */
 %type <Expr*> expr
+%type <Node*> eta_program use_list definitions definition function_def global_decl
+%type <Node*> block stmts stmt_sequence stmt assignment_or_decl if_stmt while_stmt procedure_call return_stmt
+%type <Node*> lvalue_list lvalue
+%type <Node*> args arg_list arg return_types type_list type
+%type <Node*> opt_global_init opt_expr_init opt_semicolon opt_comma
+%type <Node*> expr_list expr_args array_elements literal
+
+/* Precedence and associativity */
+%left OR
+%left AND
+%left EQ NEQ
+%left LT LEQ GEQ GT
+%left PLUS MINUS
+%left TIMES HIGH_MULT DIV MOD
+%precedence NOT UMINUS
+%left LPAREN LBRACKET
+
+/* To resolve the dangling else problem */
+%nonassoc "lower_than_else"
+%nonassoc ELSE
 
 %expect 0
 
 %%
 
-program: expr expr
+/* 1. Top-Level Structure */
+eta_program : use_list definitions { $$ = $2; }
+        ;
 
-expr:
-   INTEGER {
-      std::cout << "integer: " << $1 << std::endl;
-      $$ = new IntExpr($1);
-   }
-   | CHAR {
-      std::cout << "char: " << $1 << std::endl;
-      $$ = new IdentExpr($1);
-   }
+use_list : /* empty */ { $$ = nullptr; }
+         | use_list USE IDENTIFIER opt_semicolon
+         ;
+
+definitions : definition { $$ = $1; }
+            | definitions definition { $$ = nullptr; }
+            ;
+
+definition : function_def { $$ = $1; }
+           | global_decl { $$ = nullptr; }
+           ;
+
+/* 2. Function Definitions */
+function_def : IDENTIFIER LPAREN args RPAREN return_types block { $$ = nullptr; }
+             ;
+
+args : /* empty */ { $$ = nullptr; }
+     | arg_list { $$ = $1; }
+     ;
+
+arg_list : arg { $$ = $1; }
+         | arg_list COMMA arg { $$ = nullptr; }
+         ;
+
+arg : IDENTIFIER COLON type { $$ = nullptr; }
+    ;
+
+return_types : /* empty */ { $$ = nullptr; }
+             | COLON type_list { $$ = $2; }
+             ;
+
+type_list : type { $$ = $1; }
+          | type_list COMMA type { $$ = nullptr; }
+          ;
+
+/* 3. Global Variables */
+global_decl : IDENTIFIER COLON type opt_global_init opt_semicolon { $$ = nullptr; }
+            ;
+
+opt_global_init : /* empty */ { $$ = nullptr; }
+                | GETS literal { $$ = nullptr; }
+                ;
+
+/* 4. Statements and Blocks */
+block : LBRACE stmts RBRACE { $$ = nullptr; }
+      ;
+
+stmts : /* empty */ { $$ = nullptr; }
+      | stmt_sequence { $$ = $1; }
+      | stmt_sequence return_stmt { $$ = nullptr; }
+      | return_stmt { $$ = $1; }
+      ;
+
+stmt_sequence : stmt { $$ = $1; }
+              | stmt_sequence stmt { $$ = nullptr; }
+              ;
+
+stmt : assignment_or_decl { $$ = $1; }
+     | if_stmt           { $$ = $1; }
+     | while_stmt        { $$ = $1; }
+     | procedure_call    { $$ = $1; }
+     | block             { $$ = $1; }
+     ;
+
+/* Assignment: Unified to handle IDs or Indexed Arrays */
+assignment_or_decl : lvalue_list COLON type opt_expr_init opt_semicolon { $$ = nullptr; }
+                   | lvalue_list GETS expr_list opt_semicolon            { $$ = nullptr; }
+                   ;
+
+lvalue_list : lvalue                      { $$ = nullptr; }
+            | lvalue_list COMMA lvalue    { $$ = nullptr; }
+            ;
+
+lvalue : IDENTIFIER            { $$ = nullptr; }
+       | lvalue LBRACKET expr RBRACKET { $$ = nullptr; }
+       | UNDERSCORE    { $$ = nullptr; }
+       ;
+
+if_stmt : IF expr stmt %prec "lower_than_else" { $$ = nullptr; }
+        | IF expr stmt ELSE stmt { $$ = nullptr; }
+        ;
+
+while_stmt : WHILE expr stmt { $$ = nullptr; }
+           ;
+
+procedure_call : IDENTIFIER LPAREN expr_args RPAREN opt_semicolon { $$ = nullptr; }
+               ;
+
+return_stmt : RETURN expr_list opt_semicolon { $$ = nullptr; }
+            | RETURN opt_semicolon { $$ = nullptr; }
+            ;
+
+/* 5. Expressions */
+expr : literal { $$ = nullptr; }
+     | IDENTIFIER      { $$ = nullptr; }
+     | expr LBRACKET expr RBRACKET  { $$ = nullptr; }
+     | expr PLUS expr  { $$ = nullptr; }
+     | expr MINUS expr { $$ = nullptr; }
+     | expr TIMES expr { $$ = nullptr; }
+     | expr HIGH_MULT expr { $$ = nullptr; }
+     | expr DIV expr   { $$ = nullptr; }
+     | expr MOD expr   { $$ = nullptr; }
+     | expr EQ expr { $$ = nullptr; }
+     | expr NEQ expr   { $$ = nullptr; }
+     | expr LT expr    { $$ = nullptr; }
+     | expr LEQ expr   { $$ = nullptr; }
+     | expr GEQ expr   { $$ = nullptr; }
+     | expr GT expr    { $$ = nullptr; }
+     | expr AND expr   { $$ = nullptr; }
+     | expr OR expr    { $$ = nullptr; }
+     | MINUS expr %prec UMINUS { $$ = nullptr; }
+     | NOT expr { $$ = nullptr; }
+     | LENGTH LPAREN expr RPAREN { $$ = nullptr; }
+     | IDENTIFIER LPAREN expr_args RPAREN { $$ = nullptr; }
+     | LBRACE array_elements RBRACE { $$ = nullptr; }
+     | LPAREN expr RPAREN { $$ = $2; }
+     ;
+
+expr_list : expr { $$ = nullptr; }
+          | expr_list COMMA expr { $$ = nullptr; }
+          ;
+
+expr_args : /* empty */ { $$ = nullptr; }
+          | expr_list { $$ = $1; }
+          ;
+
+array_elements : /* empty */ { $$ = nullptr; }
+               | expr_list opt_comma { $$ = $1; }
+               ;
+
+/* 6. Types and Literals */
+type : INT { $$ = nullptr; }
+     | BOOL { $$ = nullptr; }
+     | type LBRACKET RBRACKET { $$ = $1; }
+     | type LBRACKET expr RBRACKET { $$ = $1; }
+     ;
+
+literal : INTEGER { $$ = nullptr; }
+        | TRUE { $$ = nullptr; }
+        | FALSE { $$ = nullptr; }
+        | CHAR { $$ = nullptr; }
+        | STRING { $$ = nullptr; }
+        ;
+
+opt_expr_init : /* empty */ { $$ = nullptr; }
+              | GETS expr { $$ = nullptr; }
+              ;
+
+opt_semicolon : /* empty */ { $$ = nullptr; } 
+    | SEMICOLON { $$ = nullptr; } ;
+opt_comma : /* empty */ { $$ = nullptr; } 
+    | COMMA { $$ = nullptr; } ;
 
 %%
 
