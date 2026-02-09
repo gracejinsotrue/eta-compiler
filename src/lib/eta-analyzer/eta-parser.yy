@@ -249,6 +249,11 @@ namespace eta
     template<typename RHS>
     inline void calc_location(location_t &current, const RHS &rhs, const std::size_t n)
     {
+        if (n == 0) {
+            current.start = current.end;
+            return;
+        }
+
         const auto &firstLoc = YYRHSLOC(rhs, 1);
         const auto &lastLoc  = YYRHSLOC(rhs, n);
 
