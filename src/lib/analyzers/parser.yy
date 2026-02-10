@@ -12,6 +12,7 @@
         class Lexer;
     }
 
+    struct Expr { int dummy; };
     /* Placeholder for AST nodes other than Expr (e.g. stmt, block, function_def) */
     struct Node { int dummy; };
 }
