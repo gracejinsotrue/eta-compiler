@@ -9,8 +9,8 @@ namespace eta {
      * Line and column
      */
     struct position_t {
-        std::size_t line;
-        std::size_t column;
+        int line;
+        int column;
     };
 
     /**

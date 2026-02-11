@@ -1,22 +1,7 @@
-/* Lines between %{...%} at the top are copied and pasted directly 
-into the generated lexer.*/
-
-/* TODO 1: Define actions.
-Format goes like this:
-
-regex { side_effect(); return Token::<token_type> }
-where <token_type> needs to be replaced by the actual token type
-defined in EtaBisonParser::token.
-*/
-
 /*
 TODO 2: Implement token column calculation
 */
 
-
-/*
-TODO 3: implement raising error (consult documentation)
-*/
 
 %{
     #include "eta-lexer.hpp"
@@ -34,8 +19,22 @@ TODO 3: implement raising error (consult documentation)
     #define YY_DECL int EtaLexer::yylex(EtaBisonParser::semantic_type* const lval, location_t *const lloc)
     
     #define YY_USER_INIT yylval_ = lval; yylloc_ = lloc;
-    
-    #define YY_USER_ACTION copy_location();
+
+
+    #define YY_USER_ACTION \
+        start_line_ = current_line_; \
+        start_column_ = current_column_; \
+        for (int i = 0; i < yyleng; i++) { \
+            if (yytext[i] == '\n') { \
+                current_line_++; \
+                current_column_ = 1; \
+            } else { \
+                current_column_++; \
+            } \
+        } \
+        end_line_ = current_line_; \
+        end_column_ = current_column_; \
+        copy_location();                                                                                          
 
     const uint32_t parse_codepoint(std::string lexeme) {
         auto hex = lexeme.substr(3, lexeme.size() - 4);
@@ -91,9 +90,11 @@ TODO 3: implement raising error (consult documentation)
     };
 
     StringBuffer string_buf;
+    int anchor_line_;
+    int anchor_col_;
 %}
 
-%option c++ noyywrap debug
+%option c++ noyywrap debug yylineno
 
 %option yyclass="EtaLexer"
 %option prefix="yy_eta_"
@@ -125,16 +126,20 @@ Comment       \/\/.*$
     using Token = EtaBisonParser::token;
 %}
 
-[[:space:]]+ {}
+<INITIAL>{
+    [[:space:]] ;
+    ' { string_buf.clear(); 
+        anchor_line_ = start_line_;
+        anchor_col_ = start_column_;
+        BEGIN(CHAR_START); 
+    }
 
-<INITIAL>' {
-    string_buf.clear();
-    BEGIN(CHAR_START);
-}
-
-<INITIAL>\" {
-    string_buf.clear();
-    BEGIN(STRING_STATE);
+    \" { string_buf.clear(); 
+        anchor_line_ = start_line_;
+        anchor_col_ = start_column_;
+        BEGIN(STRING_STATE); 
+    }
+    
 }
 
 <CHAR_START>{
@@ -149,7 +154,6 @@ Comment       \/\/.*$
     /* If we hit a literal newline byte, the literal is malformed. */
     \n {
         BEGIN(INITIAL);
-        // current_column_ = 0; 
         dump_token(Token::YYerror, "error:Invalid character constant");
         return Token::YYerror;
     }
@@ -214,6 +218,8 @@ Comment       \/\/.*$
 <CHAR_END>{
     ' {
         BEGIN(INITIAL);
+        start_line_ = anchor_line_;
+        start_column_ = anchor_col_;
         dump_token(Token::CHAR, string_buf.display_text);
         yylval_->emplace<std::string>(string_buf.text);
         return Token::CHAR;
@@ -221,7 +227,6 @@ Comment       \/\/.*$
 
     \n {
         BEGIN(INITIAL);
-        // current_column_ = 0;
         dump_token(Token::YYerror, "error:invalid character literal");
         return Token::YYerror;
     }
@@ -256,7 +261,6 @@ Comment       \/\/.*$
     /* Rule to fail if string spans multiple lines */
     \n {
         BEGIN(INITIAL);
-        // current_column_ = 0;
         dump_token(Token::YYerror,"error:string literal spans multiple lines");
         return Token::YYerror;
     }
@@ -304,9 +308,12 @@ Comment       \/\/.*$
     }
 
     \" {
+        BEGIN(INITIAL);
+        start_line_ = anchor_line_;
+        start_column_ = anchor_col_;
+
         dump_token(Token::STRING, string_buf.display_text);
         yylval_->emplace<std::string>(string_buf.text);
-        BEGIN(INITIAL);
         return Token::STRING;
     }
 }
@@ -369,7 +376,6 @@ Comment       \/\/.*$
         yylval_->emplace<std::string>(yytext);
         return Token::IDENTIFIER;
     }
-
-. {return dump_token(Token::YYerror, "Lexer: No matching regex");}
 }
+. {return dump_token(Token::YYerror, "Lexer: No matching regex");}
 

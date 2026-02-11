@@ -26,8 +26,12 @@ constexpr const std::string type_to_string(EtaBisonParser::token::token_kind_typ
 
 class EtaLexer : public yy_eta_FlexLexer {
   private:
-    std::size_t current_line_ = 1;
-    std::size_t current_column_ = 1;
+    int current_line_ = 1;
+    int current_column_ = 1;
+    int start_line_ = 1;
+    int start_column_ = 1;
+    int end_line_ = 1;
+    int end_column_ = 1;
     bool dump = false;
 
     /**
@@ -63,7 +67,7 @@ class EtaLexer : public yy_eta_FlexLexer {
     /* Writes the token into the output stream of this lexer. 
     * Returns the token.
     */
-    EtaBisonParser::token::token_kind_type dump_token(EtaBisonParser::token::token_kind_type token_type, const std::string& text);
+    EtaBisonParser::token::token_kind_type dump_token( EtaBisonParser::token::token_kind_type token_type, const std::string& text);
 
     /**
      * Copies the value of yytext to yylval
@@ -79,10 +83,18 @@ class EtaLexer : public yy_eta_FlexLexer {
      * Copies the location of the current token to yylloc.
      * Location is defined as (start, end), where
      * start and end are (line, column).
+     * 
+     * Modifies current_line_ and current_column_.
      */
     void copy_location() {
-        *yylloc_ = location_t{{current_line_, current_column_},
-                              {current_line_, current_column_ + yyleng - 1}};
+        location_t loc;
+
+        loc.start.line = start_line_;
+        loc.start.column = start_column_;
+        loc.end.line = end_line_;
+        loc.end.column = end_column_;
+
+        *yylloc_ = loc;
     }
 
 };
@@ -98,12 +110,9 @@ inline void EtaLexer::copy_value(const std::size_t leftTrim,
     // *yylval_ = std::string(yytext + leftTrim, yytext + endPos);
 }
 
-
-
- //TODO: add token type as string.
-inline EtaBisonParser::token::token_kind_type EtaLexer::dump_token(EtaBisonParser::token::token_kind_type token_type, const std::string& text){
+inline EtaBisonParser::token::token_kind_type EtaLexer::dump_token( EtaBisonParser::token::token_kind_type token_type, const std::string& text){
     if(dump){
-        yyout << std::format("{}:{} {} {}", current_line_, current_column_, type_to_string(token_type), text) << std::endl;
+        yyout << std::format("{}:{} {} {}", start_line_, start_column_, type_to_string(token_type), text) << std::endl;
     }
     return token_type;
 }
