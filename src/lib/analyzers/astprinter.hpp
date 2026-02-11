@@ -1,6 +1,3 @@
-// printer code where i am inheriting from the visitor interface
-// reference the to string in each ast node class for the PRINTER VISITOR
-
 #ifndef __AST_PRINTER_HPP__
 #define __AST_PRINTER_HPP__
 
@@ -8,18 +5,32 @@
 #include <sstream>
 #include <string>
 
+/// you have a program node, you call program node.visit on the ast printer
+/// visitor, and it will recursively keep calling node.accept
+// accept passes in ast visitor, and it calls visitor.visit on itself.
+
 namespace eta {
 
-class ASTPrinter : public ASTVisitor {
+class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
+                                       // it must implement each pure virtual
   private:
-    std::ostringstream out_;
-
+    std::ostringstream
+        out_; // buffer where each visit method appends to ts rather tahn return
+              // string because we are returning void
   public:
-    std::string result() const { return out_.str(); }
+    std::string result() const {
+        return out_.str();
+    } // extract final sexpression after we are done
+    //
 
-    void visit(const NumNode &node) override { out_ << node.value(); }
+    void visit(const NumNode &node)
+        override { // just write value directly to out_ so real
+        out_ << node.value();
+    }
 
-    void visit(const BoolNode &node) override {
+    void visit(const BoolNode &node)
+        override { // override tells the compiler that the method is supposed to
+                   // override a virtual method from the parent class.
         out_ << (node.value() ? "true" : "false");
     }
 
@@ -33,9 +44,16 @@ class ASTPrinter : public ASTVisitor {
 
     void visit(const IdNode &node) override { out_ << node.name(); }
 
-    void visit(const BinaryExprNode &node) override {
-        out_ << "(" << binop_tostring(node.op()) << " ";
-        node.left().accept(*this);
+    void visit(const BinaryExprNode &node)
+        override { // we decided that these are recursive visitors
+        out_ << "(" << binop_tostring(node.op())
+             << " "; // first we write the open paren and the node operator
+        node.left().accept(
+            *this); // then, we accept this on the left children first. then the
+                    // child calls back to the correct visit overload on this
+                    // printer and appends to the out stream. then we do the
+                    // right child. for example the result for 1+2 is (+1 2)
+
         out_ << " ";
         node.right().accept(*this);
         out_ << ")";
@@ -47,12 +65,80 @@ class ASTPrinter : public ASTVisitor {
         out_ << ")";
     }
 
-    void visit(const FunctionCallNode &node) override;
-    void visit(const ArrayNode &node) override;
-    void visit(const BlockNode &node) override;
-    void visit(const IfNode &node) override;
-    void visit(const WhileNode &node) override;
+    // void visit(const FunctionCallNode &node) override;
+
+    // op ::= (⟨op⟩ arg*)
+    // print("Hello, World!\n")  →  (print "Hello, World!\n")
+    // foo()                      →  (foo)
+    // for example foo(1, x+1) produces (foo 1 (+ x 1))
+    // we don't need accept because we just need the string, and then we iterate
+    // over args method, where each arg is a std::unique_ptr<ExprNode>
+    // (therefore it can be anything), and then we call accept.
+    void visit(const FunctionCallNode &node) override {
+        out_ << "(" << node.id().name();
+        for (const auto &arg : node.args()) {
+            out_ << " ";
+        }
+        out_ << ")";
+    }
+
+    // void visit(const ArrayNode &node) override;
+    // array constructor like {x, y} becomes (x y)
+    void visit(const ArrayNode &node) override {
+        out_ << "("; // the same as functioncall but there is just no name at
+                     // the front
+        for (size_t i = 0; i < node.elements().size(); i++) {
+            if (i != 0)
+                out_ << " ";
+            node.elements()[i]->accept(*this);
+        }
+        out_ << ")";
+    }
+    // block ::= (stmt*)
+    //{ print("ok") x = 1 } -> ((print "ok") (= x 1)).
+    void visit(const BlockNode &node) override {
+        out_ << "(";
+        for (size_t i = 0; i < node.body().size(); i++) {
+            if (i != 0)
+                out_ << " ";
+            node.body()[i]->accept(*this);
+        }
+        out_ << ")";
+    }
+    // for ifnode:
+    // if expr stmt - > (if expr stmt)
+    // if expr stmt else stmt -> (if expr stmt stmt)
+    //  if (expr <= 47) { }
+    // else pred = !pred
+    // -> (if (<= expr 47)
+    //     ()
+    //     (= pred (! pred))
+    // )
+    // if (pred) { expr = 59 } -> (if pred ((= expr 59)))
+    // therefore the pattern is (->if followed by condition
+    // expression->then-branch->else-branch-> clsoing
+    void visit(const IfNode &node) override {
+        out_ << "(if";
+        node.test().accept(*this); // test() returns const ExprNode&
+        out_ << " ";
+        node.then().accept(*this); // empty BlockNode
+        if (node.has_else()) {
+            out_ << " ";
+            node.or_else().accept(*this);
+        }
+        out_ << ")";
+    }
+
+    // while expr stmt
+    void visit(const WhileNode &node) override {
+        out_ << "(while ";
+        node.test().accept(*this);
+        out_ << " ";
+        node.body().accept(*this);
+        out_ << ")";
+    }
 };
 
 } // namespace eta
+  // namespace eta
 #endif
