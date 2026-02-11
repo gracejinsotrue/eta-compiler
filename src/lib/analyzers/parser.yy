@@ -60,8 +60,9 @@
 %token LPAREN RPAREN LBRACE RBRACE LBRACKET RBRACKET COMMA COLON SEMICOLON UNDERSCORE
 
 /* Non-terminals */
-%type <Expr*> expr
-%type <Node*> eta_program use_list definitions definition function_def global_decl
+%type <std::unique_ptr<Expr>> expr
+%type <std::unique_ptr<ProgramNode>> eta_program
+%type <Node*> use_list definitions definition function_def global_decl
 %type <Node*> block stmts stmt_sequence stmt assignment_or_decl if_stmt while_stmt procedure_call return_stmt
 %type <Node*> lvalue_list lvalue
 %type <Node*> args arg_list arg return_types type_list type
@@ -87,7 +88,12 @@
 %%
 
 /* 1. Top-Level Structure */
-eta_program : use_list definitions { $$ = $2; }
+eta_program : use_list definitions {
+            $$ = std::make_unique<ProgramNode>(
+                     std::vector<std::unique_ptr<UseNode>>(),
+                     std::vector<std::unique_ptr<FunctionDefNode>>()
+                 );
+            }
         ;
 
 use_list : /* empty */ { $$ = nullptr; }
@@ -205,7 +211,7 @@ expr : literal { $$ = nullptr; }
      | LENGTH LPAREN expr RPAREN { $$ = nullptr; }
      | IDENTIFIER LPAREN expr_args RPAREN { $$ = nullptr; }
      | LBRACE array_elements RBRACE { $$ = nullptr; }
-     | LPAREN expr RPAREN { $$ = $2; }
+     | LPAREN expr RPAREN { $$ = std::move($2); }
      ;
 
 expr_list : expr { $$ = nullptr; }
