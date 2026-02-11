@@ -1,11 +1,18 @@
+#pragma once
+
 #ifndef __AST_HPP__
 #define __AST_HPP__
 
+#include "astvisitor.hpp"
 #include <cassert>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
+
+#define WITH_ACCEPT()                                                          \
+    void accept(ASTVisitor &visitor) const { visitor.visit(*this); }
 
 namespace eta {
 
@@ -14,7 +21,7 @@ class ASTNode {
     virtual ~ASTNode() = default;
     // virtual const std::string to_string() const = 0;
 
-    // TODO: add inherited accept() methods
+    virtual void accept(ASTVisitor &visitor) const = 0;
 };
 
 // ###############
@@ -35,6 +42,7 @@ class NumNode : public LiteralNode {
     // const std::string to_string() const override {
     //     return std::to_string(value_);
     // }
+    WITH_ACCEPT()
 };
 
 class BoolNode : public LiteralNode {
@@ -47,6 +55,7 @@ class BoolNode : public LiteralNode {
     // const std::string to_string() const override {
     //     return value_ ? "true" : "false";
     // }
+    WITH_ACCEPT()
 };
 
 class CharNode : public LiteralNode {
@@ -59,6 +68,7 @@ class CharNode : public LiteralNode {
     // const std::string to_string() const override {
     //     return std::string(1, value_);
     // }
+    WITH_ACCEPT()
 };
 
 class StrNode : public LiteralNode {
@@ -69,6 +79,7 @@ class StrNode : public LiteralNode {
     explicit StrNode(std::string value) : value_(value) {};
     const std::string value() const { return value_; }
     // const std::string to_string() const override { return value_; }
+    WITH_ACCEPT()
 };
 
 class IdNode : public ExprNode {
@@ -79,6 +90,7 @@ class IdNode : public ExprNode {
     explicit IdNode(std::string name) : name_(name) {}
     const std::string name() const { return name_; }
     // const std::string to_string() const override { return name_; }
+    WITH_ACCEPT()
 };
 
 enum class BinOp {
@@ -138,6 +150,7 @@ class BinaryExprNode : public ExprNode {
     //     return std::format("({} {} {})", binop_tostring(op_),
     //                        left_->to_string(), right_->to_string());
     // }
+    WITH_ACCEPT()
 };
 
 enum class UnOp { UMINUS, NOT, LENGTH };
@@ -168,6 +181,7 @@ class UnaryExprNode : public ExprNode {
     //     return std::format("({} {})", unop_tostring(op_),
     //                        operand_->to_string());
     // }
+    WITH_ACCEPT()
 };
 
 class FunctionCallNode : public ExprNode {
@@ -193,6 +207,7 @@ class FunctionCallNode : public ExprNode {
     //     }
     //     return std::format("({} {})", id_->to_string(), ss.str());
     // }
+    WITH_ACCEPT()
 };
 
 class ArrayNode : public ExprNode {
@@ -217,6 +232,7 @@ class ArrayNode : public ExprNode {
     //     }
     //     return std::format("({})", ss.str());
     // }
+    WITH_ACCEPT()
 };
 
 class SubscriptExprNode : public ExprNode {
@@ -231,6 +247,8 @@ class SubscriptExprNode : public ExprNode {
 
     const ExprNode &arr() const { return *arr_; }
     const ExprNode &index() const { return *index_; }
+
+    WITH_ACCEPT()
 };
 
 // #########
@@ -239,9 +257,13 @@ class SubscriptExprNode : public ExprNode {
 
 class TypeAnnotationNode : public ASTNode {};
 
-class IntAnnotationNode : public TypeAnnotationNode {};
+class IntAnnotationNode : public TypeAnnotationNode {
+    WITH_ACCEPT()
+};
 
-class BoolAnnotationNode : public TypeAnnotationNode {};
+class BoolAnnotationNode : public TypeAnnotationNode {
+    WITH_ACCEPT()
+};
 
 class ArrayAnnotationNode : public TypeAnnotationNode {
   private:
@@ -252,6 +274,8 @@ class ArrayAnnotationNode : public TypeAnnotationNode {
         : inner_type_(std::move(inner_type)) {}
 
     const TypeAnnotationNode &inner_type() const { return *inner_type_; }
+
+    WITH_ACCEPT()
 };
 
 // ###########
@@ -266,6 +290,8 @@ class IdLvalNode : public LvalNode {
 
   public:
     IdLvalNode(std::unique_ptr<IdNode> id) : id_(std::move(id)) {}
+
+    WITH_ACCEPT()
 };
 
 class SubscriptLvalNode : public LvalNode {
@@ -288,6 +314,8 @@ class SubscriptLvalNode : public LvalNode {
     const ExprNode &size() const { return *size_->get(); }
 
     inline const bool has_size() const { return size_.has_value(); }
+
+    WITH_ACCEPT()
 };
 
 // ##############
@@ -316,6 +344,8 @@ class BlockNode : public StmtNode {
     //     }
     //     return std::format("({})", ss.str());
     // }
+
+    WITH_ACCEPT()
 };
 
 class IfNode : public StmtNode {
@@ -350,6 +380,8 @@ class IfNode : public StmtNode {
     //                            then_->to_string());
     //     }
     // }
+
+    WITH_ACCEPT()
 };
 
 class WhileNode : public StmtNode {
@@ -368,6 +400,8 @@ class WhileNode : public StmtNode {
     //     return std::format("(while {} {})", test_->to_string(),
     //                        body_->to_string());
     // }
+
+    WITH_ACCEPT()
 };
 
 class ReturnNode : public StmtNode {
@@ -381,6 +415,8 @@ class ReturnNode : public StmtNode {
     const std::vector<std::unique_ptr<ExprNode>> &values() const {
         return values_;
     }
+
+    WITH_ACCEPT()
 };
 
 class AssignmentNode : public StmtNode {
@@ -403,6 +439,8 @@ class AssignmentNode : public StmtNode {
     const ExprNode &init_val() const { return *init_val_->get(); }
 
     const bool has_init_val() const { return init_val_.has_value(); }
+
+    WITH_ACCEPT()
 };
 
 class GlobalDeclNode : public ASTNode {
@@ -425,6 +463,8 @@ class GlobalDeclNode : public ASTNode {
     const ExprNode &init_val() const { return *init_val_->get(); }
 
     inline const bool has_init_val() const { return init_val_.has_value(); }
+
+    WITH_ACCEPT()
 };
 
 // ##############
@@ -439,6 +479,8 @@ class UseNode : public ASTNode {
     UseNode(std::unique_ptr<IdNode> id) : id_(std::move(id)) {}
 
     const IdNode &id() const { return *id_; }
+
+    WITH_ACCEPT()
 };
 
 class DeclNode : public ASTNode {
@@ -453,6 +495,8 @@ class DeclNode : public ASTNode {
 
     const IdNode &id() const { return *id_; }
     const TypeAnnotationNode &type() const { return *type_; }
+
+    WITH_ACCEPT()
 };
 
 // ###############
@@ -478,6 +522,8 @@ class FunctionDefNode : public ASTNode {
     const decltype(params_) &params() const { return params_; }
     const decltype(ret_types_) &ret_types() const { return ret_types_; }
     const BlockNode &body() const { return *body_; }
+
+    WITH_ACCEPT()
 };
 
 class ProgramNode : public ASTNode {
@@ -491,6 +537,8 @@ class ProgramNode : public ASTNode {
 
     const decltype(uses_) &uses() const { return uses_; }
     const decltype(methods_) &methods() const { return methods_; }
+
+    WITH_ACCEPT()
 };
 
 } // namespace eta

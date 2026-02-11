@@ -1,7 +1,10 @@
+#pragma once
+
 #ifndef __AST_PRINTER_HPP__
 #define __AST_PRINTER_HPP__
 
 #include "astvisitor.hpp"
+#include "ast.hpp"
 #include <sstream>
 #include <string>
 
