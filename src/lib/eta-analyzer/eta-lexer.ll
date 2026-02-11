@@ -127,8 +127,6 @@ Comment       \/\/.*$
 
 [[:space:]]+ {}
 
-<INITIAL>{Newline}  {}
-
 <INITIAL>' {
     string_buf.clear();
     BEGIN(CHAR_START);
@@ -144,7 +142,7 @@ Comment       \/\/.*$
     /* Rule to catch the empty character literal error */
     ' {
         BEGIN(INITIAL);
-        // token.set_text("error:empty character literal"); 
+        dump_token(Token::YYerror, "error:empty character literal"); 
         return Token::YYerror;
     }
 
@@ -152,7 +150,7 @@ Comment       \/\/.*$
     \n {
         BEGIN(INITIAL);
         // current_column_ = 0; 
-        // token.set_text("error:Invalid character constant");
+        dump_token(Token::YYerror, "error:Invalid character constant");
         return Token::YYerror;
     }
 
@@ -184,7 +182,7 @@ Comment       \/\/.*$
     {UnicodeLiteral} {
         auto codepoint = parse_codepoint(yytext);
         if (!is_valid_scalar(codepoint)) {
-            // string_buf = ("error:invalid unicode codepoint");
+            dump_token(Token::YYerror, "error:invalid unicode codepoint");
             return Token::YYerror;
         }
 
@@ -192,8 +190,6 @@ Comment       \/\/.*$
         auto char_val = encode_utf8(codepoint);
         if (codepoint > std::numeric_limits<uint8_t>::max() ||
             !std::isprint(codepoint)) {
-            // TODO: we need to add the diagnostic of the raw literal here:
-            // std::format("\\x{{{:02X}}}", codepoint)
             string_buf.append(char_val, std::format("\\x{{{:02X}}}", codepoint));
         } else {
             string_buf.append(encode_utf8(codepoint));
@@ -209,7 +205,7 @@ Comment       \/\/.*$
     /*  Add a fallback for illegal characters inside the character literal */
     . {
         BEGIN(INITIAL);
-        // token.set_text("error:Invalid character constant");
+        dump_token(Token::YYerror, "error:Invalid character constant");
         return Token::YYerror;
     }
 
@@ -226,13 +222,13 @@ Comment       \/\/.*$
     \n {
         BEGIN(INITIAL);
         // current_column_ = 0;
-        // token.set_text("error:invalid character literal");
+        dump_token(Token::YYerror, "error:invalid character literal");
         return Token::YYerror;
     }
 
     . {
         BEGIN(INITIAL);
-        // token.set_text("error:invalid character literal");
+        dump_token(Token::YYerror, "error:invalid character literal");
         return Token::YYerror;
     }
 }
@@ -240,19 +236,19 @@ Comment       \/\/.*$
 
 <CHAR_START><<EOF>> {
     BEGIN(INITIAL);
-    // token.set_text("error:unclosed character literal");
+    dump_token(Token::YYerror,"error:unclosed character literal");
     return Token::YYerror;
 }
 
 <CHAR_END><<EOF>> {
     BEGIN(INITIAL);
-    // token.set_text("error:unclosed character literal");
+    dump_token(Token::YYerror,"error:unclosed character literal");
     return Token::YYerror;
 }
 
 <STRING_STATE><<EOF>> {
     BEGIN(INITIAL);
-    // token.set_text("error:unclosed string literal");
+    dump_token(Token::YYerror,"error:unclosed string literal");
     return Token::YYerror;
 }
 
@@ -261,7 +257,7 @@ Comment       \/\/.*$
     \n {
         BEGIN(INITIAL);
         // current_column_ = 0;
-        // token.set_text("error:string literal spans multiple lines");
+        dump_token(Token::YYerror,"error:string literal spans multiple lines");
         return Token::YYerror;
     }
     
@@ -270,7 +266,7 @@ Comment       \/\/.*$
     }
 
     \\n {
-        string_buf.append("\n");
+        string_buf.append("\n", "\\n");
     }
 
     \\\" {
@@ -288,7 +284,7 @@ Comment       \/\/.*$
     {UnicodeLiteral} {
         auto codepoint = parse_codepoint(yytext);
         if (!is_valid_scalar(codepoint)) {
-            // token.set_text("error:invalid unicode codepoint");
+            dump_token(Token::YYerror,"error:invalid unicode codepoint");
             return Token::YYerror;
         }
 
@@ -374,5 +370,6 @@ Comment       \/\/.*$
         return Token::IDENTIFIER;
     }
 
+. {return dump_token(Token::YYerror, "Lexer: No matching regex");}
 }
 

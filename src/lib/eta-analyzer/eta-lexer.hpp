@@ -4,6 +4,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <format>
 #if !defined(yyFlexLexerOnce)
 #define yyFlexLexer yy_eta_FlexLexer
 #include <FlexLexer.h>
@@ -12,6 +13,17 @@
 #include "location_t.hpp"
 
 namespace eta {
+constexpr const std::string type_to_string(EtaBisonParser::token::token_kind_type type) {
+    using Token = EtaBisonParser::token;
+    switch(type){
+        case Token::IDENTIFIER: return "id";
+        case Token::STRING: return "string";
+        case Token::CHAR: return "character";
+        case Token::INTEGER: return "integer";
+        default: return "";
+    }
+}
+
 class EtaLexer : public yy_eta_FlexLexer {
   private:
     std::size_t current_line_ = 1;
@@ -72,6 +84,7 @@ class EtaLexer : public yy_eta_FlexLexer {
         *yylloc_ = location_t{{current_line_, current_column_},
                               {current_line_, current_column_ + yyleng - 1}};
     }
+
 };
 
 inline void EtaLexer::copy_value(const std::size_t leftTrim,
@@ -90,7 +103,7 @@ inline void EtaLexer::copy_value(const std::size_t leftTrim,
  //TODO: add token type as string.
 inline EtaBisonParser::token::token_kind_type EtaLexer::dump_token(EtaBisonParser::token::token_kind_type token_type, const std::string& text){
     if(dump){
-        yyout << current_line_ << ":" << current_column_ << " " << text << std::endl;
+        yyout << std::format("{}:{} {} {}", current_line_, current_column_, type_to_string(token_type), text) << std::endl;
     }
     return token_type;
 }
