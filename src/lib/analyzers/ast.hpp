@@ -290,7 +290,7 @@ class IdLvalNode : public LvalNode {
 
   public:
     IdLvalNode(std::unique_ptr<IdNode> id) : id_(std::move(id)) {}
-    const IdNode& id() const { return *id_; }
+    const IdNode &id() const { return *id_; }
 
     WITH_ACCEPT()
 };

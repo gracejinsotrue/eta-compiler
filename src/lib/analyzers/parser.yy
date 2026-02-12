@@ -15,12 +15,6 @@
         class Lexer;
     }
 
-    // Helper structs to carry data up the parse tree
-    struct DeclParts {
-        std::unique_ptr<eta::IdNode> id;
-        std::unique_ptr<eta::TypeAnnotationNode> type;
-    };
-
     // Helper to distinguish between functions and globals in the definitions list
     struct DefinitionPart {
         std::unique_ptr<eta::FunctionDefNode> func;
@@ -94,9 +88,11 @@
 // Assignments & Declarations Helpers
 %type <std::unique_ptr<ExprNode>> opt_global_init
 %type <std::vector<std::unique_ptr<ExprNode>>> expr_list expr_args array_elements
-%type <std::vector<std::pair<std::unique_ptr<LvalNode>, std::unique_ptr<TypeAnnotationNode>>>> assign_lhs_list
-%type <std::pair<std::unique_ptr<LvalNode>, std::unique_ptr<TypeAnnotationNode>>> assign_lhs_el
-%type <DeclParts> decl_el
+
+// UPDATED: Support for mixed Lists of DeclNode and LvalNode
+%type <std::vector<std::unique_ptr<ASTNode>>> assign_lhs_list
+%type <std::unique_ptr<ASTNode>> assign_lhs_el
+%type <std::unique_ptr<DeclNode>> decl_el
 %type <std::unique_ptr<LvalNode>> lvalue
 
 // Expressions
@@ -129,14 +125,25 @@
 
 eta_program : use_list definitions {
         std::vector<std::unique_ptr<FunctionDefNode>> methods;
+        std::vector<std::unique_ptr<GlobalDeclNode>> globals;
+
+        // Separate the definitions into methods and globals
         for (auto& part : $2) {
-            methods.push_back(std::move(part.func));
+            if (part.func) {
+                methods.push_back(std::move(part.func));
+            } else if (part.global) {
+                globals.push_back(std::move(part.global));
+            }
         }
         
-        // Create the node
-        auto program = std::make_unique<ProgramNode>(std::move($1), std::move(methods));
+        // Create the program node with separate lists for globals and methods
+        auto program = std::make_unique<ProgramNode>(
+            std::move($1), 
+            std::move(globals), 
+            std::move(methods)
+        );
         
-        // MOVEMENT: Transfer ownership to the parse-param
+        // Transfer ownership to the parse-param
         ast_root = std::move(program); 
     }
     ;
@@ -223,7 +230,6 @@ type_list : type {
    ========================================================================== */
 
 global_decl : IDENTIFIER COLON type opt_global_init opt_semicolon {
-        // Convert ptr to optional
         std::optional<std::unique_ptr<ExprNode>> init = std::nullopt;
         if ($4) init = std::move($4);
         
@@ -274,11 +280,18 @@ stmt : assignment_or_decl   { $$ = std::move($1); }
     | if_stmt               { $$ = std::move($1); }
     | while_stmt            { $$ = std::move($1); }
     | function_call opt_semicolon { 
-        // TODO: Re-look at this implementaiton
+        // Create a wildcard "_" lvalue
         auto id = std::make_unique<IdNode>("_");
         auto lval = std::make_unique<IdLvalNode>(std::move(id));
+        
+        // Wrap it in a vector for the new AssignmentNode
+        std::vector<std::unique_ptr<ASTNode>> lefts;
+        lefts.push_back(std::move(lval));
+
         std::optional<std::unique_ptr<ExprNode>> call_opt = std::move($1);
-        $$ = std::make_unique<AssignmentNode>(std::move(lval), std::make_unique<IntAnnotationNode>(), std::move(call_opt));
+        
+        // Use the new constructor that takes a vector of left-hand sides
+        $$ = std::make_unique<AssignmentNode>(std::move(lefts), std::move(call_opt));
     }
     | block { $$ = std::move($1); }
     ;
@@ -307,35 +320,29 @@ return_stmt : RETURN expr_list opt_semicolon {
     }
     ;
 
-/* --- Unified Assignments & Declarations --- */
+/* ==========================================================================
+   5. UNIFIED ASSIGNMENTS & DECLARATIONS
+   ========================================================================== */
 
 assignment_or_decl : assign_lhs_list GETS expr_list opt_semicolon {
-        // Provided AssignmentNode only supports single assignment (Lval, Type, Init).
-        // If list > 1, this is a limitation of the provided AST. 
-        // We take the first element.
-        auto& first_lhs = $1[0];
-        auto& first_expr = $3[0];
+        // Handle multi-return assignment: x, y:int = f()
+        // We take the first expression as the init value (usually the function call)
+        std::optional<std::unique_ptr<ExprNode>> init = std::move($3[0]);
         
-        std::optional<std::unique_ptr<ExprNode>> init = std::move(first_expr);
         $$ = std::make_unique<AssignmentNode>(
-            std::move(first_lhs.first), // Lval
-            std::move(first_lhs.second), // Type (may be null)
-            std::move(init) // Expr
+            std::move($1), // Pass vector of ASTNodes directly
+            std::move(init)
         );
     }
     | decl_el opt_semicolon {
-        // Declaration without init: x : int
-        auto lval = std::make_unique<IdLvalNode>(std::move($1.id));
-        $$ = std::make_unique<AssignmentNode>(
-            std::move(lval),
-            std::move($1.type),
-            std::nullopt
-        );
+        // Handle standalone declaration: z:int;
+        // Since DeclNode is now a StmtNode, we return it directly.
+        $$ = std::move($1);
     }
     ;
 
 assign_lhs_list : assign_lhs_el {
-        $$ = std::vector<std::pair<std::unique_ptr<LvalNode>, std::unique_ptr<TypeAnnotationNode>>>();
+        $$ = std::vector<std::unique_ptr<ASTNode>>();
         $$.push_back(std::move($1));
     }
     | assign_lhs_list COMMA assign_lhs_el {
@@ -345,18 +352,21 @@ assign_lhs_list : assign_lhs_el {
     ;
 
 assign_lhs_el : lvalue {
-        // x = ... (No type info)
-        $$ = std::make_pair(std::move($1), std::unique_ptr<TypeAnnotationNode>(nullptr));
+        // Implicitly upcast LvalNode -> ASTNode
+        $$ = std::move($1);
     }
     | decl_el {
-        // x : int = ...
-        auto lval = std::make_unique<IdLvalNode>(std::move($1.id));
-        $$ = std::make_pair(std::move(lval), std::move($1.type));
+        // Implicitly upcast DeclNode -> ASTNode
+        $$ = std::move($1);
     }
     ;
 
 decl_el : IDENTIFIER COLON type {
-        $$ = DeclParts{ std::make_unique<IdNode>($1), std::move($3) };
+        // Returns a full DeclNode now
+        $$ = std::make_unique<DeclNode>(
+            std::make_unique<IdNode>($1), 
+            std::move($3)
+        );
     }
     ;
 
@@ -367,14 +377,12 @@ lvalue : IDENTIFIER {
         $$ = std::make_unique<SubscriptLvalNode>(std::move($1), std::move($3), std::nullopt);
     }
     | UNDERSCORE {
-        // Underscore is handled as a special IdLvalNode usually, or ignored.
-        // Assuming IdNode can take "_".
         $$ = std::make_unique<IdLvalNode>(std::make_unique<IdNode>("_"));
     }
     ;
 
 /* ==========================================================================
-   5. EXPRESSIONS
+   6. EXPRESSIONS
    ========================================================================== */
 
 expr : literal { $$ = std::move($1); }
@@ -473,7 +481,7 @@ array_elements : /* empty */ { $$ = std::vector<std::unique_ptr<ExprNode>>(); }
     ;
 
 /* ==========================================================================
-   6. TYPES AND LITERALS
+   7. TYPES AND LITERALS
    ========================================================================== */
 
 type : INT { $$ = std::make_unique<IntAnnotationNode>(); }
@@ -492,12 +500,10 @@ literal : INTEGER { $$ = std::make_unique<NumNode>($1); }
     | TRUE    { $$ = std::make_unique<BoolNode>(true); }
     | FALSE   { $$ = std::make_unique<BoolNode>(false); }
     | CHAR    { 
-        // Assuming CHAR token is a string like "'c'", extract char
         char c = $1.length() >= 2 ? $1[1] : 0; 
         $$ = std::make_unique<CharNode>(c); 
     }
     | STRING  { 
-        // Strip quotes if necessary, passing raw for now
         $$ = std::make_unique<StrNode>($1); 
     }
     ;
