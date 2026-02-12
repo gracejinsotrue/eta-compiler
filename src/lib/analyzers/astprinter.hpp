@@ -3,8 +3,8 @@
 #ifndef __AST_PRINTER_HPP__
 #define __AST_PRINTER_HPP__
 
-#include "astvisitor.hpp"
 #include "ast.hpp"
+#include "astvisitor.hpp"
 #include <sstream>
 #include <string>
 
@@ -81,6 +81,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         out_ << "(" << node.id().name();
         for (const auto &arg : node.args()) {
             out_ << " ";
+            arg->accept(*this);
         }
         out_ << ")";
     }
