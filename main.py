@@ -3,8 +3,8 @@ import subprocess
 import sys
 
 # Configuration
-BINARY_PATH = "./build/etac"  
-TEST_FOLDER = "./pa2"     
+BINARY_PATH = "./build/etac"   
+TEST_FOLDER = "./pa2"     # change these paths respective to whatever test folder you have
 VERBOSE = True                  
 
 # It it good if these tests fail 

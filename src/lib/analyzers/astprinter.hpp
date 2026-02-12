@@ -25,6 +25,17 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         out_; // buffer where each visit method appends to ts rather tahn return
               // string because we are returning void
   public:
+    // error mesage format:
+    // cout<<ASTPrinter::format syntax error (1,1 unexpected token +"")
+    // <<std::endl;
+
+    static std::string error_type(int line, int col,
+                                  const std::string &message) {
+        std::ostringstream err;
+        // format is"1:1 error:Unexpected token [something here]"
+        err << line << ":" << col << " error:" << message;
+        return err.str();
+    }
     std::string result() const {
         return out_.str();
     } // extract final sexpression after we are done

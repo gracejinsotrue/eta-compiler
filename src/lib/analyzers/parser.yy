@@ -85,11 +85,11 @@
 %type <std::vector<std::unique_ptr<StmtNode>>> stmts stmt_sequence
 %type <std::unique_ptr<StmtNode>> stmt if_stmt while_stmt return_stmt assignment_or_decl
 
-// Assignments & Declarations Helpers
+// for assignemnt and delcaration
 %type <std::unique_ptr<ExprNode>> opt_global_init
 %type <std::vector<std::unique_ptr<ExprNode>>> expr_list expr_args array_elements
 
-// UPDATED: Support for mixed Lists of DeclNode and LvalNode
+// for mixed Lists of DeclNode and LvalNode
 %type <std::vector<std::unique_ptr<ASTNode>>> assign_lhs_list
 %type <std::unique_ptr<ASTNode>> assign_lhs_el
 %type <std::unique_ptr<DeclNode>> decl_el
@@ -127,7 +127,7 @@ eta_program : use_list definitions {
         std::vector<std::unique_ptr<FunctionDefNode>> methods;
         std::vector<std::unique_ptr<GlobalDeclNode>> globals;
 
-        // Separate the definitions into methods and globals
+        // separate the definitions into methods and globals
         for (auto& part : $2) {
             if (part.func) {
                 methods.push_back(std::move(part.func));
@@ -136,14 +136,13 @@ eta_program : use_list definitions {
             }
         }
         
-        // Create the program node with separate lists for globals and methods
+        // create the program node with separate lists for globals and methods
         auto program = std::make_unique<ProgramNode>(
             std::move($1), 
             std::move(globals), 
             std::move(methods)
         );
         
-        // Transfer ownership to the parse-param
         ast_root = std::move(program); 
     }
     ;
@@ -284,13 +283,13 @@ stmt : assignment_or_decl   { $$ = std::move($1); }
         auto id = std::make_unique<IdNode>("_");
         auto lval = std::make_unique<IdLvalNode>(std::move(id));
         
-        // Wrap it in a vector for the new AssignmentNode
+        // wrap it in a vector for AssignmentNode
         std::vector<std::unique_ptr<ASTNode>> lefts;
         lefts.push_back(std::move(lval));
 
         std::optional<std::unique_ptr<ExprNode>> call_opt = std::move($1);
         
-        // Use the new constructor that takes a vector of left-hand sides
+        // use constructor that takes a vector of left-hand sides
         $$ = std::make_unique<AssignmentNode>(std::move(lefts), std::move(call_opt));
     }
     | block { $$ = std::move($1); }
@@ -325,8 +324,8 @@ return_stmt : RETURN expr_list opt_semicolon {
    ========================================================================== */
 
 assignment_or_decl : assign_lhs_list GETS expr_list opt_semicolon {
-        // Handle multi-return assignment: x, y:int = f()
-        // We take the first expression as the init value (usually the function call)
+        // jandle multi-return assignment: x, y:int = f()
+        // take the first expression as the init value (for example it is usually the function call)
         std::optional<std::unique_ptr<ExprNode>> init = std::move($3[0]);
         
         $$ = std::make_unique<AssignmentNode>(
@@ -335,8 +334,8 @@ assignment_or_decl : assign_lhs_list GETS expr_list opt_semicolon {
         );
     }
     | decl_el opt_semicolon {
-        // Handle standalone declaration: z:int;
-        // Since DeclNode is now a StmtNode, we return it directly.
+        // handle standalone declaration for example a: int 
+        // and return it directly.
         $$ = std::move($1);
     }
     ;
@@ -362,7 +361,7 @@ assign_lhs_el : lvalue {
     ;
 
 decl_el : IDENTIFIER COLON type {
-        // Returns a full DeclNode now
+        // return full decl node
         $$ = std::make_unique<DeclNode>(
             std::make_unique<IdNode>($1), 
             std::move($3)
@@ -390,7 +389,7 @@ expr : literal { $$ = std::move($1); }
         $$ = std::make_unique<IdNode>($1); 
     }
     | function_call { 
-        $$ = std::move($1); // Upcast to ExprNode
+        $$ = std::move($1);
     }
     | expr LBRACKET expr RBRACKET {
         $$ = std::make_unique<SubscriptExprNode>(std::move($1), std::move($3));
@@ -530,8 +529,8 @@ namespace eta {
         current.end = lastLoc.end;
     }
     
-    void BisonParser::error(const location_t &location, const std::string &message) {
+    /* void BisonParser::error(const location_t &location, const std::string &message) {
         std::cerr << "Error at [" << location.start.line << ":" << location.start.column 
                   << "]: " << message << "\n";
-    }
+    } */
 }
