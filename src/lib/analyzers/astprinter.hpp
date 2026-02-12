@@ -141,8 +141,44 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         node.body().accept(*this);
         out_ << ")";
     }
+    // subscript expr node:  b[0] = {1, 0} -> (= ([] b 0) (1 0))
+    // therefore array indexing uses [] as operator form followed by array
+    // expression and then index expression
+    void visit(const SubscriptExprNode &node) override {
+        out_ << "(([] ";
+        node.arr().accept(*this);
+        out_ << " ";
+        node.index().accept(*this);
+        out_ << ")";
+    }
+    // annotation node (c3po: int = ’x’ + 47;) -> (= (c3po int) (+ ’x’ 47))
+    // args: int[][] -> (args ([] ([] int))
+    // int and bool are just atoms, and array types wrawp recurrisvely as ([]
+    // inner_type)
+    void visit(const IntAnnotationNode &node) override { out_ << "int"; }
+    void visit(const BoolAnnotationNode &node) override { out_ << "bool"; }
+    void visit(const ArrayAnnotationNode &node) override {
+        out_ << "([] ";
+        node.inner_type().accept(*this);
+        out_ << ")";
+    }
+    // pred = !pred -> (= pred (! pred))
+    // b[0] = {1, 0}-> (= ([] b 0) (1 0))
+    // idlvalnode is just wrapping an inode
+    void visit(const IdLvalNode &node) override { node.id().accept(*this); }
+    // subcriptlvalnode has arraylvalue, index expression and optional size,
+    // therefore:
+    void visit(const SubscriptLvalNode &node) override {
+        out_ << "([] ";
+        node.arr().accept(*this);
+        out_ << " ";
+        node.index().accept(*this);
+        if (node.has_size()) {
+            out_ << " ";
+            node.size().accept(*this);
+        }
+        out_ << ")";
+    }
 };
-
 } // namespace eta
-  // namespace eta
 #endif
