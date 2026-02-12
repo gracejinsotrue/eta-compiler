@@ -4,6 +4,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <iostream>
 #include <format>
 #if !defined(yyFlexLexerOnce)
 #define yyFlexLexer yy_eta_FlexLexer
@@ -34,6 +35,8 @@ class EtaLexer : public yy_eta_FlexLexer {
     int end_column_ = 1;
     bool dump = false;
 
+    std::string display_text_; //used for test cases
+
     /**
      * Pointers to the parser's internal variables, yylval and yylloc.
      */
@@ -61,6 +64,9 @@ class EtaLexer : public yy_eta_FlexLexer {
      */
     int yylex(EtaBisonParser::semantic_type *const lval,
               location_t *const lloc);
+
+
+    std::string get_display_text(){ return display_text_; }
 
   private:
     
@@ -111,6 +117,7 @@ inline void EtaLexer::copy_value(const std::size_t leftTrim,
 }
 
 inline EtaBisonParser::token::token_kind_type EtaLexer::dump_token( EtaBisonParser::token::token_kind_type token_type, const std::string& text){
+    display_text_ = text;
     if(dump){
         yyout << std::format("{}:{} {} {}", start_line_, start_column_, type_to_string(token_type), text) << std::endl;
     }

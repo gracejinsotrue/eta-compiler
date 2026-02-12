@@ -24,6 +24,18 @@ namespace eta {
     struct location_t {
         position_t start;
         position_t end;
+
+        bool equals(const location_t& other) const {
+            return start.line == other.start.line &&
+                start.column == other.start.column &&
+                end.line == other.end.line &&
+                end.column == other.end.column;
+        }
+
+        std::string to_string() const {
+            return "[" + std::to_string(start.line) + "," + std::to_string(start.column) + "]-[" +
+                std::to_string(end.line) + "," + std::to_string(end.column) + "]";
+        }
     };
 }
 

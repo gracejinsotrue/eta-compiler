@@ -218,8 +218,10 @@ Comment       \/\/.*$
 <CHAR_END>{
     ' {
         BEGIN(INITIAL);
+        //copy location is called at this line, so it doesn't reflect the modification below.
         start_line_ = anchor_line_;
         start_column_ = anchor_col_;
+        copy_location(); //so just call it again might fix.
         dump_token(Token::CHAR, string_buf.display_text);
         yylval_->emplace<std::string>(string_buf.text);
         return Token::CHAR;
@@ -311,7 +313,7 @@ Comment       \/\/.*$
         BEGIN(INITIAL);
         start_line_ = anchor_line_;
         start_column_ = anchor_col_;
-
+        copy_location();
         dump_token(Token::STRING, string_buf.display_text);
         yylval_->emplace<std::string>(string_buf.text);
         return Token::STRING;
