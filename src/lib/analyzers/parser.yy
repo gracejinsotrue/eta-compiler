@@ -15,7 +15,7 @@
         class Lexer;
     }
 
-    // Helper to distinguish between functions and globals in the definitions list
+    // helper to distinguish between functions and globals in the definitions list
     struct DefinitionPart {
         std::unique_ptr<eta::FunctionDefNode> func;
         std::unique_ptr<eta::GlobalDeclNode> global;

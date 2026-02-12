@@ -128,6 +128,7 @@ static inline const std::string binop_tostring(BinOp op) {
     case BinOp::AND: return "&";
     case BinOp::OR: return "|";
   }
+  return "";
 };
 // clang-format on
 
@@ -162,6 +163,7 @@ static inline const std::string unop_tostring(UnOp op) {
     case UnOp::NOT: return "!";
     case UnOp::LENGTH: return "length";
   }
+  return "";
 };
 // clang-format on
 
@@ -422,19 +424,16 @@ class ReturnNode : public StmtNode {
 
 class AssignmentNode : public StmtNode {
   private:
-    std::unique_ptr<LvalNode> lval_;
-    std::unique_ptr<TypeAnnotationNode> type_;
+    std::vector<std::unique_ptr<ASTNode>> lhs_;
     std::optional<std::unique_ptr<ExprNode>> init_val_;
 
   public:
-    AssignmentNode(std::unique_ptr<LvalNode> lval,
-                   std::unique_ptr<TypeAnnotationNode> type,
+    AssignmentNode(std::vector<std::unique_ptr<ASTNode>> lhs,
                    std::optional<std::unique_ptr<ExprNode>> init_val)
-        : lval_(std::move(lval)), type_(std::move(type)),
-          init_val_(std::move(init_val)) {}
+        : lhs_(std::move(lhs)), init_val_(std::move(init_val)) {}
 
-    const LvalNode &lval() const { return *lval_; }
-    const TypeAnnotationNode &type() const { return *type_; }
+    const std::vector<std::unique_ptr<ASTNode>> &lhs() const { return lhs_; }
+
     // Returns the initialiser value node in this assignment, if it exists. It's
     // on the caller to ensure this with has_init_val().
     const ExprNode &init_val() const { return *init_val_->get(); }
@@ -484,7 +483,7 @@ class UseNode : public ASTNode {
     WITH_ACCEPT()
 };
 
-class DeclNode : public ASTNode {
+class DeclNode : public StmtNode {
   private:
     std::unique_ptr<IdNode> id_;
     std::unique_ptr<TypeAnnotationNode> type_;
@@ -530,13 +529,18 @@ class FunctionDefNode : public ASTNode {
 class ProgramNode : public ASTNode {
   private:
     std::vector<std::unique_ptr<UseNode>> uses_;
+    std::vector<std::unique_ptr<GlobalDeclNode>> globals_;
     std::vector<std::unique_ptr<FunctionDefNode>> methods_;
 
   public:
-    ProgramNode(decltype(uses_) uses, decltype(methods_) methods)
-        : uses_(std::move(uses)), methods_(std::move(methods)) {}
+    ProgramNode(std::vector<std::unique_ptr<UseNode>> uses,
+                std::vector<std::unique_ptr<GlobalDeclNode>> globals,
+                std::vector<std::unique_ptr<FunctionDefNode>> methods)
+        : uses_(std::move(uses)), globals_(std::move(globals)),
+          methods_(std::move(methods)) {}
 
     const decltype(uses_) &uses() const { return uses_; }
+    const decltype(globals_) &globals() const { return globals_; }
     const decltype(methods_) &methods() const { return methods_; }
 
     WITH_ACCEPT()

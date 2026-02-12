@@ -7,6 +7,7 @@
 #include "astvisitor.hpp"
 #include <sstream>
 #include <string>
+// TODO: hardcode output error message
 
 /// you have a program node, you call program node.visit on the ast printer
 /// visitor, and it will recursively keep calling node.accept
@@ -198,18 +199,28 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     // z:int -> (z int)
     void visit(const AssignmentNode &node) override {
         if (node.has_init_val()) {
-            out_ << "(= (";
-            node.lval().accept(*this);
+            out_ << "(= ";
+            // handle potentially multiple LHS items
+            if (node.lhs().size() > 1)
+                out_ << "(";
+            for (size_t i = 0; i < node.lhs().size(); ++i) {
+                if (i > 0)
+                    out_ << " ";
+                node.lhs()[i]->accept(*this);
+            }
+            if (node.lhs().size() > 1)
+                out_ << ")";
             out_ << " ";
-            node.type().accept(*this);
-            out_ << ") ";
             node.init_val().accept(*this);
             out_ << ")";
         } else {
+            // Standalone declarations or multiple assignments without init?
             out_ << "(";
-            node.lval().accept(*this);
-            out_ << " ";
-            node.type().accept(*this);
+            for (size_t i = 0; i < node.lhs().size(); ++i) {
+                if (i > 0)
+                    out_ << " ";
+                node.lhs()[i]->accept(*this);
+            }
             out_ << ")";
         }
     }
@@ -285,8 +296,19 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         }
         // close the uses list here and open the methods list
         out_ << ") (";
-        for (size_t i = 0; i < node.methods().size(); i++) {
+
+        // Print globals if any
+        bool has_prev = false;
+        for (size_t i = 0; i < node.globals().size(); i++) {
             if (i != 0)
+                out_ << " ";
+            node.globals()[i]->accept(*this);
+            has_prev = true;
+        }
+
+        // Print methods
+        for (size_t i = 0; i < node.methods().size(); i++) {
+            if (i != 0 || has_prev)
                 out_ << " ";
             node.methods()[i]->accept(*this);
         }
