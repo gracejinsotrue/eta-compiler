@@ -1,11 +1,10 @@
-#include "CLI11.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
 #include <memory> 
-
+#include "CLI11.hpp"
 #include "lexer.hpp"
 #include "parser.tab.hpp"
 #include "ast.hpp"           
@@ -13,13 +12,8 @@
 
 using namespace eta;
 
-// Updated run function to handle both Lexing and Parsing modes
-int run(std::istream &input, std::ostream& output, const bool lex_only) {
-    // Configure Lexer
-    // If lex_only is true, we want the lexer to 'dump' tokens to output.
-    // If parsing, we want the lexer to be silent (dump=false).
-    bool lex_dump = lex_only; 
-    eta::Lexer lexer(input, output, lex_dump, false); 
+int run(std::istream &input, std::ostream& lexer_output, std::ostream& parser_output, const bool lex_flag, const bool parse_flag, const bool debug) {
+    eta::Lexer lexer(input, lexer_output, lex_flag, false); 
 
     // Prepare AST Storage
     std::unique_ptr<eta::ProgramNode> ast_root;
@@ -31,28 +25,23 @@ int run(std::istream &input, std::ostream& output, const bool lex_only) {
     // Run Parsing
     int result = parser.parse();
 
-    // Handle Output
-    if (lex_only) {
-        // In lex mode, the Lexer::dump_token function (in your lexer.cpp) 
-        // has likely already written to 'output'. We just return the result.
-        return result;
-    } else {
-        // In parse mode, if successful, we print the S-Expression
-        if (result == 0 && ast_root) {
-            ASTPrinter printer;
-            ast_root->accept(printer);
-            output << printer.result() << std::endl;
-        }
-        return result;
+ 
+    // if parsing is successful, we print the S-Expression
+    if (result == 0 && ast_root) {
+        ASTPrinter printer;
+        ast_root->accept(printer);
+        parser_output << printer.result() << std::endl;
     }
+    return result;
+    
 }
 
 int main(int argc, char **argv) {
     CLI::App app{"etac"};
     app.positionals_at_end(true);
 
-    bool lex_only = false;
-    app.add_flag("--lex", lex_only, "Generate output from lexical analysis");
+    bool lex_flag = false;
+    app.add_flag("--lex", lex_flag, "Generate output from lexical analysis");
 
     std::string dir_path = ".";
     app.add_option("-D", dir_path, "Specify where to place generated diagnostic files")
@@ -67,14 +56,18 @@ int main(int argc, char **argv) {
             }
         });
 
+    bool debug = false;
+    app.add_option("debug", debug, "Turn on debug mode for lexer and parser");
+
     CLI11_PARSE(app, argc, argv);
 
-    // Handle Stdin (No source files)
+    // Interactive mode.
     if (src_files.empty()) {
-        return run(std::cin, std::cout, lex_only);
+        return run(std::cin, std::cout, std::cout, lex_flag, false, debug);
     }
 
-    // Handle File Inputs
+    
+    // Reading from source files.
     for (const auto& src_file : src_files) {
         std::ifstream ifs{src_file};
         if (!ifs.is_open()) {
@@ -82,22 +75,24 @@ int main(int argc, char **argv) {
             return 1; 
         }
 
-        // Determine output filename extension based on mode
         std::filesystem::path p{src_file};
-        std::string ext = lex_only ? ".lexed" : ".parsed";
-        std::string out_path = (std::filesystem::path(dir_path) / p.stem()).replace_extension(ext).string();
+        std::string lexer_out_path = (std::filesystem::path(dir_path) / p.stem()).replace_extension(".lexed").string();
         
-        std::ofstream ofs{out_path};
-        if (!ofs.is_open()) {
-            std::cerr << "Error: Could not open file " << out_path << std::endl;
-            return 1; 
+        std::ofstream lexer_ofs;
+        std::ofstream parser_ofs;
+        if(lex_flag){
+            lexer_ofs.open(lexer_out_path);
+            
+            if (!lexer_ofs.is_open()) {
+                std::cerr << "Error: Could not open file " << lexer_out_path << std::endl;
+                return 1; 
+            }
         }
-
-        int result = run(ifs, ofs, lex_only);
+        int result = run(ifs, lexer_ofs, parser_ofs, lex_flag, false, debug);
         
         // Cleanup
         ifs.close();
-        ofs.close();
+        lexer_ofs.close();
 
         if (result != 0) {
             return result;

@@ -1,23 +1,3 @@
-/* Lines between %{...%} at the top are copied and pasted directly 
-into the generated lexer.*/
-
-/* TODO 1: Define actions.
-Format goes like this:
-
-regex { side_effect(); return Token::<token_type> }
-where <token_type> needs to be replaced by the actual token type
-defined in EtaBisonParser::token.
-*/
-
-/*
-TODO 2: Implement token column calculation
-*/
-
-
-/*
-TODO 3: implement raising error (consult documentation)
-*/
-
 %{
     #include "lexer.hpp"
     #include "parser.tab.hpp"
@@ -34,8 +14,22 @@ TODO 3: implement raising error (consult documentation)
     #define YY_DECL int Lexer::yylex(BisonParser::semantic_type* const lval, location_t *const lloc)
     
     #define YY_USER_INIT yylval_ = lval; yylloc_ = lloc;
-    
-    #define YY_USER_ACTION copy_location();
+
+
+    #define YY_USER_ACTION \
+        start_line_ = current_line_; \
+        start_column_ = current_column_; \
+        for (int i = 0; i < yyleng; i++) { \
+            if (yytext[i] == '\n') { \
+                current_line_++; \
+                current_column_ = 1; \
+            } else { \
+                current_column_++; \
+            } \
+        } \
+        end_line_ = current_line_; \
+        end_column_ = current_column_; \
+        copy_location();                                                                                          
 
     const uint32_t parse_codepoint(std::string lexeme) {
         auto hex = lexeme.substr(3, lexeme.size() - 4);
@@ -91,11 +85,13 @@ TODO 3: implement raising error (consult documentation)
     };
 
     StringBuffer string_buf;
+    int anchor_line_;
+    int anchor_col_;
 %}
 
-%option c++ noyywrap debug
+%option c++ noyywrap debug yylineno
 
-%option yyclass="EtaLexer"
+%option yyclass="Lexer"
 %option prefix="yy_eta_"
 
 Newline       \n
@@ -125,16 +121,19 @@ Comment       \/\/.*$
     using Token = BisonParser::token;
 %}
 
-<INITIAL>{Newline}|{Whitespace}  {}
+<INITIAL>{
+    [[:space:]] ;
+    ' { string_buf.clear(); 
+        anchor_line_ = start_line_;
+        anchor_col_ = start_column_;
+        BEGIN(CHAR_START); 
+    }
 
-<INITIAL>' {
-    string_buf.clear();
-    BEGIN(CHAR_START);
-}
-
-<INITIAL>\" {
-    string_buf.clear();
-    BEGIN(STRING_STATE);
+    \" { string_buf.clear(); 
+        anchor_line_ = start_line_;
+        anchor_col_ = start_column_;
+        BEGIN(STRING_STATE); 
+    }
 }
 
 <CHAR_START>{
@@ -142,15 +141,14 @@ Comment       \/\/.*$
     /* Rule to catch the empty character literal error */
     ' {
         BEGIN(INITIAL);
-        // token.set_text("error:empty character literal"); 
+        dump_token(Token::YYerror, "error:empty character literal"); 
         return Token::YYerror;
     }
 
     /* If we hit a literal newline byte, the literal is malformed. */
     \n {
         BEGIN(INITIAL);
-        // current_column_ = 0; 
-        // token.set_text("error:Invalid character constant");
+        dump_token(Token::YYerror, "error:Invalid character constant");
         return Token::YYerror;
     }
 
@@ -182,7 +180,7 @@ Comment       \/\/.*$
     {UnicodeLiteral} {
         auto codepoint = parse_codepoint(yytext);
         if (!is_valid_scalar(codepoint)) {
-            // string_buf = ("error:invalid unicode codepoint");
+            dump_token(Token::YYerror, "error:invalid unicode codepoint");
             return Token::YYerror;
         }
 
@@ -190,8 +188,6 @@ Comment       \/\/.*$
         auto char_val = encode_utf8(codepoint);
         if (codepoint > std::numeric_limits<uint8_t>::max() ||
             !std::isprint(codepoint)) {
-            // TODO: we need to add the diagnostic of the raw literal here:
-            // std::format("\\x{{{:02X}}}", codepoint)
             string_buf.append(char_val, std::format("\\x{{{:02X}}}", codepoint));
         } else {
             string_buf.append(encode_utf8(codepoint));
@@ -207,7 +203,7 @@ Comment       \/\/.*$
     /*  Add a fallback for illegal characters inside the character literal */
     . {
         BEGIN(INITIAL);
-        // token.set_text("error:Invalid character constant");
+        dump_token(Token::YYerror, "error:Invalid character constant");
         return Token::YYerror;
     }
 
@@ -216,6 +212,10 @@ Comment       \/\/.*$
 <CHAR_END>{
     ' {
         BEGIN(INITIAL);
+        //copy location is called at this line, so it doesn't reflect the modification below.
+        start_line_ = anchor_line_;
+        start_column_ = anchor_col_;
+        copy_location(); //so just call it again might fix.
         dump_token(Token::CHAR, string_buf.display_text);
         yylval_->emplace<std::string>(string_buf.text);
         return Token::CHAR;
@@ -223,14 +223,13 @@ Comment       \/\/.*$
 
     \n {
         BEGIN(INITIAL);
-        // current_column_ = 0;
-        // token.set_text("error:invalid character literal");
+        dump_token(Token::YYerror, "error:invalid character literal");
         return Token::YYerror;
     }
 
     . {
         BEGIN(INITIAL);
-        // token.set_text("error:invalid character literal");
+        dump_token(Token::YYerror, "error:invalid character literal");
         return Token::YYerror;
     }
 }
@@ -238,19 +237,19 @@ Comment       \/\/.*$
 
 <CHAR_START><<EOF>> {
     BEGIN(INITIAL);
-    // token.set_text("error:unclosed character literal");
+    dump_token(Token::YYerror,"error:unclosed character literal");
     return Token::YYerror;
 }
 
 <CHAR_END><<EOF>> {
     BEGIN(INITIAL);
-    // token.set_text("error:unclosed character literal");
+    dump_token(Token::YYerror,"error:unclosed character literal");
     return Token::YYerror;
 }
 
 <STRING_STATE><<EOF>> {
     BEGIN(INITIAL);
-    // token.set_text("error:unclosed string literal");
+    dump_token(Token::YYerror,"error:unclosed string literal");
     return Token::YYerror;
 }
 
@@ -258,8 +257,7 @@ Comment       \/\/.*$
     /* Rule to fail if string spans multiple lines */
     \n {
         BEGIN(INITIAL);
-        // current_column_ = 0;
-        // token.set_text("error:string literal spans multiple lines");
+        dump_token(Token::YYerror,"error:string literal spans multiple lines");
         return Token::YYerror;
     }
     
@@ -268,7 +266,7 @@ Comment       \/\/.*$
     }
 
     \\n {
-        string_buf.append("\n");
+        string_buf.append("\n", "\\n");
     }
 
     \\\" {
@@ -286,7 +284,7 @@ Comment       \/\/.*$
     {UnicodeLiteral} {
         auto codepoint = parse_codepoint(yytext);
         if (!is_valid_scalar(codepoint)) {
-            // token.set_text("error:invalid unicode codepoint");
+            dump_token(Token::YYerror,"error:invalid unicode codepoint");
             return Token::YYerror;
         }
 
@@ -306,9 +304,12 @@ Comment       \/\/.*$
     }
 
     \" {
+        BEGIN(INITIAL);
+        start_line_ = anchor_line_;
+        start_column_ = anchor_col_;
+        copy_location();
         dump_token(Token::STRING, string_buf.display_text);
         yylval_->emplace<std::string>(string_buf.text);
-        BEGIN(INITIAL);
         return Token::STRING;
     }
 }
@@ -371,6 +372,6 @@ Comment       \/\/.*$
         yylval_->emplace<std::string>(yytext);
         return Token::IDENTIFIER;
     }
-
 }
+. {return dump_token(Token::YYerror, "Lexer: No matching regex");}
 

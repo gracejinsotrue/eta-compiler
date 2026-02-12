@@ -3,6 +3,7 @@
 #include "parser.tab.hpp"
 #include <cstring>
 #include <string>
+#include <iostream>
 #if !defined(yyFlexLexerOnce)
 #define yyFlexLexer yy_eta_FlexLexer
 #include <FlexLexer.h>
@@ -11,11 +12,28 @@
 #include "location_t.hpp"
 
 namespace eta {
+constexpr std::string type_to_string(BisonParser::token::token_kind_type type) {
+    using Token = BisonParser::token;
+    switch(type){
+        case Token::IDENTIFIER: return "id";
+        case Token::STRING: return "string";
+        case Token::CHAR: return "character";
+        case Token::INTEGER: return "integer";
+        default: return "";
+    }
+}
+
 class Lexer : public yy_eta_FlexLexer {
   private:
-    std::size_t current_line_ = 1;
-    std::size_t current_column_ = 1;
+    int current_line_ = 1;
+    int current_column_ = 1;
+    int start_line_ = 1;
+    int start_column_ = 1;
+    int end_line_ = 1;
+    int end_column_ = 1;
     bool dump = false;
+
+    std::string display_text_; //used for test cases
 
     /**
      * Pointers to the parser's internal variables, yylval and yylloc.
@@ -24,9 +42,7 @@ class Lexer : public yy_eta_FlexLexer {
     location_t *yylloc_ = nullptr;
 
   public:
-    Lexer(std::istream &in, std::ostream &out, const bool dump,
-          const bool debug)
-        : yy_eta_FlexLexer(&in, &out), dump(dump) {
+    Lexer(std::istream &in, std::ostream& out, const bool dump, const bool debug) : yy_eta_FlexLexer(&in, &out), dump(dump) {
         yy_eta_FlexLexer::set_debug(debug);
     }
 
@@ -45,6 +61,9 @@ class Lexer : public yy_eta_FlexLexer {
      * yylval_ and yylloc_ are pointers to the parser's internal variable.
      */
     int yylex(BisonParser::semantic_type *const lval, location_t *const lloc);
+
+
+    std::string get_display_text(){ return display_text_; }
 
   private:
     /* Writes the token into the output stream of this lexer.
@@ -68,8 +87,12 @@ class Lexer : public yy_eta_FlexLexer {
      * Copies the location of the current token to yylloc.
      * Location is defined as (start, end), where
      * start and end are (line, column).
+     * 
+     * Modifies current_line_ and current_column_.
      */
     void copy_location();
+
 };
+
 
 } // namespace eta
