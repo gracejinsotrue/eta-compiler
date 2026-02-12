@@ -4,8 +4,8 @@ TODO 2: Implement token column calculation
 
 
 %{
-    #include "eta-lexer.hpp"
-    #include "eta-parser.tab.hpp"
+    #include "lexer.hpp"
+    #include "parser.tab.hpp"
     #include <codecvt>
     #include <cstdint>
     #include <locale>

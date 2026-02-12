@@ -2,8 +2,8 @@
 #include <string>
 #include <sstream>
 #include <vector>
-#include "eta-parser.tab.hpp"
-#include "eta-lexer.hpp"
+#include "parser.tab.hpp"
+#include "lexer.hpp"
 #include "location_t.hpp"
 
 using Token = eta::EtaBisonParser::token::token_kind_type;

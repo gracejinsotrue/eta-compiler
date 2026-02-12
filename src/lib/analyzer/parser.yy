@@ -39,7 +39,7 @@
 };
 
 %code {
-    #include "eta-lexer.hpp"
+    #include "lexer.hpp"
 
     namespace eta {
         template<typename RHS>

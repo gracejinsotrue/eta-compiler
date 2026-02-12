@@ -5,8 +5,8 @@
 #include <vector>
 
 #include "CLI11.hpp"
-#include "eta-lexer.hpp"
-#include "eta-parser.tab.hpp"
+#include "lexer.hpp"
+#include "parser.tab.hpp"
 
 int run(std::istream& input, 
         std::ostream& lexer_out, 

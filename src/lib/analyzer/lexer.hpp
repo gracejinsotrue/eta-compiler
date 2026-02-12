@@ -1,6 +1,6 @@
 #pragma once
 
-#include "eta-parser.tab.hpp"
+#include "parser.tab.hpp"
 #include <cstring>
 #include <memory>
 #include <string>
