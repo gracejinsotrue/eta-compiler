@@ -16,7 +16,7 @@ TODO 2: Implement token column calculation
     using namespace eta;
     
     #undef  YY_DECL
-    #define YY_DECL int EtaLexer::yylex(EtaBisonParser::semantic_type* const lval, location_t *const lloc)
+    #define YY_DECL int Lexer::yylex(BisonParser::semantic_type* const lval, location_t *const lloc)
     
     #define YY_USER_INIT yylval_ = lval; yylloc_ = lloc;
 
@@ -96,7 +96,7 @@ TODO 2: Implement token column calculation
 
 %option c++ noyywrap debug yylineno
 
-%option yyclass="EtaLexer"
+%option yyclass="Lexer"
 %option prefix="yy_eta_"
 
 Newline       \n
@@ -123,7 +123,7 @@ Comment       \/\/.*$
 %%
 
 %{
-    using Token = EtaBisonParser::token;
+    using Token = BisonParser::token;
 %}
 
 <INITIAL>{

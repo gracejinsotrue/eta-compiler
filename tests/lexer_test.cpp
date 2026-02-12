@@ -6,7 +6,7 @@
 #include "lexer.hpp"
 #include "location_t.hpp"
 
-using Token = eta::EtaBisonParser::token::token_kind_type;
+using Token = eta::BisonParser::token::token_kind_type;
 
 class LexerOutput {
 private:
@@ -50,8 +50,8 @@ public:
     LexerTestCase(std::string name, std::string input) : name(name), input(std::stringstream(input)) {}
 
     bool run() {
-        eta::EtaLexer lexer{input, sink, false, false};
-        eta::EtaBisonParser::semantic_type t;
+        eta::Lexer lexer{input, sink, false, false};
+        eta::BisonParser::semantic_type t;
         eta::location_t loc;
 
         int actual_token_int;

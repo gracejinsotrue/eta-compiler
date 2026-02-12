@@ -12,8 +12,8 @@ int run(std::istream& input,
         std::ostream& lexer_out, 
         const bool lexer_diagnostic, 
         const bool debug) {
-    eta::EtaLexer lexer(input, lexer_out, lexer_diagnostic, debug);
-    eta::EtaBisonParser parser(lexer, debug); 
+    eta::Lexer lexer(input, lexer_out, lexer_diagnostic, debug);
+    eta::BisonParser parser(lexer, debug); 
     return parser();
 }
 
@@ -72,8 +72,8 @@ int main(int argc, char **argv) {
         }
 
 
-        eta::EtaLexer lexer(ifs, ofs, lex_flag, debug); 
-        eta::EtaBisonParser parser(lexer, debug);
+        eta::Lexer lexer(ifs, ofs, lex_flag, debug); 
+        eta::BisonParser parser(lexer, debug);
         int result = run(ifs, ofs, lex_flag, debug);
         
         ifs.close();
