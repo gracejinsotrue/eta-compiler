@@ -32,6 +32,7 @@ int main(int argc, char **argv) {
         ->check(CLI::ExistingDirectory);
 
     // Source files (.eta)
+    // TODO: allow .eti files
     std::vector<std::string> src_files;
     app.add_option("src_files", src_files, "Source files (.eta)")
         ->check(CLI::ExistingFile)
