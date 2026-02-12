@@ -1,29 +1,98 @@
-%option c++
-%option noyywrap
-%option yylineno
-%option yyclass="Adapter"
-
 %{
-#include <iostream>
-#include <string>
-#include "adapter.hpp"
-#include "token.hpp"
-#include <format>
-#include <limits>
+    #include "lexer.hpp"
+    #include "parser.tab.hpp"
+    #include <codecvt>
+    #include <cstdint>
+    #include <locale>
+    #include <string>
+    #include <limits>
+    #include <format>
+    
+    using namespace eta;
+    
+    #undef  YY_DECL
+    #define YY_DECL int Lexer::yylex(BisonParser::semantic_type* const lval, location_t *const lloc)
+    
+    #define YY_USER_INIT yylval_ = lval; yylloc_ = lloc;
 
-/* YY_USER_ACTION is called before every rule's action code.
-   We save the 'current' column as the 'start' of the token,
-   then advance the 'current' column by the length of the match.
-*/
-#define YY_USER_ACTION \
-    start_column_ = current_column_; \
-    current_column_ += yyleng; \
-    /* Only update the TokenValue's position if we are starting a new token */ \
-    if (YY_START == INITIAL) { \
-        token.set_row(lineno()); \
-        token.set_col(start_column_ + 1); \
+
+    #define YY_USER_ACTION \
+        start_line_ = current_line_; \
+        start_column_ = current_column_; \
+        for (int i = 0; i < yyleng; i++) { \
+            if (yytext[i] == '\n') { \
+                current_line_++; \
+                current_column_ = 1; \
+            } else { \
+                current_column_++; \
+            } \
+        } \
+        end_line_ = current_line_; \
+        end_column_ = current_column_; \
+        copy_location();                                                                                          
+
+    const uint32_t parse_codepoint(std::string lexeme) {
+        auto hex = lexeme.substr(3, lexeme.size() - 4);
+        return std::stoul("0x" + hex, nullptr, 16);
     }
+
+    const bool is_valid_scalar(uint32_t codepoint) {
+        return codepoint <= 0x10FFFF &&
+               !(codepoint >= 0xD800 && codepoint <= 0xDFFF);
+    }
+
+    const std::string encode_utf8(uint32_t codepoint) {
+        std::u32string ustring{codepoint};
+        // we pretend to not see the deprecated code
+        #pragma GCC diagnostic push
+        #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+        std::wstring_convert<std::codecvt_utf8<char32_t>, char32_t> converter;
+        #pragma GCC diagnostic pop
+        return converter.to_bytes(ustring);
+    }
+
+    struct StringBuffer {
+        std::string display_text;
+        std::string text;
+
+        StringBuffer() : display_text(""), text("") {}
+
+        void append(std::string s) {
+            display_text.append(s);
+            text.append(s);
+        }
+
+        void append(std::string s, std::string ds){
+            display_text.append(ds);
+            text.append(s);
+        }
+
+
+        void set(std::string s) {
+            display_text = s;
+            text = s;
+        }
+
+        void set(std::string s, std::string ds){
+            display_text = ds;
+            text = s;
+        }
+
+        void clear(){
+            text.clear();
+            display_text.clear();
+        }
+    };
+
+    StringBuffer string_buf;
+    int anchor_line_;
+    int anchor_col_;
 %}
+
+%option c++ noyywrap debug yylineno
+
+%option yyclass="Lexer"
+%option prefix="yy_eta_"
 
 Newline       \n
 Whitespace    [ \t\f\r]
@@ -31,8 +100,6 @@ Letter        [a-zA-Z]
 Digit         [0-9]
 Identifier    {Letter}({Digit}|{Letter}|\_|')*
 Integer       0|[1-9]{Digit}*
-Keyword       use|if|while|else|length|int|bool|true|false|return
-Symbol        \+|\-|\*|\*>>|\/|\%|&|\||\!|=|==|!=|<|<=|>|>=|\(|\)|\[|\]|\{|\}|\:|\;|\,|_
 ASC           [\x00-\x21\x23-\x26\x28-\x7E]
 U             [\x80-\xbf]
 U2            [\xc2-\xdf]
@@ -47,28 +114,26 @@ Comment       \/\/.*$
 
 %s CHAR_START
 %s CHAR_END
-%s STRING
+%s STRING_STATE
 %%
 
-<INITIAL>{Whitespace}  { /* ignore */ }
+%{
+    using Token = BisonParser::token;
+%}
 
-<INITIAL>{Newline} { 
-    current_column_ = 0;
-}
+<INITIAL>{
+    [[:space:]] ;
+    ' { string_buf.clear(); 
+        anchor_line_ = start_line_;
+        anchor_col_ = start_column_;
+        BEGIN(CHAR_START); 
+    }
 
-<INITIAL>' {
-    token.reset();
-    token.set_row(lineno());
-    token.set_col(start_column_ + 1);
-    BEGIN(CHAR_START);
-}
-
-<INITIAL>\" {
-    token.reset();
-    // Capture the column of the opening quote immediately
-    token.set_row(lineno());
-    token.set_col(start_column_ + 1);
-    BEGIN(STRING);
+    \" { string_buf.clear(); 
+        anchor_line_ = start_line_;
+        anchor_col_ = start_column_;
+        BEGIN(STRING_STATE); 
+    }
 }
 
 <CHAR_START>{
@@ -76,71 +141,70 @@ Comment       \/\/.*$
     /* Rule to catch the empty character literal error */
     ' {
         BEGIN(INITIAL);
-        token.set_text("error:empty character literal"); 
-        return ERROR;
+        dump_token(Token::YYerror, "error:empty character literal"); 
+        return Token::YYerror;
     }
 
     /* If we hit a literal newline byte, the literal is malformed. */
     \n {
         BEGIN(INITIAL);
-        current_column_ = 0; 
-        token.set_text("error:Invalid character constant");
-        return ERROR;
+        dump_token(Token::YYerror, "error:Invalid character constant");
+        return Token::YYerror;
     }
 
     \\\\ {
-        token.set_text("\\");
+        string_buf.set("\\");
         BEGIN(CHAR_END);
     }
 
     \\n {
-        token.set_text("\n", "\\n");
+        string_buf.set("\n", "\\n");
         BEGIN(CHAR_END);
     }
 
     \\' {
-        token.set_text("'");
+        string_buf.set("'");
         BEGIN(CHAR_END);
     }
 
     \\0 {
-        token.set_text("\0", "\\0");
+        string_buf.set("\0", "\\0");
         BEGIN(CHAR_END);
     }
 
     \\t {
-        token.set_text("\t", "\\t");
+        string_buf.set("\t", "\\t");
         BEGIN(CHAR_END);
     }
 
     {UnicodeLiteral} {
-        auto codepoint = parse_codepoint(YYText());
+        auto codepoint = parse_codepoint(yytext);
         if (!is_valid_scalar(codepoint)) {
-            token.set_text("error:invalid unicode codepoint");
-            return ERROR;
+            dump_token(Token::YYerror, "error:invalid unicode codepoint");
+            return Token::YYerror;
         }
 
 
         auto char_val = encode_utf8(codepoint);
         if (codepoint > std::numeric_limits<uint8_t>::max() ||
             !std::isprint(codepoint)) {
-            token.append_text(char_val, std::format("\\x{{{:02X}}}", codepoint));
+            string_buf.append(char_val, std::format("\\x{{{:02X}}}", codepoint));
         } else {
-            token.append_text(encode_utf8(codepoint));
+            string_buf.append(encode_utf8(codepoint));
         }
         BEGIN(CHAR_END);
     }
 
     {Char} {
-        token.set_text(YYText());
+        string_buf.set(yytext);
         BEGIN(CHAR_END);
     }
 
     /*  Add a fallback for illegal characters inside the character literal */
     . {
         BEGIN(INITIAL);
-        token.set_text("error:Invalid character constant");
-        return ERROR;
+        dump_token(Token::YYerror, "error:Invalid character constant");
+        return Token::YYerror;
     }
 
 }
@@ -148,125 +212,166 @@ Comment       \/\/.*$
 <CHAR_END>{
     ' {
         BEGIN(INITIAL);
-        return CHAR;
+        //copy location is called at this line, so it doesn't reflect the modification below.
+        start_line_ = anchor_line_;
+        start_column_ = anchor_col_;
+        copy_location(); //so just call it again might fix.
+        dump_token(Token::CHAR, string_buf.display_text);
+        yylval_->emplace<std::string>(string_buf.text);
+        return Token::CHAR;
     }
 
     \n {
         BEGIN(INITIAL);
-        current_column_ = 0;
-        token.set_text("error:invalid character literal");
-        return ERROR;
+        dump_token(Token::YYerror, "error:invalid character literal");
+        return Token::YYerror;
     }
 
     . {
         BEGIN(INITIAL);
-        token.set_text("error:invalid character literal");
-        return ERROR;
+        dump_token(Token::YYerror, "error:invalid character literal");
+        return Token::YYerror;
     }
 }
 
 
 <CHAR_START><<EOF>> {
     BEGIN(INITIAL);
-    token.set_text("error:unclosed character literal");
-    return ERROR;
+    dump_token(Token::YYerror,"error:unclosed character literal");
+    return Token::YYerror;
 }
 
 <CHAR_END><<EOF>> {
     BEGIN(INITIAL);
-    token.set_text("error:unclosed character literal");
-    return ERROR;
+    dump_token(Token::YYerror,"error:unclosed character literal");
+    return Token::YYerror;
 }
 
-<STRING><<EOF>> {
+<STRING_STATE><<EOF>> {
     BEGIN(INITIAL);
-    token.set_text("error:unclosed string literal");
-    return ERROR;
+    dump_token(Token::YYerror,"error:unclosed string literal");
+    return Token::YYerror;
 }
 
-
-<STRING>{
-
+<STRING_STATE>{
     /* Rule to fail if string spans multiple lines */
     \n {
         BEGIN(INITIAL);
-        current_column_ = 0;
-        token.set_text("error:string literal spans multiple lines");
-        return ERROR;
+        dump_token(Token::YYerror,"error:string literal spans multiple lines");
+        return Token::YYerror;
     }
     
     \\\\ {
-        token.append_text("\\");
+        string_buf.append("\\");
     }
 
     \\n {
-        token.append_text("\n", "\\n");
+        string_buf.append("\n", "\\n");
     }
 
     \\\" {
-        token.append_text("\"");
+        string_buf.append("\"");
     }
 
     \\0 {
-        token.append_text("\\0", "\\0");
+        string_buf.append("\0");
     }
 
     \\t {
-        token.append_text("\t", "\\t");
+        string_buf.append("\t");
     }
 
     {UnicodeLiteral} {
-        auto codepoint = parse_codepoint(YYText());
+        auto codepoint = parse_codepoint(yytext);
         if (!is_valid_scalar(codepoint)) {
-            token.set_text("error:invalid unicode codepoint");
-            return ERROR;
+            dump_token(Token::YYerror,"error:invalid unicode codepoint");
+            return Token::YYerror;
         }
 
         auto char_val = encode_utf8(codepoint);
         if (codepoint > std::numeric_limits<uint8_t>::max() ||
             !std::isprint(codepoint)) {
-            token.append_text(char_val, std::format("\\x{{{:02X}}}", codepoint));
+            // TODO: we need to add the diagnostic of the raw literal here:
+            // std::format("\\x{{{:02X}}}", codepoint)
+            string_buf.append(char_val, std::format("\\x{{{:02X}}}", codepoint));
         } else {
-            token.append_text(encode_utf8(codepoint));
+            string_buf.append(encode_utf8(codepoint));
         }
-
     }
 
     {StringLiteral} {
-        token.append_text(YYText());
+        string_buf.append(yytext);
     }
 
     \" {
         BEGIN(INITIAL);
-        return STRING;
+        start_line_ = anchor_line_;
+        start_column_ = anchor_col_;
+        copy_location();
+        dump_token(Token::STRING, string_buf.display_text);
+        yylval_->emplace<std::string>(string_buf.text);
+        return Token::STRING;
     }
 }
 
-<INITIAL>{Keyword} {
-    token.set_text(YYText());
-    return KEYWORD;
+<INITIAL>{
+    {Comment} { /* discard */ }
+
+    "int"     { return dump_token(Token::INT, yytext); }
+    "bool"    { return dump_token(Token::BOOL, yytext); }
+    "true"    { return dump_token(Token::TRUE, yytext); }
+    "false"   { return dump_token(Token::FALSE, yytext); }
+    "if"      { return dump_token(Token::IF, yytext); }
+    "else"    { return dump_token(Token::ELSE, yytext); }
+    "while"   { return dump_token(Token::WHILE, yytext); }
+    "return"  { return dump_token(Token::RETURN, yytext); }
+    "use"     { return dump_token(Token::USE, yytext); }
+    "length"  { return dump_token(Token::LENGTH, yytext); }
+
+    /* operators — longest first */
+    "*>>"     { return dump_token(Token::HIGH_MULT, yytext); }
+    "+"       { return dump_token(Token::PLUS, yytext); }
+    "-"       { return dump_token(Token::MINUS, yytext); }
+    "*"       { return dump_token(Token::TIMES, yytext); }
+    "/"       { return dump_token(Token::DIV, yytext); }
+    "%"       { return dump_token(Token::MOD, yytext); }
+
+    "=="      { return dump_token(Token::EQ, yytext); }
+    "!="      { return dump_token(Token::NEQ, yytext); }
+    "<="      { return dump_token(Token::LEQ, yytext); }
+    ">="      { return dump_token(Token::GEQ, yytext); }
+    "<"       { return dump_token(Token::LT, yytext); }
+    ">"       { return dump_token(Token::GT, yytext); }
+
+    "&"       { return dump_token(Token::AND, yytext); }
+    "|"       { return dump_token(Token::OR, yytext); }
+    "!"       { return dump_token(Token::NOT, yytext); }
+    "="       { return dump_token(Token::GETS, yytext); }
+
+    /* punctuation */
+    "("       { return dump_token(Token::LPAREN, yytext); }
+    ")"       { return dump_token(Token::RPAREN, yytext); }
+    "{"       { return dump_token(Token::LBRACE, yytext); }
+    "}"       { return dump_token(Token::RBRACE, yytext); }
+    "["       { return dump_token(Token::LBRACKET, yytext); }
+    "]"       { return dump_token(Token::RBRACKET, yytext); }
+    ","       { return dump_token(Token::COMMA, yytext); }
+    ":"       { return dump_token(Token::COLON, yytext); }
+    ";"       { return dump_token(Token::SEMICOLON, yytext); }
+    "_"       { return dump_token(Token::UNDERSCORE, yytext); }
+
+
+    {Integer} {
+        dump_token(Token::INTEGER, yytext);
+        yylval_->emplace<uint64_t>(std::stoull(yytext));
+        return Token::INTEGER;
+    }
+
+    {Identifier} { 
+        dump_token(Token::IDENTIFIER, yytext);
+        yylval_->emplace<std::string>(yytext);
+        return Token::IDENTIFIER;
+    }
 }
+. {return dump_token(Token::YYerror, "Lexer: No matching regex");}
 
-<INITIAL>{Symbol} {
-    token.set_text(YYText());
-    return SYMBOL;
-}
-
-<INITIAL>{Identifier} { 
-    token.set_text(YYText());
-    return IDENT; 
-}
-
-<INITIAL>{Integer} { 
-    token.set_text(YYText());
-    return INTEGER; 
-}
-
-<INITIAL>{Comment} { /* discard */ }
-
-. {
-    token.set_text(std::format("error:unknown token: {}", YYText()));
-    return ERROR;
-}
-
-%%

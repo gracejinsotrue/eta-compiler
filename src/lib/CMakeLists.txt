@@ -1,4 +1,4 @@
-add_subdirectory(analyzer)
+add_subdirectory(analyzers)
 
 add_library(libeta INTERFACE)
 

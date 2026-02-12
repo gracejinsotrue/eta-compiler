@@ -3,36 +3,50 @@
 #include <iostream>
 #include <string>
 #include <vector>
-
+#include <memory> 
 #include "CLI11.hpp"
 #include "lexer.hpp"
 #include "parser.tab.hpp"
+#include "ast.hpp"           
+#include "astprinter.hpp"
 
-int run(std::istream& input, 
-        std::ostream& lexer_out, 
-        const bool lexer_diagnostic, 
-        const bool debug) {
-    eta::Lexer lexer(input, lexer_out, lexer_diagnostic, debug);
-    eta::BisonParser parser(lexer, debug); 
-    return parser();
+using namespace eta;
+
+int run(std::istream &input, std::ostream& lexer_output, std::ostream& parser_output, const bool lex_flag, const bool parse_flag, const bool debug) {
+    eta::Lexer lexer(input, lexer_output, lex_flag, false); 
+
+    // Prepare AST Storage
+    std::unique_ptr<eta::ProgramNode> ast_root;
+
+    // Configure Parser
+    // Note: We pass 'ast_root' to the constructor now because of the %parse-param change
+    eta::BisonParser parser(lexer, false, ast_root);
+
+    // Run Parsing
+    int result = parser.parse();
+
+ 
+    // if parsing is successful, we print the S-Expression
+    if (result == 0 && ast_root) {
+        ASTPrinter printer;
+        ast_root->accept(printer);
+        parser_output << printer.result() << std::endl;
+    }
+    return result;
+    
 }
 
 int main(int argc, char **argv) {
     CLI::App app{"etac"};
-
-    // Positionals at the end (the filenames)
     app.positionals_at_end(true);
 
-    // --lex flag
-    bool lex_only = false;
-    auto* lex_flag = app.add_flag("--lex", lex_only, "Generate output from lexical analysis");
+    bool lex_flag = false;
+    app.add_flag("--lex", lex_flag, "Generate output from lexical analysis");
 
-    // -D directory path
     std::string dir_path = ".";
     app.add_option("-D", dir_path, "Specify where to place generated diagnostic files")
         ->check(CLI::ExistingDirectory);
 
-    // Source files (.eta)
     std::vector<std::string> src_files;
     app.add_option("src_files", src_files, "Source files (.eta)")
         ->check(CLI::ExistingFile)
@@ -49,37 +63,37 @@ int main(int argc, char **argv) {
 
     // Interactive mode.
     if (src_files.empty()) {
-        return run(std::cin, std::cout, lex_flag, debug);
+        return run(std::cin, std::cout, std::cout, lex_flag, false, debug);
     }
 
     
     // Reading from source files.
     for (const auto& src_file : src_files) {
         std::ifstream ifs{src_file};
-        
         if (!ifs.is_open()) {
             std::cerr << "Error: Could not open file " << src_file << std::endl;
             return 1; 
         }
 
         std::filesystem::path p{src_file};
-        std::string out_path = (std::filesystem::path(dir_path) / p.stem()).replace_extension(".lexed");
-        std::ofstream ofs{out_path};
-
-        if (!ofs.is_open()) {
-            std::cerr << "Error: Could not open file " << out_path << std::endl;
-            return 1; 
-        }
-
-
-        eta::Lexer lexer(ifs, ofs, lex_flag, debug); 
-        eta::BisonParser parser(lexer, debug);
-        int result = run(ifs, ofs, lex_flag, debug);
+        std::string lexer_out_path = (std::filesystem::path(dir_path) / p.stem()).replace_extension(".lexed").string();
         
+        std::ofstream lexer_ofs;
+        std::ofstream parser_ofs;
+        if(lex_flag){
+            lexer_ofs.open(lexer_out_path);
+            
+            if (!lexer_ofs.is_open()) {
+                std::cerr << "Error: Could not open file " << lexer_out_path << std::endl;
+                return 1; 
+            }
+        }
+        int result = run(ifs, lexer_ofs, parser_ofs, lex_flag, false, debug);
+        
+        // Cleanup
         ifs.close();
-        ofs.close();
+        lexer_ofs.close();
 
-        // If any file fails to parse, you might want to stop or return the error code
         if (result != 0) {
             return result;
         }

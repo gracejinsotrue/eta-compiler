@@ -1,7 +1,7 @@
 find_package(FLEX REQUIRED)
 find_package(BISON REQUIRED)
 
-set(LEXER_SPEC ${CMAKE_CURRENT_SOURCE_DIR}/lexer.ll)
+set(LEXER_SPEC ${CMAKE_CURRENT_SOURCE_DIR}/lexer.lex)
 set(LEXER_OUT ${CMAKE_CURRENT_BINARY_DIR}/lex.yy.cpp)
 set(PARSER_SPEC ${CMAKE_CURRENT_SOURCE_DIR}/parser.yy)
 set(PARSER_OUT ${CMAKE_CURRENT_BINARY_DIR}/parser.tab.cpp)
@@ -25,6 +25,8 @@ flex_target(
 ADD_FLEX_BISON_DEPENDENCY(lexer parser)
 
 add_library(analyzers
+    ast.cpp
+    lexer.cpp
     ${FLEX_lexer_OUTPUTS}
     ${BISON_parser_OUTPUTS}
 )

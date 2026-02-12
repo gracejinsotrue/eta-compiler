@@ -8,8 +8,10 @@ build
 .vscode
 test-build
 test-folder
+.clangd
 
 etac
 **/lexer/lexer.cpp
 **/lexer/lexer.h
 **/lexer/liblexer.a
+
