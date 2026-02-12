@@ -42,6 +42,7 @@
 
 %parse-param {Lexer &lexer}
 %parse-param {const bool debug}
+%parse-param {std::unique_ptr<eta::ProgramNode> &ast_root}
 
 %initial-action
 {
@@ -128,16 +129,15 @@
 
 eta_program : use_list definitions {
         std::vector<std::unique_ptr<FunctionDefNode>> methods;
-        // Filter definitions to extract only functions for ProgramNode
-        // Note: GlobalDeclNodes are parsed but ProgramNode only accepts methods
         for (auto& part : $2) {
-            if (part.func) {
-                methods.push_back(std::move(part.func));
-            }
-            // If part.global exists, it is dropped here as ProgramNode 
-            // has no storage for global variables in the provided AST.
+            methods.push_back(std::move(part.func));
         }
-        $$ = std::make_unique<ProgramNode>(std::move($1), std::move(methods));
+        
+        // Create the node
+        auto program = std::make_unique<ProgramNode>(std::move($1), std::move(methods));
+        
+        // MOVEMENT: Transfer ownership to the parse-param
+        ast_root = std::move(program); 
     }
     ;
 
@@ -274,25 +274,10 @@ stmt : assignment_or_decl   { $$ = std::move($1); }
     | if_stmt               { $$ = std::move($1); }
     | while_stmt            { $$ = std::move($1); }
     | function_call opt_semicolon { 
-        // Function Call as a statement is just an Expression 
-        // But StmtNode and ExprNode are distinct in AST.
-        // Usually handled by "ExpStmt" or "CallStmt".
-        // Since no CallStmt exists in provided AST, we must assume implicit handling 
-        // or discard the result. The AST provided is strict.
-        // HACK: Use 'UseNode' or create a dummy Assignment? 
-        // Given AST limitations, we treat it as an Assignment to wildcard '_' (underscore)
-        // or equivalent if possible. 
-        // ACTUALLY: The AssignmentNode allows an optional init_val. 
-        // We can create an Assignment with a dummy Lval?
-        // Let's check LvalNode: SubscriptLval and IdLval.
-        // We will return a BlockNode or similar to satisfy type, or assume 
-        // the user's AST is missing an ExprStmt node.
-        // For now, we will wrap it in a dummy Assignment to underscore: _ = call()
+        // TODO: Re-look at this implementaiton
         auto id = std::make_unique<IdNode>("_");
         auto lval = std::make_unique<IdLvalNode>(std::move(id));
         std::optional<std::unique_ptr<ExprNode>> call_opt = std::move($1);
-        // Type is missing, pass nullptr? The AST takes unique_ptr, so we can pass nullptr if we are careful,
-        // but it's likely safer to pass a dummy IntAnnotation.
         $$ = std::make_unique<AssignmentNode>(std::move(lval), std::make_unique<IntAnnotationNode>(), std::move(call_opt));
     }
     | block { $$ = std::move($1); }
