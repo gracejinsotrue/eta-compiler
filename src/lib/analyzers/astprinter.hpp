@@ -125,7 +125,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     // therefore the pattern is (->if followed by condition
     // expression->then-branch->else-branch-> clsoing
     void visit(const IfNode &node) override {
-        out_ << "(if";
+        out_ << "(if ";
         node.test().accept(*this); // test() returns const ExprNode&
         out_ << " ";
         node.then().accept(*this); // empty BlockNode
@@ -148,7 +148,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     // therefore array indexing uses [] as operator form followed by array
     // expression and then index expression
     void visit(const SubscriptExprNode &node) override {
-        out_ << "(([] ";
+        out_ << "([] ";
         node.arr().accept(*this);
         out_ << " ";
         node.index().accept(*this);
@@ -186,7 +186,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
 
     void visit(const ReturnNode &node) override {
 
-        out_ << "return";
+        out_ << "(return";
         for (const auto &val : node.values()) {
             out_ << " ";
             val->accept(*this);
@@ -276,18 +276,21 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
 
     // -> ((use io) (main ((args ([] ([] int)))) () (...)))
     void visit(const ProgramNode &node) override {
-        out_ << "(";
+        out_ << "((";
+        // hrere we print the uses
         for (size_t i = 0; i < node.uses().size(); i++) {
             if (i != 0)
                 out_ << " ";
             node.uses()[i]->accept(*this);
         }
+        // close the uses list here and open the methods list
+        out_ << ") (";
         for (size_t i = 0; i < node.methods().size(); i++) {
             if (i != 0)
                 out_ << " ";
             node.methods()[i]->accept(*this);
         }
-        out_ << ")";
+        out_ << "))"; // close method list AND the outer list oops
     }
 };
 } // namespace eta
