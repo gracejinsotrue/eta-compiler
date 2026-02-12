@@ -12,6 +12,9 @@
 /// visitor, and it will recursively keep calling node.accept
 // accept passes in ast visitor, and it calls visitor.visit on itself.
 
+// note to self how to test: construct variables to construct my own ast object
+// in test file and print it using visistor
+
 namespace eta {
 
 class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
@@ -176,6 +179,113 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         if (node.has_size()) {
             out_ << " ";
             node.size().accept(*this);
+        }
+        out_ << ")";
+    }
+    // return pred, expr; - > (return pred expr)
+
+    void visit(const ReturnNode &node) override {
+
+        out_ << "return";
+        for (const auto &val : node.values()) {
+            out_ << " ";
+            val->accept(*this);
+        }
+        out_ << ")";
+    }
+    // c3po: int = 'x' + 47;
+    //  -> (= (c3po int) (+ 'x' 47))
+    // z:int -> (z int)
+    void visit(const AssignmentNode &node) override {
+        if (node.has_init_val()) {
+            out_ << "(= (";
+            node.lval().accept(*this);
+            out_ << " ";
+            node.type().accept(*this);
+            out_ << ") ";
+            node.init_val().accept(*this);
+            out_ << ")";
+        } else {
+            out_ << "(";
+            node.lval().accept(*this);
+            out_ << " ";
+            node.type().accept(*this);
+            out_ << ")";
+        }
+    }
+    // globdecl ::= (:global ⟨id⟩ type) | (:global ⟨id⟩ type ⟨value⟩)
+    // therfore global like len: int = 100 becomes (:global len int 100)
+    // points: int[] -> (:global points ([] int))
+    void visit(const GlobalDeclNode &node) override {
+        out_ << "(:global ";
+        node.id().accept(*this);
+        out_ << " ";
+        node.type().accept(*this);
+        if (node.has_init_val()) {
+            out_ << " ";
+            node.init_val().accept(*this);
+        }
+        out_ << ")";
+    }
+    // use ::= (use ⟨id⟩)
+    // use io -> (use io)
+    void visit(const UseNode &node) override {
+        out_ << "(use ";
+        node.id().accept(*this);
+        out_ << ")";
+    }
+
+    // decl ::= (⟨id⟩ type)
+    // a: int -> (a int)
+    void visit(const DeclNode &node) override {
+        out_ << "(";
+        node.id().accept(*this);
+        out_ << " ";
+        node.type().accept(*this);
+        out_ << ")";
+    }
+    // method ::= (⟨id⟩ (decl*) (type*) block)
+    // main(args: int[][]) {...}
+    //     (main ((args ([] ([] int)))) () (...))
+
+    // foo(): bool, int { ... } -> (foo () (bool int) (...))
+    void visit(const FunctionDefNode &node) override {
+        out_ << "(";
+        node.id().accept(*this);
+        out_ << " (";
+        for (size_t i = 0; i < node.params().size(); i++) {
+            if (i != 0)
+                out_ << " ";
+            node.params()[i]->accept(*this);
+        }
+
+        out_ << ") (";
+        for (size_t i = 0; i < node.ret_types().size(); i++) {
+            if (i != 0)
+                out_ << " ";
+            node.ret_types()[i]->accept(*this);
+        }
+        out_ << ") ";
+        node.body().accept(*this);
+        out_ << ")";
+    }
+
+    // program ::= ((use*) (definition*))
+    // use io
+    // main(args: int[][]) { ... }};
+
+    // -> ((use io) (main ((args ([] ([] int)))) () (...)))
+    void visit(const ProgramNode &node) override {
+        out_ << "(";
+        for (size_t i = 0; i < node.uses().size(); i++) {
+            if (i != 0)
+                out_ << " ";
+            node.uses()[i]->accept(*this);
+        }
+        for (size_t i = 0; i < node.methods().size(); i++) {
+            if (i != 0)
+                out_ << " ";
+            node.methods()[i]->accept(*this);
         }
         out_ << ")";
     }
