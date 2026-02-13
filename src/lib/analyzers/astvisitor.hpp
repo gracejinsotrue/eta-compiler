@@ -36,6 +36,8 @@ class GlobalDeclNode;
 class UseNode;
 class DeclNode;
 class FunctionDefNode;
+class MethodDeclNode;
+class InterfaceNode;
 class ProgramNode;
 
 class ASTVisitor {
@@ -66,6 +68,8 @@ class ASTVisitor {
     virtual void visit(const UseNode &node) = 0;
     virtual void visit(const DeclNode &node) = 0;
     virtual void visit(const FunctionDefNode &node) = 0;
+    virtual void visit(const MethodDeclNode &node) = 0;
+    virtual void visit(const InterfaceNode &node) = 0;
     virtual void visit(const ProgramNode &node) = 0;
 };
 } // namespace eta

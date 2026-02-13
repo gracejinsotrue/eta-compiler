@@ -12,13 +12,19 @@
 #include "location_t.hpp"
 
 namespace eta {
+
+/** File kind for the start token sent to the parser (.eta vs .eti). */
+enum class FileKind { ETA_FILE, ETI_FILE };
+
 constexpr std::string type_to_string(BisonParser::token::token_kind_type type) {
     using Token = BisonParser::token;
-    switch(type){
+    switch (type) {
         case Token::IDENTIFIER: return "id";
         case Token::STRING: return "string";
         case Token::CHAR: return "character";
         case Token::INTEGER: return "integer";
+        case Token::ETA_START: return "ETA_START";
+        case Token::ETI_START: return "ETI_START";
         default: return "";
     }
 }
@@ -33,6 +39,10 @@ class Lexer : public yy_eta_FlexLexer {
     int end_column_ = 1;
     bool dump = false;
 
+    /** If true, next yylex() returns ETA_START or ETI_START as the first token. */
+    bool first_token_ = true;
+    FileKind file_kind_;
+
     std::string display_text_; //used for test cases
 
     /**
@@ -42,7 +52,9 @@ class Lexer : public yy_eta_FlexLexer {
     location_t *yylloc_ = nullptr;
 
   public:
-    Lexer(std::istream &in, std::ostream& out, const bool dump, const bool debug) : yy_eta_FlexLexer(&in, &out), dump(dump) {
+    Lexer(std::istream &in, std::ostream &out, const bool dump, const bool debug,
+          FileKind file_kind = FileKind::ETA_FILE)
+        : yy_eta_FlexLexer(&in, &out), dump(dump), file_kind_(file_kind) {
         yy_eta_FlexLexer::set_debug(debug);
     }
 
@@ -63,7 +75,13 @@ class Lexer : public yy_eta_FlexLexer {
     int yylex(BisonParser::semantic_type *const lval, location_t *const lloc);
 
 
-    std::string get_display_text(){ return display_text_; }
+    std::string get_display_text() const { return display_text_; }
+    void set_display_text(const std::string &s) { display_text_ = s; }
+    /** Reset line/column to 1,1 (used after returning start token). */
+    void reset_position() {
+        current_line_ = current_column_ = 1;
+        start_line_ = start_column_ = end_line_ = end_column_ = 1;
+    }
 
   private:
     /* Writes the token into the output stream of this lexer.

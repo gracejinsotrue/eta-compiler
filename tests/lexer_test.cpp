@@ -109,16 +109,19 @@ int main(){
     //     << LexerOutput{Token::MINUS, "+", 1,2,1,3};
 
     tests.emplace_back("Keyword Priority", "return use if")
+        << LexerOutput{Token::ETA_START, "ETA_START", 1, 1, 1, 1}
         << LexerOutput{Token::RETURN, "return", 1, 1, 1, 7}
         << LexerOutput{Token::USE, "use", 1, 8, 1, 11}
         << LexerOutput{Token::IF, "if", 1, 12, 1, 14};
 
     tests.emplace_back("Special Operators", "a *>> b")
+        << LexerOutput{Token::ETA_START, "ETA_START", 1, 1, 1, 1}
         << LexerOutput{Token::IDENTIFIER, "a", 1,1,1,2}
         << LexerOutput{Token::HIGH_MULT, "*>>", 1,3,1,6}
         << LexerOutput{Token::IDENTIFIER, "b", 1,7,1,8};
-        
+
     tests.emplace_back("Char Escapes", "'\\n' '\\x{64}'")
+        << LexerOutput{Token::ETA_START, "ETA_START", 1, 1, 1, 1}
         << LexerOutput{Token::CHAR, "\\n", 1,1,1,5}
         << LexerOutput{Token::CHAR, "d", 1,6,1,14};
 

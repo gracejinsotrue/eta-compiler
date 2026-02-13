@@ -20,13 +20,12 @@ using namespace eta;
 int run(std::istream &input, const bool debug) {
     eta::Lexer lexer(input, std::cout, false, debug); 
 
-    // Prepare AST Storage
+    // Prepare AST storage (program for .eta, interface for .eti)
     std::unique_ptr<eta::ProgramNode> ast_root;
+    std::unique_ptr<eta::InterfaceNode> interface_root;
 
     // Configure Parser
-    // Note: We pass 'ast_root' to the constructor now because of the
-    // %parse-param change
-    eta::BisonParser parser(lexer, false, ast_root);
+    eta::BisonParser parser(lexer, std::cout, false, ast_root, interface_root);
 
     // Run Parsing
     int result = parser.parse();
@@ -37,6 +36,7 @@ int run(std::istream &input, const bool debug) {
         ast_root->accept(printer);
         //parser_output << printer.result() << std::endl;
     }
+    return result;
 }
 
 /**
@@ -60,7 +60,10 @@ int main(int argc, char **argv) {
     app.positionals_at_end(true);
 
     bool lex_flag = false;
+    bool parse_flag = false;
     app.add_flag("--lex", lex_flag, "Generate output from lexical analysis");
+    app.add_flag("--parse", parse_flag,
+                 "Generate output from syntactic analysis");
 
     std::string dir_path = ".";
     app.add_option("-D", dir_path,
@@ -68,11 +71,13 @@ int main(int argc, char **argv) {
         ->check(CLI::ExistingDirectory);
 
     std::vector<std::string> src_files;
-    app.add_option("src_files", src_files, "Source files (.eta)")
+    app.add_option("src_files", src_files, "Source files (.eta or .eti)")
         ->check(CLI::ExistingFile)
         ->each([](const std::string &path) {
-            if (std::filesystem::path(path).extension() != ".eta") {
-                throw CLI::ValidationError("Source file must end with .eta");
+            auto ext = std::filesystem::path(path).extension().string();
+            if (ext != ".eta" && ext != ".eti") {
+                throw CLI::ValidationError(
+                    "Source file must end with .eta or .eti");
             }
         });
 
@@ -81,7 +86,7 @@ int main(int argc, char **argv) {
 
     CLI11_PARSE(app, argc, argv);
 
-    // Handle Stdin (No source files)
+    // Handle Stdin (No source files) — treat as .eta
     if (src_files.empty()) {
         return run(std::cin, debug);
     }
@@ -94,12 +99,13 @@ int main(int argc, char **argv) {
             return 1;
         }
 
-        // Determine output filename extension based on mode
         std::filesystem::path p{src_file};
         std::string lexer_out_path = (std::filesystem::path(dir_path) / p.stem()).replace_extension(".lexed").string();
-        
+        std::string parser_out_path = (std::filesystem::path(dir_path) / p.stem()).replace_extension(".parsed").string();
+
         std::ofstream lexer_ofs;
         std::ofstream parser_ofs;
+
         if(lex_flag){
             lexer_ofs.open(lexer_out_path);
             
@@ -108,12 +114,21 @@ int main(int argc, char **argv) {
                 return 1; 
             }
             generate_lexer_output(ifs, lexer_ofs);
+            ifs.clear();
+            ifs.seekg(0, std::ios::beg);
         }
 
-        //recycling the input stream after using for other stuff.
-        ifs.clear();
-        ifs.seekg(0, std::ios::beg);
-        if(!lex_flag){
+
+        if(parse_flag){
+            parser_ofs.open(parser_out_path);
+            if (!parser_ofs.is_open()) {
+                std::cerr << "Error: Could not open file " << parser_out_path << std::endl;
+                return 1; 
+            }
+            //TODO
+        }
+
+        if(!lex_flag && !parse_flag){
             int result = run(ifs, debug);
             if (result != 0) return result;
         }
@@ -121,6 +136,7 @@ int main(int argc, char **argv) {
         // Cleanup
         ifs.close();
         lexer_ofs.close();
+        parser_ofs.close();
     }
 
     return 0;

@@ -292,6 +292,36 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         out_ << ")";
     }
 
+    // method interface ::= (⟨id⟩ (decl*) (type*))
+    void visit(const MethodDeclNode &node) override {
+        out_ << "(";
+        node.id().accept(*this);
+        out_ << " (";
+        for (size_t i = 0; i < node.params().size(); i++) {
+            if (i != 0)
+                out_ << " ";
+            node.params()[i]->accept(*this);
+        }
+        out_ << ") (";
+        for (size_t i = 0; i < node.ret_types().size(); i++) {
+            if (i != 0)
+                out_ << " ";
+            node.ret_types()[i]->accept(*this);
+        }
+        out_ << "))";
+    }
+
+    // interface ::= ((method interface*))
+    void visit(const InterfaceNode &node) override {
+        out_ << "((";
+        for (size_t i = 0; i < node.methods().size(); i++) {
+            if (i != 0)
+                out_ << " ";
+            node.methods()[i]->accept(*this);
+        }
+        out_ << "))";
+    }
+
     // program ::= ((use*) (definition*))
     // use io
     // main(args: int[][]) { ... }};
