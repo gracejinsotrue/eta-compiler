@@ -245,7 +245,9 @@ Comment       \/\/.*$
     ' {
         BEGIN(INITIAL);
         dump_token(Token::CHAR, string_buf.display_text);
-        yylval_->emplace<std::string>(string_buf.text);
+        /* yylval_->emplace<std::string>(string_buf.text);*/ 
+        /* .display_text contains the actual espaced form \n as 2 printable characters which is what sexpression needs */
+        yylval_->emplace<std::string>(string_buf.display_text);
         return Token::CHAR;
     }
 
@@ -334,7 +336,9 @@ Comment       \/\/.*$
     \" {
         BEGIN(INITIAL);
         dump_token(Token::STRING, string_buf.display_text);
-        yylval_->emplace<std::string>(string_buf.text);
+        /* yylval_->emplace<std::string>(string_buf.text); */
+        /* printing with raw newline bytre (with .text) will break output oops*/
+        yylval_->emplace<std::string>(string_buf.display_text);
         return Token::STRING;
     }
 }

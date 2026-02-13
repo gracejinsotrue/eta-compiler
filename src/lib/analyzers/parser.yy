@@ -552,7 +552,8 @@ literal : INTEGER { $$ = std::make_unique<NumNode>($1); }
     | TRUE    { $$ = std::make_unique<BoolNode>(true); }
     | FALSE   { $$ = std::make_unique<BoolNode>(false); }
     | CHAR    { 
-        char c = $1.length() >= 2 ? $1[1] : 0; 
+        /*char c = $1.length() >= 2 ? $1[1] : 0; */
+        char c = $1.empty() ? 0 : $1[0];
         $$ = std::make_unique<CharNode>(c); 
     }
     | STRING  { 

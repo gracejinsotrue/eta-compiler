@@ -19,3 +19,5 @@ tmp
 
 *.parsed
 *.lexed
+*./pa2
+main.py
