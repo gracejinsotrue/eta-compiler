@@ -52,9 +52,8 @@ class Lexer : public yy_eta_FlexLexer {
     location_t *yylloc_ = nullptr;
 
   public:
-    Lexer(std::istream &in, std::ostream &out, const bool dump, const bool debug,
-          FileKind file_kind = FileKind::ETA_FILE)
-        : yy_eta_FlexLexer(&in, &out), dump(dump), file_kind_(file_kind) {
+    Lexer(std::istream &in, std::ostream &out, const bool dump, const bool is_eta, const bool debug)
+        : yy_eta_FlexLexer(&in, &out), dump(dump), file_kind_((is_eta) ? FileKind::ETA_FILE : FileKind::ETI_FILE) {
         yy_eta_FlexLexer::set_debug(debug);
     }
 

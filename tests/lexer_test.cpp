@@ -50,7 +50,7 @@ public:
     LexerTestCase(std::string name, std::string input) : name(name), input(std::stringstream(input)) {}
 
     bool run() {
-        eta::Lexer lexer{input, sink, false, false};
+        eta::Lexer lexer{input, sink, false, false, false};
         eta::BisonParser::semantic_type t;
         eta::location_t loc;
 

@@ -17,8 +17,8 @@ using namespace eta;
 /**
  * Executes complete compilation steps.
  */
-int run(std::istream &input, const bool debug) {
-    eta::Lexer lexer(input, std::cout, false, debug); 
+int run(std::istream &input, const bool is_eta, const bool debug) {
+    eta::Lexer lexer(input, std::cout, false, is_eta, debug); 
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
     eta::BisonParser parser(lexer, std::cout, false, ast_root, interface_root, false);
@@ -30,8 +30,8 @@ int run(std::istream &input, const bool debug) {
  * Runs the lexer on the given input stream and writes to
  * the given output stream until it generates an error token
  */
-int generate_lexer_output(std::istream& is, std::ostream& os) {
-    eta::Lexer lexer{is, os, true, false};
+int generate_lexer_output(std::istream& is, std::ostream& os, const bool is_eta) {
+    eta::Lexer lexer{is, os, true, is_eta, false};
     eta::BisonParser::semantic_type dummy;
     eta::location_t dummy2;
     while (true) {
@@ -42,8 +42,8 @@ int generate_lexer_output(std::istream& is, std::ostream& os) {
     return 0;
 }
 
-int generate_parser_output(std::istream& is, std::ostream& os){
-    eta::Lexer lexer{is, std::cout, false, false};
+int generate_parser_output(std::istream& is, std::ostream& os, const bool is_eta){
+    eta::Lexer lexer{is, std::cout, false, is_eta, false};
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
     eta::BisonParser parser(lexer, os, true, ast_root, interface_root, false);
@@ -93,7 +93,7 @@ int main(int argc, char **argv) {
 
     // Handle Stdin (No source files) — treat as .eta
     if (src_files.empty()) {
-        return run(std::cin, debug);
+        return run(std::cin, true, debug);
     }
 
     // Reading from source files.
@@ -107,6 +107,7 @@ int main(int argc, char **argv) {
         std::filesystem::path p{src_file};
         std::string lexer_out_path = (std::filesystem::path(dir_path) / p.stem()).replace_extension(".lexed").string();
         std::string parser_out_path = (std::filesystem::path(dir_path) / p.stem()).replace_extension(".parsed").string();
+        const bool is_eta = p.extension().string().compare(".eta") == 0;
 
         std::ofstream lexer_ofs;
         std::ofstream parser_ofs;
@@ -118,7 +119,7 @@ int main(int argc, char **argv) {
                 std::cerr << "Error: Could not open file " << lexer_out_path << std::endl;
                 return 1; 
             }
-            generate_lexer_output(ifs, lexer_ofs);
+            generate_lexer_output(ifs, lexer_ofs, is_eta);
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
         }
@@ -130,13 +131,13 @@ int main(int argc, char **argv) {
                 std::cerr << "Error: Could not open file " << parser_out_path << std::endl;
                 return 1; 
             }
-            generate_parser_output(ifs, parser_ofs);
+            generate_parser_output(ifs, parser_ofs, is_eta);
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
         }
 
         if(!lex_flag && !parse_flag){
-            int result = run(ifs, debug);
+            int result = run(ifs, is_eta, debug);
             if (result != 0) return result;
         }
         
