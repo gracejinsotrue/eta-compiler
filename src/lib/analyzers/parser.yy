@@ -37,6 +37,7 @@
 %parse-param {Lexer &lexer}
 %parse-param {const bool debug}
 %parse-param {std::unique_ptr<eta::ProgramNode> &ast_root}
+%parse-param {std::unique_ptr<eta::InterfaceNode> &interface_root}
 
 %initial-action
 {
@@ -62,13 +63,20 @@
 %token <uint64_t> INTEGER
 %token <std::string> IDENTIFIER STRING CHAR
 
+/* Start tokens: first token sent to parser to distinguish .eta vs .eti */
+%token ETA_START ETI_START
+
 %token INT BOOL TRUE FALSE IF ELSE WHILE RETURN USE LENGTH
 %token PLUS MINUS TIMES HIGH_MULT DIV MOD EQ NEQ LT LEQ GEQ GT AND OR NOT GETS
 %token LPAREN RPAREN LBRACE RBRACE LBRACKET RBRACKET COMMA COLON SEMICOLON UNDERSCORE
 
 /* --- Non-terminal Typing --- */
-// Top Level
+// Top Level (start symbol)
 %type <std::unique_ptr<ProgramNode>> eta_program
+%type <std::unique_ptr<InterfaceNode>> eti_interface
+%type <std::vector<std::unique_ptr<MethodDeclNode>>> method_decl_list
+%type <std::unique_ptr<MethodDeclNode>> method_interface
+
 %type <std::vector<std::unique_ptr<UseNode>>> use_list
 %type <std::vector<DefinitionPart>> definitions
 %type <DefinitionPart> definition
@@ -120,7 +128,49 @@
 %%
 
 /* ==========================================================================
-   1. TOP-LEVEL STRUCTURE
+   0. START SYMBOL (ETA vs ETI)
+   ========================================================================== */
+
+input : ETA_START eta_program {
+        ast_root = std::move($2);
+        interface_root = nullptr;
+    }
+    | ETI_START eti_interface {
+        ast_root = nullptr;
+        interface_root = std::move($2);
+    }
+    ;
+
+/* ==========================================================================
+   0b. ETI INTERFACE (interface files)
+   ========================================================================== */
+
+eti_interface : method_decl_list {
+        $$ = std::make_unique<InterfaceNode>(std::move($1));
+    }
+    ;
+
+method_decl_list : method_interface {
+        $$ = std::vector<std::unique_ptr<MethodDeclNode>>();
+        $$.push_back(std::move($1));
+    }
+    | method_decl_list method_interface {
+        $$ = std::move($1);
+        $$.push_back(std::move($2));
+    }
+    ;
+
+method_interface : IDENTIFIER LPAREN args RPAREN return_types opt_semicolon {
+        $$ = std::make_unique<MethodDeclNode>(
+            std::make_unique<IdNode>($1),
+            std::move($3),
+            std::move($5)
+        );
+    }
+    ;
+
+/* ==========================================================================
+   1. TOP-LEVEL STRUCTURE (ETA program)
    ========================================================================== */
 
 eta_program : use_list definitions {
@@ -137,13 +187,11 @@ eta_program : use_list definitions {
         }
         
         // create the program node with separate lists for globals and methods
-        auto program = std::make_unique<ProgramNode>(
-            std::move($1), 
-            std::move(globals), 
+        $$ = std::make_unique<ProgramNode>(
+            std::move($1),
+            std::move(globals),
             std::move(methods)
         );
-        
-        ast_root = std::move(program); 
     }
     ;
 

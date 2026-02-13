@@ -75,6 +75,8 @@ void eta::BisonParser::error(const location_type &l, const std::string &m) {
             {"IDENTIFIER", "identifier"},
             {"STRING", "string"},
             {"CHAR", "character"},
+            {"ETA_START", "ETA_START"},
+            {"ETI_START", "ETI_START"},
             {"end of file", "end of file"},
         };
 
@@ -87,44 +89,40 @@ void eta::BisonParser::error(const location_type &l, const std::string &m) {
 }
 
 // Updated run function to handle both Lexing and Parsing modes
-int run(std::istream &input, std::ostream &output, const bool lex_only) {
-    // Configure Lexer
-    // If lex_only is true, we want the lexer to 'dump' tokens to output.
-    // If parsing, we want the lexer to be silent (dump=false).
+int run(std::istream &input, std::ostream &output, const bool lex_only,
+        eta::FileKind file_kind) {
+    // Configure Lexer (first token will be ETA_START or ETI_START per file_kind)
     bool lex_dump = lex_only;
-    eta::Lexer lexer(input, output, lex_dump, false);
+    eta::Lexer lexer(input, output, lex_dump, false, file_kind);
 
-    // Prepare AST Storage
+    // Prepare AST storage (program for .eta, interface for .eti)
     std::unique_ptr<eta::ProgramNode> ast_root;
+    std::unique_ptr<eta::InterfaceNode> interface_root;
 
     // Configure Parser
-    // Note: We pass 'ast_root' to the constructor now because of the
-    // %parse-param change
-    eta::BisonParser parser(lexer, false, ast_root);
+    eta::BisonParser parser(lexer, false, ast_root, interface_root);
 
-    // the global variable is pointed to current output file
     g_current_output = &output;
 
-    // Run Parsing
     int result = parser.parse();
 
-    // reset the pointer after parsing
     g_current_output = nullptr;
 
-    // Handle Output
     if (lex_only) {
-        // In lex mode, the Lexer::dump_token function (in your lexer.cpp)
-        // has likely already written to 'output'. We just return the result.
         return result;
-    } else {
-        // In parse mode, if successful, we print the S-Expression
-        if (result == 0 && ast_root) {
+    }
+    if (result == 0) {
+        if (ast_root) {
             ASTPrinter printer;
             ast_root->accept(printer);
             output << printer.result() << std::endl;
+        } else if (interface_root) {
+            ASTPrinter printer;
+            interface_root->accept(printer);
+            output << printer.result() << std::endl;
         }
-        return result;
     }
+    return result;
 }
 
 int main(int argc, char **argv) {
@@ -132,7 +130,10 @@ int main(int argc, char **argv) {
     app.positionals_at_end(true);
 
     bool lex_only = false;
+    bool parse_only = false;
     app.add_flag("--lex", lex_only, "Generate output from lexical analysis");
+    app.add_flag("--parse", parse_only,
+                 "Generate output from syntactic analysis");
 
     std::string dir_path = ".";
     app.add_option("-D", dir_path,
@@ -140,19 +141,21 @@ int main(int argc, char **argv) {
         ->check(CLI::ExistingDirectory);
 
     std::vector<std::string> src_files;
-    app.add_option("src_files", src_files, "Source files (.eta)")
+    app.add_option("src_files", src_files, "Source files (.eta or .eti)")
         ->check(CLI::ExistingFile)
         ->each([](const std::string &path) {
-            if (std::filesystem::path(path).extension() != ".eta") {
-                throw CLI::ValidationError("Source file must end with .eta");
+            auto ext = std::filesystem::path(path).extension().string();
+            if (ext != ".eta" && ext != ".eti") {
+                throw CLI::ValidationError(
+                    "Source file must end with .eta or .eti");
             }
         });
 
     CLI11_PARSE(app, argc, argv);
 
-    // Handle Stdin (No source files)
+    // Handle Stdin (No source files) — treat as .eta
     if (src_files.empty()) {
-        return run(std::cin, std::cout, lex_only);
+        return run(std::cin, std::cout, lex_only, eta::FileKind::ETA_FILE);
     }
 
     // Handle File Inputs
@@ -163,8 +166,11 @@ int main(int argc, char **argv) {
             return 1;
         }
 
-        // Determine output filename extension based on mode
         std::filesystem::path p{src_file};
+        bool is_eti = (p.extension() == ".eti");
+        eta::FileKind file_kind =
+            is_eti ? eta::FileKind::ETI_FILE : eta::FileKind::ETA_FILE;
+
         std::string ext = lex_only ? ".lexed" : ".parsed";
         std::string out_path = (std::filesystem::path(dir_path) / p.stem())
                                    .replace_extension(ext)
@@ -176,7 +182,7 @@ int main(int argc, char **argv) {
             return 1;
         }
 
-        int result = run(ifs, ofs, lex_only);
+        int result = run(ifs, ofs, lex_only, file_kind);
 
         // Cleanup
         ifs.close();

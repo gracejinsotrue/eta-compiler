@@ -526,6 +526,42 @@ class FunctionDefNode : public ASTNode {
     WITH_ACCEPT()
 };
 
+/** Method signature only (for .eti interface files; no body). */
+class MethodDeclNode : public ASTNode {
+  private:
+    std::unique_ptr<IdNode> id_;
+    std::vector<std::unique_ptr<DeclNode>> params_;
+    std::vector<std::unique_ptr<TypeAnnotationNode>> ret_types_;
+
+  public:
+    MethodDeclNode(std::unique_ptr<IdNode> id,
+                   std::vector<std::unique_ptr<DeclNode>> params,
+                   std::vector<std::unique_ptr<TypeAnnotationNode>> ret_types)
+        : id_(std::move(id)), params_(std::move(params)),
+          ret_types_(std::move(ret_types)) {}
+
+    const IdNode &id() const { return *id_; }
+    const decltype(params_) &params() const { return params_; }
+    const decltype(ret_types_) &ret_types() const { return ret_types_; }
+
+    WITH_ACCEPT()
+};
+
+/** Root node for .eti interface files: list of method declarations. */
+class InterfaceNode : public ASTNode {
+  private:
+    std::vector<std::unique_ptr<MethodDeclNode>> methods_;
+
+  public:
+    explicit InterfaceNode(
+        std::vector<std::unique_ptr<MethodDeclNode>> methods)
+        : methods_(std::move(methods)) {}
+
+    const decltype(methods_) &methods() const { return methods_; }
+
+    WITH_ACCEPT()
+};
+
 class ProgramNode : public ASTNode {
   private:
     std::vector<std::unique_ptr<UseNode>> uses_;

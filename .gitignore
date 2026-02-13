@@ -14,5 +14,7 @@ etac
 **/lexer/lexer.cpp
 **/lexer/lexer.h
 **/lexer/liblexer.a
+tmp
 
 *.parsed
+*.lexed

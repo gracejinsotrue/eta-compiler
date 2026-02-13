@@ -13,7 +13,14 @@
     #undef  YY_DECL
     #define YY_DECL int Lexer::yylex(BisonParser::semantic_type* const lval, location_t *const lloc)
     
-    #define YY_USER_INIT yylval_ = lval; yylloc_ = lloc;
+    #define YY_USER_INIT do { \
+        yylval_ = lval; \
+        yylloc_ = lloc; \
+        if (first_token_) { \
+            first_token_ = false; \
+            BEGIN(FIRST_TOKEN); \
+        } \
+    } while (0)
 
 
     #define YY_USER_ACTION \
@@ -115,11 +122,31 @@ Comment       \/\/.*$
 %s CHAR_START
 %s CHAR_END
 %s STRING_STATE
+%s FIRST_TOKEN
 %%
 
 %{
     using Token = BisonParser::token;
 %}
+
+<FIRST_TOKEN>. {
+    yyless(0);
+    BEGIN(INITIAL);
+    reset_position();
+    yylloc_->start.line = 1;
+    yylloc_->start.column = 1;
+    yylloc_->end.line = 1;
+    yylloc_->end.column = 1;
+    {
+        const char *t = (file_kind_ == FileKind::ETA_FILE) ? "ETA_START"
+                                                           : "ETI_START";
+        set_display_text(t);
+        if (dump) yyout << "1:1 " << t << " " << t << "\n";
+    }
+    return (file_kind_ == FileKind::ETA_FILE)
+        ? static_cast<int>(BisonParser::token::ETA_START)
+        : static_cast<int>(BisonParser::token::ETI_START);
+}
 
 <INITIAL>{
     [[:space:]] ;
