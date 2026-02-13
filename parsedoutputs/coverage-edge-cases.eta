@@ -1,0 +1,17 @@
+main(args: int[][]) {
+    // TEST: Integer Limits (Min Long)
+    // Lexers usually read "9223372036854775808" as a positive integer literal 
+    // first, then apply the negative sign. 
+    // However, 9223372036854775808 is 2^63, which is 1 greater than MAX_LONG.
+    // A naive lexer will crash or overflow before seeing the minus sign.
+    min_long: int = -9223372036854775808
+
+    // TEST: String and Char Escapes
+    // Standard escapes that weren't in the hex example.
+    // If your lexer treats ' as a string delimiter by mistake, this fails.
+    single_quote_char: int = '\''
+    
+    // If your lexer un-escapes too early or incorrecty, this fails.
+    embedded_quotes: int[] = "This string contains \"double quotes\" inside."
+    backslashes: int[] = "This has a backslash: \\"
+}

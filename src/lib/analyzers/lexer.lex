@@ -305,11 +305,11 @@ Comment       \/\/.*$
     }
 
     \\0 {
-        string_buf.append("\0");
+        string_buf.append("\0", "\\0");
     }
 
     \\t {
-        string_buf.append("\t");
+        string_buf.append("\t", "\\t");
     }
 
     {UnicodeLiteral} {
