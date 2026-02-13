@@ -60,40 +60,36 @@
         void calc_location(location_t &current, const RHS &rhs, const std::size_t n);
 
         // Return the lexeme to display in error messages (e.g. "+" not "PLUS").
-        // Falls back to parser.symbol_name() for tokens without a fixed lexeme.
+        // Uses symbol_name() then maps known token names to lexemes (avoids enum ABI).
         inline std::string token_lexeme_for_error(
-            int kind, const BisonParser* parser) {
-            using Token = BisonParser::token;
-            switch (kind) {
-                case Token::PLUS: return "+";
-                case Token::MINUS: return "-";
-                case Token::TIMES: return "*";
-                case Token::HIGH_MULT: return "*>>";
-                case Token::DIV: return "/";
-                case Token::MOD: return "%";
-                case Token::EQ: return "==";
-                case Token::NEQ: return "!=";
-                case Token::LT: return "<";
-                case Token::LEQ: return "<=";
-                case Token::GEQ: return ">=";
-                case Token::GT: return ">";
-                case Token::AND: return "&";
-                case Token::OR: return "|";
-                case Token::NOT: return "!";
-                case Token::GETS: return "=";
-                case Token::LPAREN: return "(";
-                case Token::RPAREN: return ")";
-                case Token::LBRACE: return "{";
-                case Token::RBRACE: return "}";
-                case Token::LBRACKET: return "[";
-                case Token::RBRACKET: return "]";
-                case Token::COMMA: return ",";
-                case Token::COLON: return ":";
-                case Token::SEMICOLON: return ";";
-                default:
-                    return parser ? parser->symbol_name(
-                        static_cast<BisonParser::symbol_kind_type>(kind)) : "?";
-            }
+            BisonParser::symbol_kind_type kind, const BisonParser* parser) {
+            std::string name = parser ? parser->symbol_name(kind) : "?";
+            if (name == "PLUS") return "+";
+            if (name == "MINUS") return "-";
+            if (name == "TIMES") return "*";
+            if (name == "HIGH_MULT") return "*>>";
+            if (name == "DIV") return "/";
+            if (name == "MOD") return "%";
+            if (name == "EQ") return "==";
+            if (name == "NEQ") return "!=";
+            if (name == "LT") return "<";
+            if (name == "LEQ") return "<=";
+            if (name == "GEQ") return ">=";
+            if (name == "GT") return ">";
+            if (name == "AND") return "&";
+            if (name == "OR") return "|";
+            if (name == "NOT") return "!";
+            if (name == "GETS") return "=";
+            if (name == "LPAREN") return "(";
+            if (name == "RPAREN") return ")";
+            if (name == "LBRACE") return "{";
+            if (name == "RBRACE") return "}";
+            if (name == "LBRACKET") return "[";
+            if (name == "RBRACKET") return "]";
+            if (name == "COMMA") return ",";
+            if (name == "COLON") return ":";
+            if (name == "SEMICOLON") return ";";
+            return name;
         }
     }
     
@@ -149,8 +145,8 @@
 %type <std::unique_ptr<ExprNode>> expr literal
 %type <std::unique_ptr<FunctionCallNode>> function_call
 
-// Types
-%type <std::unique_ptr<TypeAnnotationNode>> type
+// Types (right-recursive array_dims so int[3][4] -> ([] ([] int 4) 3))
+%type <std::unique_ptr<TypeAnnotationNode>> type array_dims_int array_dims_bool
 
 
 /* --- Precedence & Associativity --- */
@@ -368,7 +364,7 @@ stmt_sequence : stmt {
 stmt : assignment_or_decl   { $$ = std::move($1); }
     | if_stmt               { $$ = std::move($1); }
     | while_stmt            { $$ = std::move($1); }
-    | function_call opt_semicolon { 
+    | function_call opt_semicolon {  // Procedure (function that deson't return a value)
         $$ = std::make_unique<CallStmtNode>(std::move($1));
     }
     | block { $$ = std::move($1); }
@@ -562,14 +558,26 @@ array_elements : /* empty */ { $$ = std::vector<std::unique_ptr<ExprNode>>(); }
    7. TYPES AND LITERALS
    ========================================================================== */
 
-type : INT { $$ = std::make_unique<IntAnnotationNode>(); }
-    | BOOL { $$ = std::make_unique<BoolAnnotationNode>(); }
-    | type LBRACKET RBRACKET { 
-        $$ = std::make_unique<ArrayAnnotationNode>(std::move($1), std::nullopt);
+type : INT array_dims_int { $$ = std::move($2); }
+    | BOOL array_dims_bool { $$ = std::move($2); }
+    ;
+
+array_dims_int : LBRACKET RBRACKET array_dims_int {
+        $$ = std::make_unique<ArrayAnnotationNode>(std::move($3), std::nullopt);
     }
-    | type LBRACKET expr RBRACKET {
-        $$ = std::make_unique<ArrayAnnotationNode>(std::move($1), std::move($3));
+    | LBRACKET expr RBRACKET array_dims_int {
+        $$ = std::make_unique<ArrayAnnotationNode>(std::move($4), std::move($2));
     }
+    | /* empty */ { $$ = std::make_unique<IntAnnotationNode>(); }
+    ;
+
+array_dims_bool : LBRACKET RBRACKET array_dims_bool {
+        $$ = std::make_unique<ArrayAnnotationNode>(std::move($3), std::nullopt);
+    }
+    | LBRACKET expr RBRACKET array_dims_bool {
+        $$ = std::make_unique<ArrayAnnotationNode>(std::move($4), std::move($2));
+    }
+    | /* empty */ { $$ = std::make_unique<BoolAnnotationNode>(); }
     ;
 
 literal : INTEGER { $$ = std::make_unique<NumNode>($1); }
@@ -617,6 +625,6 @@ namespace eta {
         const auto& loc = yyctx.location();
         auto kind = yyctx.token();
         os<< loc.start.line << ":" <<loc.start.column << " error:Unexpected token "
-          << token_lexeme_for_error(static_cast<int>(kind), this) <<"\n";
+          << token_lexeme_for_error(kind, this) <<"\n";
     }
 }
