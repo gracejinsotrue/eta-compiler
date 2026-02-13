@@ -270,13 +270,25 @@ class BoolAnnotationNode : public TypeAnnotationNode {
 class ArrayAnnotationNode : public TypeAnnotationNode {
   private:
     std::unique_ptr<TypeAnnotationNode> inner_type_;
+    std::optional<std::unique_ptr<ExprNode>> size_;
 
   public:
+  // int[]
     ArrayAnnotationNode(std::unique_ptr<TypeAnnotationNode> inner_type)
         : inner_type_(std::move(inner_type)) {}
 
-    const TypeAnnotationNode &inner_type() const { return *inner_type_; }
+  // int[expr]
+      ArrayAnnotationNode(std::unique_ptr<TypeAnnotationNode> inner_type, std::unique_ptr<ExprNode> size)
+  : inner_type_(std::move(inner_type)), size_(std::move(size)) {}
 
+    const TypeAnnotationNode &inner_type() const { return *inner_type_; }
+    bool has_size() const { 
+      return size_.has_value(); 
+    }
+
+    const ExprNode& size() const { 
+      return *size_.value(); 
+    }
     WITH_ACCEPT()
 };
 

@@ -538,13 +538,13 @@ array_elements : /* empty */ { $$ = std::vector<std::unique_ptr<ExprNode>>(); }
 
 type : INT { $$ = std::make_unique<IntAnnotationNode>(); }
     | BOOL { $$ = std::make_unique<BoolAnnotationNode>(); }
-    | type LBRACKET RBRACKET { 
+    | type LBRACKET RBRACKET { /* Ex) int[] */
         $$ = std::make_unique<ArrayAnnotationNode>(std::move($1)); 
     }
-    | type LBRACKET expr RBRACKET {
+    | type LBRACKET expr RBRACKET { /* Ex) int[expr] */ 
         // AST ArrayAnnotationNode does not support size expressions
         // ignoring expr ($3)
-        $$ = std::make_unique<ArrayAnnotationNode>(std::move($1));
+        $$ = std::make_unique<ArrayAnnotationNode>(std::move($1), std::move($3));
     }
     ;
 

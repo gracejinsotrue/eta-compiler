@@ -175,7 +175,14 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     void visit(const ArrayAnnotationNode &node) override {
         out_ << "([] ";
         node.inner_type().accept(*this);
+        out_ << " ";
+        if(node.has_size()){
+            node.size().accept(*this);
+        }
         out_ << ")";
+        // out_ << "([] ";
+        // node.inner_type().accept(*this);
+        // out_ << ")";
     }
     // pred = !pred -> (= pred (! pred))
     // b[0] = {1, 0}-> (= ([] b 0) (1 0))
