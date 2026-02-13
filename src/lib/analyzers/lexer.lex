@@ -17,8 +17,14 @@
 
 
     #define YY_USER_ACTION \
-        start_line_ = current_line_; \
-        start_column_ = current_column_; \
+        if (YY_START == STRING_STATE || YY_START == CHAR_START || YY_START == CHAR_END) { \
+            start_line_ = anchor_line_; \
+            start_column_ = anchor_col_; \
+        } else { \
+            start_line_ = current_line_; \
+            start_column_ = current_column_; \
+        } \
+        /* Standard position updating logic */ \
         for (int i = 0; i < yyleng; i++) { \
             if (yytext[i] == '\n') { \
                 current_line_++; \
@@ -29,7 +35,7 @@
         } \
         end_line_ = current_line_; \
         end_column_ = current_column_; \
-        copy_location();                                                                                          
+        copy_location();                                                                                      
 
     const uint32_t parse_codepoint(std::string lexeme) {
         auto hex = lexeme.substr(3, lexeme.size() - 4);
@@ -212,10 +218,6 @@ Comment       \/\/.*$
 <CHAR_END>{
     ' {
         BEGIN(INITIAL);
-        //copy location is called at this line, so it doesn't reflect the modification below.
-        start_line_ = anchor_line_;
-        start_column_ = anchor_col_;
-        copy_location(); //so just call it again might fix.
         dump_token(Token::CHAR, string_buf.display_text);
         yylval_->emplace<std::string>(string_buf.text);
         return Token::CHAR;
@@ -305,9 +307,6 @@ Comment       \/\/.*$
 
     \" {
         BEGIN(INITIAL);
-        start_line_ = anchor_line_;
-        start_column_ = anchor_col_;
-        copy_location();
         dump_token(Token::STRING, string_buf.display_text);
         yylval_->emplace<std::string>(string_buf.text);
         return Token::STRING;

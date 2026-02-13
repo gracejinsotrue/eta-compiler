@@ -12,8 +12,11 @@
 
 using namespace eta;
 
-int run(std::istream &input, std::ostream& lexer_output, std::ostream& parser_output, const bool lex_flag, const bool parse_flag, const bool debug) {
-    eta::Lexer lexer(input, lexer_output, lex_flag, false); 
+/**
+ * Executes a complete run through.
+ */
+int run(std::istream &input, const bool debug) {
+    eta::Lexer lexer(input, std::cout, false, debug); 
 
     // Prepare AST Storage
     std::unique_ptr<eta::ProgramNode> ast_root;
@@ -24,16 +27,31 @@ int run(std::istream &input, std::ostream& lexer_output, std::ostream& parser_ou
 
     // Run Parsing
     int result = parser.parse();
-
  
     // if parsing is successful, we print the S-Expression
     if (result == 0 && ast_root) {
         ASTPrinter printer;
         ast_root->accept(printer);
-        parser_output << printer.result() << std::endl;
+        //parser_output << printer.result() << std::endl;
     }
     return result;
     
+}
+
+/**
+ * Runs the lexer on the given input stream and writes to
+ * the given output stream until it generates an error token
+ */
+int generate_lexer_output(std::istream& is, std::ostream& os) {
+    eta::Lexer lexer{is, os, true, false};
+    eta::BisonParser::semantic_type dummy;
+    eta::location_t dummy2;
+    while (true) {
+        auto token = lexer.yylex(&dummy, &dummy2);
+        if (token == 0) break;
+        if (token == eta::BisonParser::token::token_kind_type::YYerror) break; 
+    }
+    return 0;
 }
 
 int main(int argc, char **argv) {
@@ -63,10 +81,9 @@ int main(int argc, char **argv) {
 
     // Interactive mode.
     if (src_files.empty()) {
-        return run(std::cin, std::cout, std::cout, lex_flag, false, debug);
+        return run(std::cin, debug);
     }
 
-    
     // Reading from source files.
     for (const auto& src_file : src_files) {
         std::ifstream ifs{src_file};
@@ -87,16 +104,20 @@ int main(int argc, char **argv) {
                 std::cerr << "Error: Could not open file " << lexer_out_path << std::endl;
                 return 1; 
             }
+            generate_lexer_output(ifs, lexer_ofs);
         }
-        int result = run(ifs, lexer_ofs, parser_ofs, lex_flag, false, debug);
+
+        //recycling the input stream after using for other stuff.
+        ifs.clear();
+        ifs.seekg(0, std::ios::beg);
+        if(!lex_flag){
+            int result = run(ifs, debug);
+            if (result != 0) return result;
+        }
         
         // Cleanup
         ifs.close();
         lexer_ofs.close();
-
-        if (result != 0) {
-            return result;
-        }
     }
 
     return 0;

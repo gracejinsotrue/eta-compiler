@@ -28,7 +28,12 @@ void Lexer::copy_value(const std::size_t leftTrim,
 BisonParser::token::token_kind_type Lexer::dump_token( BisonParser::token::token_kind_type token_type, const std::string& text){
     display_text_ = text;
     if(dump){
-        yyout << std::format("{}:{} {} {}", start_line_, start_column_, type_to_string(token_type), text) << std::endl;
+        std::string token_string = type_to_string(token_type);
+        if(token_string.empty()){
+            yyout << std::format("{}:{} {}", start_line_, start_column_, text) << std::endl;
+        } else {
+            yyout << std::format("{}:{} {} {}", start_line_, start_column_, token_string, text) << std::endl;
+        }
     }
     return token_type;
 }
