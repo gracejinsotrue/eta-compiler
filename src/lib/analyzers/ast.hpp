@@ -270,12 +270,16 @@ class BoolAnnotationNode : public TypeAnnotationNode {
 class ArrayAnnotationNode : public TypeAnnotationNode {
   private:
     std::unique_ptr<TypeAnnotationNode> inner_type_;
+    std::optional<std::unique_ptr<ExprNode>> size_;
 
   public:
-    ArrayAnnotationNode(std::unique_ptr<TypeAnnotationNode> inner_type)
-        : inner_type_(std::move(inner_type)) {}
+    ArrayAnnotationNode(std::unique_ptr<TypeAnnotationNode> inner_type,
+                        std::optional<std::unique_ptr<ExprNode>> size = std::nullopt)
+        : inner_type_(std::move(inner_type)), size_(std::move(size)) {}
 
     const TypeAnnotationNode &inner_type() const { return *inner_type_; }
+    bool has_size() const { return size_.has_value(); }
+    const ExprNode &size() const { return **size_; }
 
     WITH_ACCEPT()
 };
@@ -439,6 +443,20 @@ class AssignmentNode : public StmtNode {
     const ExprNode &init_val() const { return *init_val_->get(); }
 
     const bool has_init_val() const { return init_val_.has_value(); }
+
+    WITH_ACCEPT()
+};
+
+/** Procedure call as a statement (e.g. print("hi");). Printed as (id args), not (= _ (id args)). */
+class CallStmtNode : public StmtNode {
+  private:
+    std::unique_ptr<FunctionCallNode> call_;
+
+  public:
+    explicit CallStmtNode(std::unique_ptr<FunctionCallNode> call)
+        : call_(std::move(call)) {}
+
+    const FunctionCallNode &call() const { return *call_; }
 
     WITH_ACCEPT()
 };

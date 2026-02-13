@@ -8,6 +8,7 @@ For S-expressions, tokenizes and compares token-by-token to ignore formatting di
 
 Usage:
     python3 verify_parsed.py [--sol-dir pa2/] [--parsed-dir parsedoutputs/] [--verbose]
+    EXAMPLE: python3 verify_parsed.py --sol-dir ../pa2/ --parsed-dir ../parsedoutputs/ --verbose
 """
 
 import argparse

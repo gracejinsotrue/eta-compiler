@@ -175,6 +175,10 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     void visit(const ArrayAnnotationNode &node) override {
         out_ << "([] ";
         node.inner_type().accept(*this);
+        if (node.has_size()) {
+            out_ << " ";
+            node.size().accept(*this);
+        }
         out_ << ")";
     }
     // pred = !pred -> (= pred (! pred))
@@ -204,6 +208,10 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
             val->accept(*this);
         }
         out_ << ")";
+    }
+    // Procedure call as statement: print("hi") -> (print "hi"), not (= _ (print "hi"))
+    void visit(const CallStmtNode &node) override {
+        node.call().accept(*this);
     }
     // c3po: int = 'x' + 47;
     //  -> (= (c3po int) (+ 'x' 47))

@@ -32,6 +32,7 @@ class IdLvalNode;
 class SubscriptLvalNode;
 class ReturnNode;
 class AssignmentNode;
+class CallStmtNode;
 class GlobalDeclNode;
 class UseNode;
 class DeclNode;
@@ -64,6 +65,7 @@ class ASTVisitor {
     virtual void visit(const SubscriptLvalNode &node) = 0;
     virtual void visit(const ReturnNode &node) = 0;
     virtual void visit(const AssignmentNode &node) = 0;
+    virtual void visit(const CallStmtNode &node) = 0;
     virtual void visit(const GlobalDeclNode &node) = 0;
     virtual void visit(const UseNode &node) = 0;
     virtual void visit(const DeclNode &node) = 0;

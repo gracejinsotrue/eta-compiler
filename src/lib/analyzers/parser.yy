@@ -58,6 +58,43 @@
     namespace eta {
         template<typename RHS>
         void calc_location(location_t &current, const RHS &rhs, const std::size_t n);
+
+        // Return the lexeme to display in error messages (e.g. "+" not "PLUS").
+        // Falls back to parser.symbol_name() for tokens without a fixed lexeme.
+        inline std::string token_lexeme_for_error(
+            int kind, const BisonParser* parser) {
+            using Token = BisonParser::token;
+            switch (kind) {
+                case Token::PLUS: return "+";
+                case Token::MINUS: return "-";
+                case Token::TIMES: return "*";
+                case Token::HIGH_MULT: return "*>>";
+                case Token::DIV: return "/";
+                case Token::MOD: return "%";
+                case Token::EQ: return "==";
+                case Token::NEQ: return "!=";
+                case Token::LT: return "<";
+                case Token::LEQ: return "<=";
+                case Token::GEQ: return ">=";
+                case Token::GT: return ">";
+                case Token::AND: return "&";
+                case Token::OR: return "|";
+                case Token::NOT: return "!";
+                case Token::GETS: return "=";
+                case Token::LPAREN: return "(";
+                case Token::RPAREN: return ")";
+                case Token::LBRACE: return "{";
+                case Token::RBRACE: return "}";
+                case Token::LBRACKET: return "[";
+                case Token::RBRACKET: return "]";
+                case Token::COMMA: return ",";
+                case Token::COLON: return ":";
+                case Token::SEMICOLON: return ";";
+                default:
+                    return parser ? parser->symbol_name(
+                        static_cast<BisonParser::symbol_kind_type>(kind)) : "?";
+            }
+        }
     }
     
     #define YYLLOC_DEFAULT(Cur, Rhs, N) calc_location(Cur, Rhs, N)
@@ -332,18 +369,7 @@ stmt : assignment_or_decl   { $$ = std::move($1); }
     | if_stmt               { $$ = std::move($1); }
     | while_stmt            { $$ = std::move($1); }
     | function_call opt_semicolon { 
-        // Create a wildcard "_" lvalue
-        auto id = std::make_unique<IdNode>("_");
-        auto lval = std::make_unique<IdLvalNode>(std::move(id));
-        
-        // wrap it in a vector for AssignmentNode
-        std::vector<std::unique_ptr<ASTNode>> lefts;
-        lefts.push_back(std::move(lval));
-
-        std::optional<std::unique_ptr<ExprNode>> call_opt = std::move($1);
-        
-        // use constructor that takes a vector of left-hand sides
-        $$ = std::make_unique<AssignmentNode>(std::move(lefts), std::move(call_opt));
+        $$ = std::make_unique<CallStmtNode>(std::move($1));
     }
     | block { $$ = std::move($1); }
     ;
@@ -539,12 +565,10 @@ array_elements : /* empty */ { $$ = std::vector<std::unique_ptr<ExprNode>>(); }
 type : INT { $$ = std::make_unique<IntAnnotationNode>(); }
     | BOOL { $$ = std::make_unique<BoolAnnotationNode>(); }
     | type LBRACKET RBRACKET { 
-        $$ = std::make_unique<ArrayAnnotationNode>(std::move($1)); 
+        $$ = std::make_unique<ArrayAnnotationNode>(std::move($1), std::nullopt);
     }
     | type LBRACKET expr RBRACKET {
-        // AST ArrayAnnotationNode does not support size expressions
-        // ignoring expr ($3)
-        $$ = std::make_unique<ArrayAnnotationNode>(std::move($1));
+        $$ = std::make_unique<ArrayAnnotationNode>(std::move($1), std::move($3));
     }
     ;
 
@@ -592,6 +616,7 @@ namespace eta {
         
         const auto& loc = yyctx.location();
         auto kind = yyctx.token();
-        os<< loc.start.line << ":" <<loc.start.column << " error:Unexpected token "<<symbol_name(kind) <<"\n";
+        os<< loc.start.line << ":" <<loc.start.column << " error:Unexpected token "
+          << token_lexeme_for_error(static_cast<int>(kind), this) <<"\n";
     }
 }
