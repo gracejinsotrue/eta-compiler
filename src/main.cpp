@@ -15,27 +15,14 @@
 using namespace eta;
 
 /**
- * Executes a complete run through.
+ * Executes complete compilation steps.
  */
 int run(std::istream &input, const bool debug) {
     eta::Lexer lexer(input, std::cout, false, debug); 
-
-    // Prepare AST storage (program for .eta, interface for .eti)
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
-
-    // Configure Parser
-    eta::BisonParser parser(lexer, std::cout, false, ast_root, interface_root);
-
-    // Run Parsing
+    eta::BisonParser parser(lexer, std::cout, false, ast_root, interface_root, false);
     int result = parser.parse();
- 
-    // if parsing is successful, we print the S-Expression
-    if (result == 0 && ast_root) {
-        ASTPrinter printer;
-        ast_root->accept(printer);
-        //parser_output << printer.result() << std::endl;
-    }
     return result;
 }
 
@@ -49,9 +36,27 @@ int generate_lexer_output(std::istream& is, std::ostream& os) {
     eta::location_t dummy2;
     while (true) {
         auto token = lexer.yylex(&dummy, &dummy2);
-        if (token == 0) break;
-        if (token == eta::BisonParser::token::token_kind_type::YYerror) break; 
+        if (token == 0) return 0;
+        if (token == eta::BisonParser::token::token_kind_type::YYerror) return 1; 
     }
+    return 0;
+}
+
+int generate_parser_output(std::istream& is, std::ostream& os){
+    eta::Lexer lexer{is, std::cout, false, false};
+    std::unique_ptr<eta::ProgramNode> ast_root;
+    std::unique_ptr<eta::InterfaceNode> interface_root;
+    eta::BisonParser parser(lexer, os, true, ast_root, interface_root, false);
+    int result = parser.parse();
+
+    if (result != 0) return result; //forward the error code.
+
+    if (result == 0 && ast_root) {
+        ASTPrinter printer;
+        ast_root->accept(printer);
+        os << printer.result() << std::endl;
+    }
+
     return 0;
 }
 
@@ -125,7 +130,9 @@ int main(int argc, char **argv) {
                 std::cerr << "Error: Could not open file " << parser_out_path << std::endl;
                 return 1; 
             }
-            //TODO
+            generate_parser_output(ifs, parser_ofs);
+            ifs.clear();
+            ifs.seekg(0, std::ios::beg);
         }
 
         if(!lex_flag && !parse_flag){

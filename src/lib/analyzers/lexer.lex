@@ -147,7 +147,6 @@ Comment       \/\/.*$
         const char *t = (file_kind_ == FileKind::ETA_FILE) ? "ETA_START"
                                                            : "ETI_START";
         set_display_text(t);
-        if (dump) yyout << "1:1 " << t << " " << t << "\n";
     }
     return (file_kind_ == FileKind::ETA_FILE)
         ? static_cast<int>(BisonParser::token::ETA_START)
