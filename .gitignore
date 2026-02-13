@@ -10,6 +10,8 @@ test-build
 test-folder
 .clangd
 pa2
+.eta
+.eti
 
 etac
 **/lexer/lexer.cpp

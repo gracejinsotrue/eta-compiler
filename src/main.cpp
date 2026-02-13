@@ -35,9 +35,13 @@ int generate_lexer_output(std::istream& is, std::ostream& os, const bool is_eta)
     eta::BisonParser::semantic_type dummy;
     eta::location_t dummy2;
     while (true) {
-        auto token = lexer.yylex(&dummy, &dummy2);
-        if (token == 0) return 0;
-        if (token == eta::BisonParser::token::token_kind_type::YYerror) return 1; 
+        try {
+            auto token = lexer.yylex(&dummy, &dummy2);
+            if (token == 0) return 0;
+            if (token == eta::BisonParser::token::token_kind_type::YYerror) return 1; 
+        } catch (const eta::BisonParser::syntax_error& e) {
+            return 1; 
+        }
     }
     return 0;
 }

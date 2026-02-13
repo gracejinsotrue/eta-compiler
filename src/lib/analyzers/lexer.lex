@@ -174,14 +174,14 @@ Comment       \/\/.*$
     ' {
         BEGIN(INITIAL);
         dump_token(Token::YYerror, "error:empty character literal"); 
-        return Token::YYerror;
+        throw eta::BisonParser::syntax_error(*lloc, "error:empty character literal");
     }
 
     /* If we hit a literal newline byte, the literal is malformed. */
     \n {
         BEGIN(INITIAL);
         dump_token(Token::YYerror, "error:Invalid character constant");
-        return Token::YYerror;
+        throw eta::BisonParser::syntax_error(*lloc, "error:Invalid character constant");
     }
 
     \\\\ {
@@ -213,7 +213,7 @@ Comment       \/\/.*$
         auto codepoint = parse_codepoint(yytext);
         if (!is_valid_scalar(codepoint)) {
             dump_token(Token::YYerror, "error:invalid unicode codepoint");
-            return Token::YYerror;
+            throw eta::BisonParser::syntax_error(*lloc, "error:invalid unicode codepoint");
         }
 
 
@@ -236,7 +236,7 @@ Comment       \/\/.*$
     . {
         BEGIN(INITIAL);
         dump_token(Token::YYerror, "error:Invalid character constant");
-        return Token::YYerror;
+        throw eta::BisonParser::syntax_error(*lloc, "error:Invalid character constant");
     }
 
 }
@@ -255,13 +255,13 @@ Comment       \/\/.*$
     \n {
         BEGIN(INITIAL);
         dump_token(Token::YYerror, "error:invalid character literal");
-        return Token::YYerror;
+        throw eta::BisonParser::syntax_error(*lloc, "error:Invalid character literal");
     }
 
     . {
         BEGIN(INITIAL);
         dump_token(Token::YYerror, "error:invalid character literal");
-        return Token::YYerror;
+        throw eta::BisonParser::syntax_error(*lloc, "error:Invalid character literal");
     }
 }
 
@@ -269,19 +269,19 @@ Comment       \/\/.*$
 <CHAR_START><<EOF>> {
     BEGIN(INITIAL);
     dump_token(Token::YYerror,"error:unclosed character literal");
-    return Token::YYerror;
+    throw eta::BisonParser::syntax_error(*lloc, "error:unclosed character literal");
 }
 
 <CHAR_END><<EOF>> {
     BEGIN(INITIAL);
     dump_token(Token::YYerror,"error:unclosed character literal");
-    return Token::YYerror;
+    throw eta::BisonParser::syntax_error(*lloc, "error:unclosed character literal");
 }
 
 <STRING_STATE><<EOF>> {
     BEGIN(INITIAL);
     dump_token(Token::YYerror,"error:unclosed string literal");
-    return Token::YYerror;
+    throw eta::BisonParser::syntax_error(*lloc, "error:unclosed string constant");
 }
 
 <STRING_STATE>{
@@ -289,7 +289,7 @@ Comment       \/\/.*$
     \n {
         BEGIN(INITIAL);
         dump_token(Token::YYerror,"error:string literal spans multiple lines");
-        return Token::YYerror;
+        throw eta::BisonParser::syntax_error(*lloc, "error:string literal spans multiple lines");
     }
     
     \\\\ {
@@ -316,7 +316,7 @@ Comment       \/\/.*$
         auto codepoint = parse_codepoint(yytext);
         if (!is_valid_scalar(codepoint)) {
             dump_token(Token::YYerror,"error:invalid unicode codepoint");
-            return Token::YYerror;
+            throw eta::BisonParser::syntax_error(*lloc, "error:invalid unicode codepoint");
         }
 
         auto char_val = encode_utf8(codepoint);
@@ -403,5 +403,8 @@ Comment       \/\/.*$
         return Token::IDENTIFIER;
     }
 }
-. {return dump_token(Token::YYerror, "Lexer: No matching regex");}
+. {
+    dump_token(Token::YYerror, "Lexer: No matching regex"); 
+    throw eta::BisonParser::syntax_error(*lloc, "error:no matching regex");
+    }
 
