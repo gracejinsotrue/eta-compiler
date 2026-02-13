@@ -246,7 +246,8 @@ Comment       \/\/.*$
         BEGIN(INITIAL);
         dump_token(Token::CHAR, string_buf.display_text);
         /* yylval_->emplace<std::string>(string_buf.text);*/ 
-        /* .display_text contains the actual espaced form \n as 2 printable characters which is what sexpression needs */
+        /* .text stores raw bytes therefore \n is the actual newline byte, but if we have a char literal, it breaks the output because newline splits that char and then char is unreadable */
+       /* .display_text contains the actual espaced form \n as 2 characters (it does not break char into a split newline) */
         yylval_->emplace<std::string>(string_buf.display_text);
         return Token::CHAR;
     }
