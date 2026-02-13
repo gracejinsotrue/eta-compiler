@@ -1,12 +1,15 @@
 %require "3.2"
 %language "c++"
 
+
+
 %code requires {
     #include <string>
     #include <vector>
     #include <memory>
     #include <cstdint>
     #include <optional>
+    #include <iostream>
     #include <variant>
     #include "location_t.hpp"
     #include "ast.hpp"
@@ -28,16 +31,18 @@
 %define api.location.type {location_t}
 
 %locations
-%define parse.error detailed
+%define parse.error custom 
 %define parse.trace
 
 %header
 %verbose
 
 %parse-param {Lexer &lexer}
+%parse-param {std::ostream &os}
 %parse-param {const bool debug}
 %parse-param {std::unique_ptr<eta::ProgramNode> &ast_root}
 %parse-param {std::unique_ptr<eta::InterfaceNode> &interface_root}
+
 
 %initial-action
 {
@@ -577,8 +582,21 @@ namespace eta {
         current.end = lastLoc.end;
     }
     
-    /* void BisonParser::error(const location_t &location, const std::string &message) {
-        std::cerr << "Error at [" << location.start.line << ":" << location.start.column 
-                  << "]: " << message << "\n";
-    } */
+    void BisonParser::error(const location_t &location, const std::string &message) {
+        /*os << "Error at [" << location.start.line << ":" << location.start.column 
+                  << "]: " << message << "\n";*/
+    } 
+    void eta::BisonParser::report_syntax_error(const context& yyctx)  const{
+        const auto& loc = yyctx.location();
+        auto kind = yyctx.token();
+
+        os<< loc.start.line << ":" <<loc.start.column << " error:Unexpected token "<<symbol_name(kind) <<"\n";
+
+       /* os << "Error at [" << location.start.line << ":" << location.start.column 
+                  << "]: " << message << "\n"; */
+      /* //yyctx contains location token type etc. 
+        //compsose that information into custom error message, which will be passed into bisonparser
+        //
+        // location of token we only need 1st position of location, we caN directly access it (check location_t.hpp)*/
+    }
 }

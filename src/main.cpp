@@ -12,81 +12,9 @@
 #include "lexer.hpp"
 #include "parser.tab.hpp"
 
+// call bisonparser.set ouput string
+//
 using namespace eta;
-
-static std::ostream *g_current_output =
-    nullptr; // static global pointer to hold current output stream
-
-// for the error implementation this is prolly prone to change:
-void eta::BisonParser::error(const location_type &l, const std::string &m) {
-    if (g_current_output) {
-        // Extract the unexpected token from Bison's message
-        // Bison detailed errors look like: "syntax error, unexpected TOKEN,
-        // expecting ..."
-        std::string token;
-        auto pos = m.find("unexpected ");
-        if (pos != std::string::npos) {
-            auto start = pos + 11; // length of "unexpected "
-            auto end = m.find(',', start);
-            if (end == std::string::npos)
-                end = m.length();
-            token = m.substr(start, end - start);
-        }
-
-        // Map Bison token names to their symbols
-        static const std::unordered_map<std::string, std::string> token_map = {
-            {"EQ", "=="},
-            {"NEQ", "!="},
-            {"LEQ", "<="},
-            {"GEQ", ">="},
-            {"LT", "<"},
-            {"GT", ">"},
-            {"PLUS", "+"},
-            {"MINUS", "-"},
-            {"TIMES", "*"},
-            {"HIGH_MULT", "*>>"},
-            {"DIV", "/"},
-            {"MOD", "%"},
-            {"AND", "&"},
-            {"OR", "|"},
-            {"NOT", "!"},
-            {"GETS", "="},
-            {"LPAREN", "("},
-            {"RPAREN", ")"},
-            {"LBRACE", "{"},
-            {"RBRACE", "}"},
-            {"LBRACKET", "["},
-            {"RBRACKET", "]"},
-            {"COMMA", ","},
-            {"COLON", ":"},
-            {"SEMICOLON", ";"},
-            {"UNDERSCORE", "_"},
-            {"INT", "int"},
-            {"BOOL", "bool"},
-            {"TRUE", "true"},
-            {"FALSE", "false"},
-            {"IF", "if"},
-            {"ELSE", "else"},
-            {"WHILE", "while"},
-            {"RETURN", "return"},
-            {"USE", "use"},
-            {"LENGTH", "length"},
-            {"INTEGER", "integer"},
-            {"IDENTIFIER", "identifier"},
-            {"STRING", "string"},
-            {"CHAR", "character"},
-            {"ETA_START", "ETA_START"},
-            {"ETI_START", "ETI_START"},
-            {"end of file", "end of file"},
-        };
-
-        auto it = token_map.find(token);
-        std::string display = (it != token_map.end()) ? it->second : token;
-
-        *g_current_output << l.start.line << ":" << l.start.column << " error:"
-                          << "Unexpected token " << display << std::endl;
-    }
-}
 
 // Updated run function to handle both Lexing and Parsing modes
 int run(std::istream &input, std::ostream &output, const bool lex_only,
@@ -95,18 +23,15 @@ int run(std::istream &input, std::ostream &output, const bool lex_only,
     bool lex_dump = lex_only;
     eta::Lexer lexer(input, output, lex_dump, false, file_kind);
 
+
     // Prepare AST storage (program for .eta, interface for .eti)
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
 
     // Configure Parser
-    eta::BisonParser parser(lexer, false, ast_root, interface_root);
-
-    g_current_output = &output;
+    eta::BisonParser parser(lexer, std::cout, false, ast_root, interface_root);
 
     int result = parser.parse();
-
-    g_current_output = nullptr;
 
     if (lex_only) {
         return result;
@@ -124,6 +49,11 @@ int run(std::istream &input, std::ostream &output, const bool lex_only,
     }
     return result;
 }
+// void generate_lexer_output(std::istream &is, std::ostream &os) {
+//     // lexer(...)
+//     /// parser (lexer, os....)
+//     return 0;
+// }
 
 int main(int argc, char **argv) {
     CLI::App app{"etac"};
