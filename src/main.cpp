@@ -1,14 +1,16 @@
+#include "CLI11.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
-#include <memory> 
-#include "CLI11.hpp"
+
+#include "ast.hpp"
+#include "astprinter.hpp"
 #include "lexer.hpp"
 #include "parser.tab.hpp"
-#include "ast.hpp"           
-#include "astprinter.hpp"
 
 using namespace eta;
 
@@ -22,7 +24,8 @@ int run(std::istream &input, const bool debug) {
     std::unique_ptr<eta::ProgramNode> ast_root;
 
     // Configure Parser
-    // Note: We pass 'ast_root' to the constructor now because of the %parse-param change
+    // Note: We pass 'ast_root' to the constructor now because of the
+    // %parse-param change
     eta::BisonParser parser(lexer, false, ast_root);
 
     // Run Parsing
@@ -34,8 +37,6 @@ int run(std::istream &input, const bool debug) {
         ast_root->accept(printer);
         //parser_output << printer.result() << std::endl;
     }
-    return result;
-    
 }
 
 /**
@@ -62,24 +63,25 @@ int main(int argc, char **argv) {
     app.add_flag("--lex", lex_flag, "Generate output from lexical analysis");
 
     std::string dir_path = ".";
-    app.add_option("-D", dir_path, "Specify where to place generated diagnostic files")
+    app.add_option("-D", dir_path,
+                   "Specify where to place generated diagnostic files")
         ->check(CLI::ExistingDirectory);
 
     std::vector<std::string> src_files;
     app.add_option("src_files", src_files, "Source files (.eta)")
         ->check(CLI::ExistingFile)
-        ->each([](const std::string& path) {
+        ->each([](const std::string &path) {
             if (std::filesystem::path(path).extension() != ".eta") {
                 throw CLI::ValidationError("Source file must end with .eta");
             }
         });
 
     bool debug = false;
-    app.add_option("debug", debug, "Turn on debug mode for lexer and parser");
+    app.add_option("--debug", debug, "Set lexer and parser debug mode to true");
 
     CLI11_PARSE(app, argc, argv);
 
-    // Interactive mode.
+    // Handle Stdin (No source files)
     if (src_files.empty()) {
         return run(std::cin, debug);
     }
@@ -89,9 +91,10 @@ int main(int argc, char **argv) {
         std::ifstream ifs{src_file};
         if (!ifs.is_open()) {
             std::cerr << "Error: Could not open file " << src_file << std::endl;
-            return 1; 
+            return 1;
         }
 
+        // Determine output filename extension based on mode
         std::filesystem::path p{src_file};
         std::string lexer_out_path = (std::filesystem::path(dir_path) / p.stem()).replace_extension(".lexed").string();
         
