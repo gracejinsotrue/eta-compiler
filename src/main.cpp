@@ -56,6 +56,11 @@ int generate_parser_output(std::istream& is, std::ostream& os, const bool is_eta
         ast_root->accept(printer);
         os << printer.result() << std::endl;
     }
+    if (result == 0 && interface_root) {
+        ASTPrinter printer;
+        interface_root->accept(printer);
+        os << printer.result() << std::endl;
+    }
 
     return 0;
 }
