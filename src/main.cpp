@@ -50,11 +50,11 @@ int run(std::istream &input, std::ostream &output, const bool lex_only) {
         return result;
     }
 }
-void generate_lexer_output(std::istream &is, std::ostream &os) {
-    // lexer(...)
-    /// parser (lexer, os....)
-    return 0;
-}
+// void generate_lexer_output(std::istream &is, std::ostream &os) {
+//     // lexer(...)
+//     /// parser (lexer, os....)
+//     return 0;
+// }
 
 int main(int argc, char **argv) {
     CLI::App app{"etac"};

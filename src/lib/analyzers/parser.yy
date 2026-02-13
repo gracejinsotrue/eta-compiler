@@ -539,8 +539,13 @@ namespace eta {
                   << "]: " << message << "\n";*/
     } 
     void eta::BisonParser::report_syntax_error(const context& yyctx)  const{
-        os << "Error at [" << location.start.line << ":" << location.start.column 
-                  << "]: " << message << "\n";
+        const auto& loc = yyctx.location();
+        auto kind = yyctx.token();
+
+        os<< loc.start.line << ":" <<loc.start.column << " error:Unexpected token "<<symbol_name(kind) <<"\n";
+
+       /* os << "Error at [" << location.start.line << ":" << location.start.column 
+                  << "]: " << message << "\n"; */
       /* //yyctx contains location token type etc. 
         //compsose that information into custom error message, which will be passed into bisonparser
         //
