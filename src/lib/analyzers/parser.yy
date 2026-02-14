@@ -39,7 +39,6 @@
 
 %parse-param {Lexer &lexer}
 %parse-param {std::ostream &os}
-%parse-param {const bool print}
 %parse-param {std::unique_ptr<eta::ProgramNode> &ast_root}
 %parse-param {std::unique_ptr<eta::InterfaceNode> &interface_root}
 %parse-param {const bool debug}
@@ -624,8 +623,6 @@ namespace eta {
 
     /* Reports grammar error. */
     void eta::BisonParser::report_syntax_error(const context& yyctx)  const{
-        if(!print) return;
-        
         const auto& loc = yyctx.location();
         auto kind = yyctx.token();
         os<< loc.start.line << ":" <<loc.start.column << " error:Unexpected token "

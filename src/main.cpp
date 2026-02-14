@@ -21,7 +21,7 @@ int run(std::istream &input, const bool is_eta, const bool debug) {
     eta::Lexer lexer(input, std::cout, false, is_eta, debug); 
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
-    eta::BisonParser parser(lexer, std::cout, false, ast_root, interface_root, false);
+    eta::BisonParser parser(lexer, std::cout, ast_root, interface_root, false);
     int result = parser.parse();
     return result;
 }
@@ -50,7 +50,7 @@ int generate_parser_output(std::istream& is, std::ostream& os, const bool is_eta
     eta::Lexer lexer{is, std::cout, false, is_eta, false};
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
-    eta::BisonParser parser(lexer, os, true, ast_root, interface_root, false);
+    eta::BisonParser parser(lexer, os, ast_root, interface_root, false);
     int result = parser.parse();
 
     if (result != 0) return result; //forward the error code.
