@@ -8,13 +8,6 @@
 #include <sstream>
 #include <string>
 
-/// you have a program node, you call program node.visit on the ast printer
-/// visitor, and it will recursively keep calling node.accept
-// accept passes in ast visitor, and it calls visitor.visit on itself.
-
-// note to self how to test: construct variables to construct my own ast object
-// in test file and print it using visistor
-
 namespace eta {
 
 class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so

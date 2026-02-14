@@ -4,10 +4,10 @@ main(args: int[][]) {
 
     // TEST: String and Char Escapes
     // Standard escapes that weren't in the hex example.
-    // If your lexer treats ' as a string delimiter by mistake, this fails.
+    // If the lexer treats ' as a string delimiter by mistake, this fails.
     single_quote_char: int = '\''
     
-    // If your lexer un-escapes too early or incorrecty, this fails.
+    // If the lexer un-escapes too early or incorrecty, this fails.
     embedded_quotes: int[] = "This string contains \"double quotes\" inside."
     backslashes: int[] = "This has a backslash: \\"
 }
