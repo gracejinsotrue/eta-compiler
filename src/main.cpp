@@ -70,6 +70,13 @@ int generate_parser_output(std::istream& is, std::ostream& os, const bool is_eta
 }
 
 int main(int argc, char **argv) {
+    // CLI11 requires long options to use --; rewrite -sourcepath to --sourcepath so spec's single-dash form works
+    for (int i = 1; i < argc; ++i) {
+        if (std::string(argv[i]) == "-sourcepath") {
+            argv[i] = const_cast<char*>("--sourcepath");
+        }
+    }
+
     CLI::App app{"etac"};
     app.positionals_at_end(true);
 
@@ -81,8 +88,8 @@ int main(int argc, char **argv) {
 
     std::string dir_path = ".";
     app.add_option("-D", dir_path,
-                   "Specify where to place generated diagnostic files")
-        ->check(CLI::ExistingDirectory);
+                   "Specify where to place generated diagnostic files");
+        
 
     std::vector<std::string> src_files;
     app.add_option("src_files", src_files, "Source files (.eta or .eti)")
@@ -95,7 +102,7 @@ int main(int argc, char **argv) {
         });
 
     std::string source_path;
-    app.add_option("--sourcepath", source_path, "The directory to the source file")
+    app.add_option("--sourcepath", source_path, "-sourcepath <path>: Specify where to find input source files.")
         ->check(CLI::ExistingDirectory);
 
     bool debug = false;
@@ -127,19 +134,23 @@ int main(int argc, char **argv) {
             return 1;
         }
 
-        std::filesystem::path p{src_file};
-        std::string lexer_out_path = (std::filesystem::path(dir_path) / p.stem()).replace_extension(".lexed").string();
-        std::string parser_out_path = (std::filesystem::path(dir_path) / p.stem()).replace_extension(".parsed").string();
+        std::filesystem::path p{src_file}; // Example tmp/hello.eta
+        std::filesystem::path src_parent_dir = p.parent_path(); // Example  tmp
+        std::filesystem::path output_dir = dir_path / src_parent_dir; // Example out/tmp
+
         const bool is_eta = p.extension().string().compare(".eta") == 0;
 
         std::ofstream lexer_ofs;
         std::ofstream parser_ofs;
 
         if(lex_flag){
-            lexer_ofs.open(lexer_out_path);
+            std::filesystem::create_directories(output_dir);
+            std::filesystem::path lexer_output_file = output_dir / p.stem().replace_extension(".lexed"); //out/tmp/hello.lexed
+
+            lexer_ofs.open(lexer_output_file);
             
             if (!lexer_ofs.is_open()) {
-                std::cerr << "Error: Could not open file " << lexer_out_path << std::endl;
+                std::cerr << "Error: Could not open file " << lexer_output_file << std::endl;
                 return 1; 
             }
             generate_lexer_output(ifs, lexer_ofs, is_eta);
@@ -149,15 +160,32 @@ int main(int argc, char **argv) {
 
 
         if(parse_flag){
-            parser_ofs.open(parser_out_path);
+            std::filesystem::create_directories(output_dir);
+            std::filesystem::path parser_output_file = output_dir / p.stem().replace_extension(".parsed"); //out/tmp/hello.parsed
+
+            parser_ofs.open(parser_output_file);
+            
             if (!parser_ofs.is_open()) {
-                std::cerr << "Error: Could not open file " << parser_out_path << std::endl;
+                std::cerr << "Error: Could not open file " << parser_output_file << std::endl;
                 return 1; 
             }
             generate_parser_output(ifs, parser_ofs, is_eta);
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
         }
+
+
+
+        // if(parse_flag){
+        //     parser_ofs.open(parser_out_path);
+        //     if (!parser_ofs.is_open()) {
+        //         std::cerr << "Error: Could not open file " << parser_out_path << std::endl;
+        //         return 1; 
+        //     }
+        //     generate_parser_output(ifs, parser_ofs, is_eta);
+        //     ifs.clear();
+        //     ifs.seekg(0, std::ios::beg);
+        // }
 
         if(!lex_flag && !parse_flag){
             int result = run(ifs, is_eta, debug);
