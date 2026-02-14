@@ -22,8 +22,8 @@ def run_test(filename):
     # .eti -> .sexp (Assuming interface files also output s-expressions)
     expected_path = os.path.splitext(filepath)[0] + ".sexp"
     
-    file_basename = os.path.splitext(filename)[0]
-    generated_output_path = "{}.parsed".format(file_basename)
+    # Compiler writes .parsed next to source file (e.g. test-files/foo.parsed)
+    generated_output_path = os.path.splitext(filepath)[0] + ".parsed"
     
     # Check if this file is expected to fail
     expect_fail = filename in EXPECTED_FAILURES
