@@ -86,7 +86,6 @@ int main(int argc, char **argv) {
 
     std::vector<std::string> src_files;
     app.add_option("src_files", src_files, "Source files (.eta or .eti)")
-        ->check(CLI::ExistingFile)
         ->each([](const std::string &path) {
             auto ext = std::filesystem::path(path).extension().string();
             if (ext != ".eta" && ext != ".eti") {
@@ -94,6 +93,10 @@ int main(int argc, char **argv) {
                     "Source file must end with .eta or .eti");
             }
         });
+
+    std::string source_path;
+    app.add_option("--sourcepath", source_path, "The directory to the source file")
+        ->check(CLI::ExistingDirectory);
 
     bool debug = false;
     app.add_option("--debug", debug, "Set lexer and parser debug mode to true");
@@ -107,7 +110,18 @@ int main(int argc, char **argv) {
 
     // Reading from source files.
     for (const auto& src_file : src_files) {
-        std::ifstream ifs{src_file};
+
+        std::filesystem::path full_src_path = src_file;
+        if (!source_path.empty()) {
+            full_src_path = std::filesystem::path(source_path) / src_file;
+        }
+
+        if (!std::filesystem::exists(full_src_path) || !std::filesystem::is_regular_file(full_src_path)) {
+            std::cerr << "Error: Source file does not exist: " << full_src_path << std::endl;
+            return 1;
+        }
+        
+        std::ifstream ifs{full_src_path};
         if (!ifs.is_open()) {
             std::cerr << "Error: Could not open file " << src_file << std::endl;
             return 1;
