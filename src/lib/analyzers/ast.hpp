@@ -60,11 +60,11 @@ class BoolNode : public LiteralNode {
 
 class CharNode : public LiteralNode {
   private:
-    char value_;
+    std::string value_;  // Display form (e.g. "\\n", "\\t") matching lexer output
 
   public:
-    explicit CharNode(char value) : value_(value) {};
-    const char value() const { return value_; }
+    explicit CharNode(std::string value) : value_(std::move(value)) {};
+    const std::string &value() const { return value_; }
     // const std::string to_string() const override {
     //     return std::string(1, value_);
     // }

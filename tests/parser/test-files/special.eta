@@ -1,0 +1,7 @@
+foo() {
+    a: int = '\t'
+    b: int = '\\'
+    c: int = '\''
+    d: int = '\n'
+    print("Tab\tQuote\"")
+}
