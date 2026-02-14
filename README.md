@@ -13,7 +13,7 @@ The project is built with CMake.
 1. install docker
 2. start the docker daemon
 3. `docker build -t custom-compiler .`
-4. `docker run -it --name compiler-test -v "$PWD:/home/student/shared" custom-compiler"`
+4. `docker run -it --name compiler-test -v "$PWD:/home/student/shared" custom-compiler`
 
 #### To run this on Apple Silicon:
 1. install docker (brew install --cask docker)
