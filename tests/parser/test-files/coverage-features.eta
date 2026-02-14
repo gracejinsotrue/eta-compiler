@@ -6,13 +6,12 @@ use io
 global_limit: int = 9000
 // 2. Uninitialized primitive global
 global_counter: int
-// 3. Uninitialized array global (Valid per spec)
+// 3. Uninitialized array global
 global_buffer: int[] 
 
 
 main(args: int[][]) {
     // TEST: High Multiplication operator (*>>)
-    // This is unique to Eta and likely missed if you copy-pasted a Java/C grammar.
     // 2^60 * 2^5 = 2^65. Returns high 64 bits.
     high_result: int = 1152921504606846976 *>> 32 
 

@@ -1,7 +1,18 @@
+// Test different special characters
 foo() {
     a: int = '\t'
     b: int = '\\'
     c: int = '\''
     d: int = '\n'
-    print("Tab\tQuote\"")
+    e: int = '\0'
+    print("Tab\tQuote\"Nullbyte\0")
+}
+
+
+main(args: int[][]) {
+    // TEST: Integer Limits (Min Long)
+    min_long: int = -9223372036854775808
+    
+    embedded_quotes: int[] = "This string contains \"double quotes\" inside."
+    backslashes: int[] = "This has a backslash: \\"
 }

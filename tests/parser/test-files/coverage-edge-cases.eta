@@ -1,9 +1,5 @@
 main(args: int[][]) {
     // TEST: Integer Limits (Min Long)
-    // Lexers usually read "9223372036854775808" as a positive integer literal 
-    // first, then apply the negative sign. 
-    // However, 9223372036854775808 is 2^63, which is 1 greater than MAX_LONG.
-    // A naive lexer will crash or overflow before seeing the minus sign.
     min_long: int = -9223372036854775808
 
     // TEST: String and Char Escapes

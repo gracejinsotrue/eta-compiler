@@ -1,0 +1,24 @@
+// TEST: Mutual Recursion & Forward Reference
+// The spec allows calling functions before they are defined.
+// The parser should handle this gracefully.
+
+isEven(n: int): bool {
+    if (n == 0) { return true }
+    return isOdd(n - 1)
+}
+
+isOdd(n: int): bool {
+    if (n == 0) { return false }
+    return isEven(n - 1)
+}
+
+main(args: int[][]) {
+    // TEST: Dangling Else
+    // This explicitly tests the shift/reduce conflict resolution.
+    // "else" should bind to the nearest "if".
+    if (true) 
+        if (false) 
+            println("inner")
+        else 
+            println("This else belongs to 'if (false)'")
+}

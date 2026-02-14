@@ -1,0 +1,9 @@
+// Interface with messy signatures
+// 1. Procedure with array of arrays
+processMatrix(data: int[][][])
+
+// 2. Function with multiple args and multiple returns
+divMod(numerator: int, denominator: int): int, int
+
+// 3. Function taking an empty array type
+validate(input: int[], strict: bool): bool
