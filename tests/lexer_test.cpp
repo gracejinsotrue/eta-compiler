@@ -30,6 +30,9 @@ public:
             ( loc.equals(other.loc) );
     }
 
+    Token get_token() const { return token; }
+    const std::string& get_text() const { return text; }
+
     std::string to_string() {
         std::string result = "LexerOutput { ";
         result += "token: " + std::to_string(static_cast<int>(token));
@@ -52,6 +55,8 @@ private:
 public:
     LexerTestCase(std::string name, std::string input) : name(name), input(std::stringstream(input)) {}
 
+    const std::string& get_name() const { return name; }
+
     bool run() {
         const bool dump = false;
         const bool is_eta = true;
@@ -72,7 +77,29 @@ public:
         size_t index = 0;
 
         // Loop as long as yylex returns a token (non-zero/non-EOF)
-        while ((actual_token_int = lexer.yylex(&t, &loc)) != 0) {
+        while (true) {
+            try {
+                actual_token_int = lexer.yylex(&t, &loc);
+            } catch (const eta::BisonParser::syntax_error& e) {
+                // Lexer threw (e.g. invalid unicode): treat as expected if test expects YYerror with this message
+                if (index >= full_expected.size()) {
+                    std::cout << "Lexer test case \"" << name << "\" failed.\n"
+                              << "Reason: Lexer threw unexpected exception.\n"
+                              << "Message: " << e.what() << std::endl;
+                    return false;
+                }
+                auto& expected = full_expected[index];
+                if (expected.get_token() == Token::YYerror && expected.get_text() == e.what()) {
+                    return true;  // expected this error; stop on first error
+                }
+                std::cout << "Lexer test case \"" << name << "\" failed.\n"
+                          << "Reason: Lexer threw exception but expected different token or message.\n"
+                          << "Expected: " << expected.to_string() << "\n"
+                          << "Exception: " << e.what() << std::endl;
+                return false;
+            }
+            if (actual_token_int == 0) break;
+
             Token actual_token = Token(actual_token_int);
             LexerOutput actual{actual_token, lexer.get_display_text(), loc};
 
@@ -118,6 +145,7 @@ public:
     }
 };
 int main() {
+    std::cout<< "Running Lexer Tests..." << std::endl << std::endl;
     int passed = 0;
     std::vector<LexerTestCase> tests;
 
@@ -193,20 +221,20 @@ int main() {
         << T(IDENTIFIER, "z", 1, 5, 1, 6);
 
     // // --- 5. Error Cases (Stops on first error) ---
-    // tests.emplace_back("Empty Char Error", "'' this")
-    //     << T(YYerror, "error:empty character literal", 1, 1, 1, 3);
+    tests.emplace_back("Empty Char Error", "'' this")
+        << T(YYerror, "error:empty character literal", 1, 1, 1, 3);
 
-    // tests.emplace_back("Char: Unicode Smallest Invalid", "'\\x{110000}'")
-    //     << T(YYerror, "error:invalid unicode codepoint", 1, 1, 1, 12);
+    tests.emplace_back("Char: Unicode Smallest Invalid", "'\\x{110000}'")
+        << T(YYerror, "error:invalid unicode codepoint", 1, 1, 1, 12);
 
-    // tests.emplace_back("Multi-line String Error", "\"Hello\nWorld\"")
-    //     << T(YYerror, "error:string literal spans multiple lines", 1, 1, 2, 1);
+    tests.emplace_back("Multi-line String Error", "\"Hello\nWorld\"")
+        << T(YYerror, "error:string literal spans multiple lines", 1, 1, 2, 1);
 
-    // tests.emplace_back("Unexpected EOD: String", "\"Hello")
-    //     << T(YYerror, "error:unclosed string literal", 1, 1, 1, 7);
+    tests.emplace_back("Unexpected EOD: String", "\"Hello")
+        << T(YYerror, "error:unclosed string constant", 1, 1, 1, 7);
 
-    // tests.emplace_back("Char: Unicode Invalid Surrogate", "'\\x{D800}'")
-    //     << T(YYerror, "error:invalid unicode codepoint", 1, 1, 1, 10);
+    tests.emplace_back("Char: Unicode Invalid Surrogate", "'\\x{D800}'")
+        << T(YYerror, "error:invalid unicode codepoint", 1, 1, 1, 10);
 
     tests.emplace_back("String: Unicode Invalid Surrogate", "\"\\x{D800}\"")
         << T(YYerror, "error:invalid unicode codepoint", 1, 1, 1, 10);
@@ -230,16 +258,18 @@ int main() {
     tests.emplace_back("Comment Inside String", "\"// No Han Solo\"")
         << T(STRING, "// No Han Solo", 1, 1, 1, 17);
 
-    // // --- 9. More Error States ---
-    // tests.emplace_back("Multi-line Char Error", "'\n'")
-    //     << T(YYerror, "error:Invalid character constant", 1, 1, 2, 1);
+    // --- 9. More Error States ---
+    tests.emplace_back("Multi-line Char Error", "'\n'")
+        << T(YYerror, "error:Invalid character constant", 1, 1, 2, 1);
 
-    // tests.emplace_back("Unexpected EOD: Char", "'a")
-    //     << T(YYerror, "error:unclosed character literal", 1, 1, 1, 3);
+    tests.emplace_back("Unexpected EOD: Char", "'a")
+        << T(YYerror, "error:unclosed character literal", 1, 1, 1, 3);
 
     // --- Run All Tests ---
     for (auto& test : tests) {
-        if (test.run()) passed++;
+        bool ok = test.run();
+        std::cout << (ok ? "PASS" : "FAIL") << "  " << test.get_name() << std::endl;
+        if (ok) passed++;
     }
 
     std::cout << "\n--- Final Result: " << passed << " / " << tests.size() << " passed ---" << std::endl;

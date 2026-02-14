@@ -6,3 +6,5 @@ rm -rf build
 cmake --build build
 cd build/tests
 ./lexer_test
+cd ../../tests/parser
+python3 parser-test.py
