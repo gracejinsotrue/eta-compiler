@@ -52,36 +52,14 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     }
 
     void visit(const CharNode &node) override {
-        out_ << "'" << escape_for_char(node.value()) << "'";
+        out_ << "'" << node.value() << "'";
     }
 
     void visit(const StrNode &node) override {
-        out_ << "\"" << escape_for_string(node.value()) << "\"";
+        out_ << "\"" << node.value() << "\"";
     }
 
   private:
-    /** Escape special chars for output inside single quotes (char literal). */
-    static std::string escape_for_char(const std::string &s) {
-        std::string r;
-        r.reserve(s.size() + 4);
-        for (unsigned char c : s) {
-            if (c == '\\') r += "\\\\";
-            else if (c == '\'') r += "\\'";
-            else r += static_cast<char>(c);
-        }
-        return r;
-    }
-    /** Escape special chars for output inside double quotes (string literal). */
-    static std::string escape_for_string(const std::string &s) {
-        std::string r;
-        r.reserve(s.size() + 4);
-        for (unsigned char c : s) {
-            if (c == '\\') r += "\\\\";
-            else if (c == '"') r += "\\\"";
-            else r += static_cast<char>(c);
-        }
-        return r;
-    }
 
     void visit(const IdNode &node) override { out_ << node.name(); }
 
