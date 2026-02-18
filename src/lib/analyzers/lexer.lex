@@ -214,8 +214,8 @@ Comment       "//"[^\n]*
     }
 
     \" {
-        /* matches '"' and outputs character \" */
-        string_buf.set("\"", "\\\"");
+        /* matches '"' and outputs character " */
+        string_buf.set("\"");
         BEGIN(CHAR_END);
     }
 
@@ -249,6 +249,13 @@ Comment       "//"[^\n]*
         string_buf.set(yytext);
         BEGIN(CHAR_END);
     }
+
+    \\. {
+            /* catches invalid escape sequences */
+            BEGIN(INITIAL);
+            dump_token(Token::YYerror, "error:invalid escape sequence");
+            throw eta::BisonParser::syntax_error(*lloc, "error:invalid escape sequence");
+        }
 
     /*  Add a fallback for illegal characters inside the character literal */
     . {
@@ -319,7 +326,7 @@ Comment       "//"[^\n]*
     }
 
     \\\" {
-        string_buf.append("\"", "\\\"");
+        string_buf.append("\"" , "\\\"");
     }
 
     \\0 {
