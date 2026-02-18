@@ -123,7 +123,7 @@ UnicodeLiteral \\x\{[0-9a-fA-F]{1,6}\}
 Char          {UANY}|{UnicodeLiteral}
 CharLiteral   '{Char}'
 StringLiteral {Char}|{Whitespace}|'
-Comment       \/\/.*$
+Comment       "//"[^\n]*
 
 %s CHAR_START
 %s CHAR_END
