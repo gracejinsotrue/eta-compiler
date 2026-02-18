@@ -113,7 +113,7 @@ Letter        [a-zA-Z]
 Digit         [0-9]
 Identifier    {Letter}({Digit}|{Letter}|\_|')*
 Integer       0|[1-9]{Digit}*
-ASC           [\x00-\x21\x23-\x26\x28-\x7E]
+ASC    [\x00-\x21\x23-\x26\x28-\x5B\x5D-\x7E]
 U             [\x80-\xbf]
 U2            [\xc2-\xdf]
 U3            [\xe0-\xef]
@@ -206,6 +206,11 @@ Comment       \/\/.*$
 
     \\t {
         string_buf.set("\t", "\\t");
+        BEGIN(CHAR_END);
+    }
+
+    \" {
+        string_buf.set("\"");
         BEGIN(CHAR_END);
     }
 
@@ -342,6 +347,13 @@ Comment       \/\/.*$
         yylval_->emplace<std::string>(string_buf.display_text);
         return Token::STRING;
     }
+
+    \\. {
+            /* catches invalid escape sequences */
+            BEGIN(INITIAL);
+            dump_token(Token::YYerror, "error:invalid escape sequence");
+            throw eta::BisonParser::syntax_error(*lloc, "error:invalid escape sequence");
+        }
 }
 
 <INITIAL>{
@@ -392,8 +404,13 @@ Comment       \/\/.*$
 
 
     {Integer} {
-        dump_token(Token::INTEGER, yytext);
-        yylval_->emplace<uint64_t>(std::stoull(yytext));
+        try {
+            yylval_->emplace<uint64_t>(std::stoull(yytext));
+            dump_token(Token::INTEGER, yytext);
+        } catch (const std::out_of_range& e) {
+            dump_token(Token::YYerror, "error:integer literal too large");
+            throw eta::BisonParser::syntax_error(*lloc, "error:integer literal too large");
+        }
         return Token::INTEGER;
     }
 
