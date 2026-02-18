@@ -37,7 +37,11 @@
                 current_line_++; \
                 current_column_ = 1; \
             } else { \
-                current_column_++; \
+                /* Fixes two-byte character incrementing column twice */ \
+                unsigned char c = static_cast<unsigned char>(yytext[i]); \
+                if ((c & 0xC0) != 0x80) { \
+                    current_column_++; \
+                } \
             } \
         } \
         end_line_ = current_line_; \
@@ -185,7 +189,7 @@ Comment       "//"[^\n]*
     }
 
     \\\\ {
-        string_buf.set("\\");
+        string_buf.set("\\", "\\\\");
         BEGIN(CHAR_END);
     }
 
@@ -195,7 +199,7 @@ Comment       "//"[^\n]*
     }
 
     \\' {
-        string_buf.set("'");
+        string_buf.set("'", "\\'");
         BEGIN(CHAR_END);
     }
 
@@ -210,9 +214,16 @@ Comment       "//"[^\n]*
     }
 
     \" {
-        string_buf.set("\"");
+        /* matches '"' and outputs character \" */
+        string_buf.set("\"", "\\\"");
         BEGIN(CHAR_END);
     }
+
+    \\\" { 
+        /* matches '\"' and outputs character \" */
+            string_buf.set("\"", "\\\""); 
+            BEGIN(CHAR_END); 
+        }
 
     {UnicodeLiteral} {
         auto codepoint = parse_codepoint(yytext);
@@ -233,6 +244,8 @@ Comment       "//"[^\n]*
     }
 
     {Char} {
+        /* Reference compiler displays two bytes character using octal representation, 
+        but we choose to just display it as is written in source code.*/
         string_buf.set(yytext);
         BEGIN(CHAR_END);
     }
@@ -298,7 +311,7 @@ Comment       "//"[^\n]*
     }
     
     \\\\ {
-        string_buf.append("\\");
+        string_buf.append("\\", "\\\\");
     }
 
     \\n {
@@ -306,7 +319,7 @@ Comment       "//"[^\n]*
     }
 
     \\\" {
-        string_buf.append("\"");
+        string_buf.append("\"", "\\\"");
     }
 
     \\0 {
