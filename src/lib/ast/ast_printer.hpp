@@ -16,9 +16,7 @@ class somestream {
     std::ostringstream baseout;
 
   public:
-    void write(const std::string &str) {
-        baseout << str;
-    }
+    void write(const std::string &str) { baseout << str; }
 
     somestream &operator<<(const std::string &str) {
         write(str);
@@ -49,12 +47,18 @@ static inline std::string escape_string(const std::string &s) {
                 continue;
             }
         }
-        if (c == '"') r += "\\\"";
-        else if (c == '\n') r += "\\n";
-        else if (c == '\r') r += "\\r";
-        else if (c == '\t') r += "\\t";
-        else if (c == '\\') r += "\\\\";
-        else r += c;
+        if (c == '"')
+            r += "\\\"";
+        else if (c == '\n')
+            r += "\\n";
+        else if (c == '\r')
+            r += "\\r";
+        else if (c == '\t')
+            r += "\\t";
+        else if (c == '\\')
+            r += "\\\\";
+        else
+            r += c;
     }
     return r;
 }
@@ -63,11 +67,16 @@ static inline std::string escape_string(const std::string &s) {
 static inline std::string escape_char(const std::string &s) {
     if (s.size() == 1) {
         char c = s[0];
-        if (c == '\\') return "\\\\";
-        if (c == '\'') return "\\'";
-        if (c == '\n') return "\\n";
-        if (c == '\r') return "\\r";
-        if (c == '\t') return "\\t";
+        if (c == '\\')
+            return "\\\\";
+        if (c == '\'')
+            return "\\'";
+        if (c == '\n')
+            return "\\n";
+        if (c == '\r')
+            return "\\r";
+        if (c == '\t')
+            return "\\t";
     }
     return s;
 }
@@ -76,7 +85,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
                                        // it must implement each pure virtual
   private:
     somestream out_;
-    int indent_ = 0;  // current indent (number of spaces) for compact .parsed
+    int indent_ = 0; // current indent (number of spaces) for compact .parsed
 
     void nl() { out_.write("\n" + std::string(indent_, ' ')); }
 
@@ -175,7 +184,8 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         out_ << "(";
         indent_ += 1;
         for (size_t i = 0; i < node.body().size(); i++) {
-            if (i != 0) nl();
+            if (i != 0)
+                nl();
             node.body()[i]->accept(*this);
         }
         indent_ -= 1;
@@ -356,10 +366,10 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
             node.ret_types()[i]->accept(*this);
         }
         out_ << ")";
-        indent_ += 2;  // block at +2 from method (3 spaces in reference)
+        indent_ += 2; // block at +2 from method (3 spaces in reference)
         nl();
         node.body().accept(*this);
-        indent_ = 2;  // method closing ) at 2 spaces
+        indent_ = 2; // method closing ) at 2 spaces
         nl();
         out_ << ")";
         indent_ = 1;
@@ -397,23 +407,33 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
 
     // program ::= (() then nl+1sp, ( then each use/global/method on new line
     void visit(const ProgramNode &node) override {
-        out_ << "(()";
+        out_ << "(";
         indent_ = 1;
         nl();
         out_ << "(";
         bool first = true;
+        // use statemnts
         for (size_t i = 0; i < node.uses().size(); i++) {
-            if (!first) nl();
+            if (!first)
+                nl();
             first = false;
             node.uses()[i]->accept(*this);
         }
+        out_ << ")";
+
+        out_ << " (";
+        indent_ = 2;
+        nl();
+        // definitions
         for (size_t i = 0; i < node.globals().size(); i++) {
-            if (!first) nl();
+            if (!first)
+                nl();
             first = false;
             node.globals()[i]->accept(*this);
         }
         for (size_t i = 0; i < node.methods().size(); i++) {
-            if (!first) nl();
+            if (!first)
+                nl();
             first = false;
             node.methods()[i]->accept(*this);
         }
