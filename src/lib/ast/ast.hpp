@@ -39,9 +39,6 @@ class NumNode : public LiteralNode {
   public:
     explicit NumNode(uint64_t value) : value_(value) {};
     const uint64_t value() const { return value_; }
-    // const std::string to_string() const override {
-    //     return std::to_string(value_);
-    // }
     WITH_ACCEPT()
 };
 
@@ -52,9 +49,6 @@ class BoolNode : public LiteralNode {
   public:
     explicit BoolNode(bool value) : value_(value) {};
     const bool value() const { return value_; }
-    // const std::string to_string() const override {
-    //     return value_ ? "true" : "false";
-    // }
     WITH_ACCEPT()
 };
 
@@ -65,9 +59,6 @@ class CharNode : public LiteralNode {
   public:
     explicit CharNode(std::string value) : value_(std::move(value)) {};
     const std::string &value() const { return value_; }
-    // const std::string to_string() const override {
-    //     return std::string(1, value_);
-    // }
     WITH_ACCEPT()
 };
 
@@ -78,7 +69,6 @@ class StrNode : public LiteralNode {
   public:
     explicit StrNode(std::string value) : value_(value) {};
     const std::string value() const { return value_; }
-    // const std::string to_string() const override { return value_; }
     WITH_ACCEPT()
 };
 
@@ -89,7 +79,6 @@ class IdNode : public ExprNode {
   public:
     explicit IdNode(std::string name) : name_(name) {}
     const std::string name() const { return name_; }
-    // const std::string to_string() const override { return name_; }
     WITH_ACCEPT()
 };
 
@@ -146,11 +135,6 @@ class BinaryExprNode : public ExprNode {
     const BinOp op() const { return op_; }
     const ExprNode &left() const { return *left_; }
     const ExprNode &right() const { return *right_; }
-
-    // const std::string to_string() const override {
-    //     return std::format("({} {} {})", binop_tostring(op_),
-    //                        left_->to_string(), right_->to_string());
-    // }
     WITH_ACCEPT()
 };
 
@@ -178,11 +162,6 @@ class UnaryExprNode : public ExprNode {
 
     const UnOp op() const { return op_; }
     const ExprNode &operand() const { return *operand_; }
-
-    // const std::string to_string() const override {
-    //     return std::format("({} {})", unop_tostring(op_),
-    //                        operand_->to_string());
-    // }
     WITH_ACCEPT()
 };
 
@@ -198,17 +177,6 @@ class FunctionCallNode : public ExprNode {
 
     const IdNode &id() const { return *id_; }
     const std::vector<std::unique_ptr<ExprNode>> &args() const { return args_; }
-
-    // const std::string to_string() const override {
-    //     std::ostringstream ss;
-    //     for (size_t i = 0; i < args_.size(); i++) {
-    //         if (i != 0) {
-    //             ss << " ";
-    //         }
-    //         ss << args_[i]->to_string();
-    //     }
-    //     return std::format("({} {})", id_->to_string(), ss.str());
-    // }
     WITH_ACCEPT()
 };
 
@@ -223,17 +191,6 @@ class ArrayNode : public ExprNode {
     const std::vector<std::unique_ptr<ExprNode>> &elements() const {
         return elements_;
     }
-
-    // const std::string to_string() const override {
-    //     std::ostringstream ss;
-    //     for (size_t i = 0; i < elements_.size(); i++) {
-    //         if (i != 0) {
-    //             ss << " ";
-    //         }
-    //         ss << elements_[i]->to_string();
-    //     }
-    //     return std::format("({})", ss.str());
-    // }
     WITH_ACCEPT()
 };
 
@@ -249,7 +206,6 @@ class SubscriptExprNode : public ExprNode {
 
     const ExprNode &arr() const { return *arr_; }
     const ExprNode &index() const { return *index_; }
-
     WITH_ACCEPT()
 };
 
@@ -280,7 +236,6 @@ class ArrayAnnotationNode : public TypeAnnotationNode {
     const TypeAnnotationNode &inner_type() const { return *inner_type_; }
     bool has_size() const { return size_.has_value(); }
     const ExprNode &size() const { return **size_; }
-
     WITH_ACCEPT()
 };
 
@@ -297,7 +252,6 @@ class IdLvalNode : public LvalNode {
   public:
     IdLvalNode(std::unique_ptr<IdNode> id) : id_(std::move(id)) {}
     const IdNode &id() const { return *id_; }
-
     WITH_ACCEPT()
 };
 
@@ -321,7 +275,6 @@ class SubscriptLvalNode : public LvalNode {
     const ExprNode &size() const { return *size_->get(); }
 
     inline const bool has_size() const { return size_.has_value(); }
-
     WITH_ACCEPT()
 };
 
@@ -340,18 +293,6 @@ class BlockNode : public StmtNode {
         : body_(std::move(body)) {}
 
     const std::vector<std::unique_ptr<StmtNode>> &body() const { return body_; }
-
-    // const std::string to_string() const override {
-    //     std::ostringstream ss;
-    //     for (size_t i = 0; i < body_.size(); i++) {
-    //         if (i != 0) {
-    //             ss << " ";
-    //         }
-    //         ss << body_[i]->to_string();
-    //     }
-    //     return std::format("({})", ss.str());
-    // }
-
     WITH_ACCEPT()
 };
 
@@ -377,17 +318,6 @@ class IfNode : public StmtNode {
     }
 
     const bool has_else() const { return or_else_.has_value(); }
-    // const std::string to_string() const override {
-    //     if (or_else_.has_value()) {
-    //         return std::format("(if {} {} {})", test_->to_string(),
-    //                            then_->to_string(),
-    //                            or_else_->get()->to_string());
-    //     } else {
-    //         return std::format("(if {} {})", test_->to_string(),
-    //                            then_->to_string());
-    //     }
-    // }
-
     WITH_ACCEPT()
 };
 
@@ -402,12 +332,6 @@ class WhileNode : public StmtNode {
 
     const ExprNode &test() const { return *test_; }
     const StmtNode &body() const { return *body_; }
-
-    // const std::string to_string() const override {
-    //     return std::format("(while {} {})", test_->to_string(),
-    //                        body_->to_string());
-    // }
-
     WITH_ACCEPT()
 };
 
@@ -422,7 +346,6 @@ class ReturnNode : public StmtNode {
     const std::vector<std::unique_ptr<ExprNode>> &values() const {
         return values_;
     }
-
     WITH_ACCEPT()
 };
 
@@ -443,7 +366,6 @@ class AssignmentNode : public StmtNode {
     const ExprNode &init_val() const { return *init_val_->get(); }
 
     const bool has_init_val() const { return init_val_.has_value(); }
-
     WITH_ACCEPT()
 };
 
@@ -457,7 +379,6 @@ class CallStmtNode : public StmtNode {
         : call_(std::move(call)) {}
 
     const FunctionCallNode &call() const { return *call_; }
-
     WITH_ACCEPT()
 };
 
@@ -481,7 +402,6 @@ class GlobalDeclNode : public ASTNode {
     const ExprNode &init_val() const { return *init_val_->get(); }
 
     inline const bool has_init_val() const { return init_val_.has_value(); }
-
     WITH_ACCEPT()
 };
 
@@ -497,7 +417,6 @@ class UseNode : public ASTNode {
     UseNode(std::unique_ptr<IdNode> id) : id_(std::move(id)) {}
 
     const IdNode &id() const { return *id_; }
-
     WITH_ACCEPT()
 };
 
@@ -513,7 +432,6 @@ class DeclNode : public StmtNode {
 
     const IdNode &id() const { return *id_; }
     const TypeAnnotationNode &type() const { return *type_; }
-
     WITH_ACCEPT()
 };
 
@@ -540,7 +458,6 @@ class FunctionDefNode : public ASTNode {
     const decltype(params_) &params() const { return params_; }
     const decltype(ret_types_) &ret_types() const { return ret_types_; }
     const BlockNode &body() const { return *body_; }
-
     WITH_ACCEPT()
 };
 
@@ -561,7 +478,6 @@ class MethodDeclNode : public ASTNode {
     const IdNode &id() const { return *id_; }
     const decltype(params_) &params() const { return params_; }
     const decltype(ret_types_) &ret_types() const { return ret_types_; }
-
     WITH_ACCEPT()
 };
 
@@ -576,7 +492,6 @@ class InterfaceNode : public ASTNode {
         : methods_(std::move(methods)) {}
 
     const decltype(methods_) &methods() const { return methods_; }
-
     WITH_ACCEPT()
 };
 
@@ -596,7 +511,6 @@ class ProgramNode : public ASTNode {
     const decltype(uses_) &uses() const { return uses_; }
     const decltype(globals_) &globals() const { return globals_; }
     const decltype(methods_) &methods() const { return methods_; }
-
     WITH_ACCEPT()
 };
 
