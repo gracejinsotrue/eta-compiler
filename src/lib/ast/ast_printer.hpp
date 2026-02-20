@@ -10,35 +10,14 @@
 #include <vector>
 
 namespace eta {
+// Pass-through stream: no auto newlines; visitor controls layout.
 class somestream {
   private:
     std::ostringstream baseout;
-    int col = 0;                  // current column position
-    std::vector<int> paren_stack; // column after each '('
 
   public:
     void write(const std::string &str) {
-        for (char c : str) {
-            if (c == '\n') {
-                baseout << '\n';
-                col = 0;
-                // indent to the column after the most recent open '('
-                if (!paren_stack.empty()) {
-                    int indent = paren_stack.back();
-                    baseout << std::string(indent, ' ');
-                    col = indent;
-                }
-            } else {
-                baseout << c;
-                col++;
-                if (c == '(') {
-                    paren_stack.push_back(col); // col is now right after '('
-                } else if (c == ')') {
-                    if (!paren_stack.empty())
-                        paren_stack.pop_back();
-                }
-            }
-        }
+        baseout << str;
     }
 
     somestream &operator<<(const std::string &str) {
@@ -54,11 +33,53 @@ class somestream {
     std::string str() const { return baseout.str(); }
 };
 
+// Escape string content for .parsed output (e.g. "Hello, World!\n").
+static inline std::string escape_string(const std::string &s) {
+    std::string r;
+    r.reserve(s.size() + 8);
+    for (size_t i = 0; i < s.size(); ++i) {
+        char c = s[i];
+        if (c == '\\' && i + 1 < s.size()) {
+            char n = s[i + 1];
+            if (n == 'n' || n == 't' || n == 'r' || n == '"' || n == '\'' ||
+                n == '\\') {
+                r += '\\';
+                r += n;
+                ++i;
+                continue;
+            }
+        }
+        if (c == '"') r += "\\\"";
+        else if (c == '\n') r += "\\n";
+        else if (c == '\r') r += "\\r";
+        else if (c == '\t') r += "\\t";
+        else if (c == '\\') r += "\\\\";
+        else r += c;
+    }
+    return r;
+}
+
+// Escape character literal for .parsed output (e.g. '\n', '\'').
+static inline std::string escape_char(const std::string &s) {
+    if (s.size() == 1) {
+        char c = s[0];
+        if (c == '\\') return "\\\\";
+        if (c == '\'') return "\\'";
+        if (c == '\n') return "\\n";
+        if (c == '\r') return "\\r";
+        if (c == '\t') return "\\t";
+    }
+    return s;
+}
+
 class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
                                        // it must implement each pure virtual
   private:
-    somestream out_; // buffer where each visit method appends to ts rather tahn
-                     // return string because we are returning void
+    somestream out_;
+    int indent_ = 0;  // current indent (number of spaces) for compact .parsed
+
+    void nl() { out_.write("\n" + std::string(indent_, ' ')); }
+
   public:
     // error mesage format:
     // cout<<ASTPrinter::format syntax error (1,1 unexpected token +"")
@@ -88,11 +109,11 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     }
 
     void visit(const CharNode &node) override {
-        out_ << "'" << node.value() << "'";
+        out_ << "'" << escape_char(node.value()) << "'";
     }
 
     void visit(const StrNode &node) override {
-        out_ << "\"" << node.value() << "\"";
+        out_ << "\"" << escape_string(node.value()) << "\"";
     }
 
   private:
@@ -149,15 +170,16 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         }
         out_ << ")";
     }
-    // block ::= (stmt*)
-    //{ print("ok") x = 1 } -> ((print "ok") (= x 1)).
+    // block ::= (stmt*); first stmt on same line as (, rest get nl+indent
     void visit(const BlockNode &node) override {
         out_ << "(";
+        indent_ += 1;
         for (size_t i = 0; i < node.body().size(); i++) {
-            if (i != 0)
-                out_ << " "; // literally just add a newline instead type shit
+            if (i != 0) nl();
             node.body()[i]->accept(*this);
         }
+        indent_ -= 1;
+        nl();
         out_ << ")";
     }
     // for ifnode:
@@ -185,12 +207,15 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         out_ << ")";
     }
 
-    // while expr stmt
+    // while expr stmt; compact: (while expr then nl+indent for body
     void visit(const WhileNode &node) override {
         out_ << "(while ";
         node.test().accept(*this);
-        out_ << " ";
+        indent_ += 1;
+        nl();
         node.body().accept(*this);
+        indent_ -= 1;
+        nl();
         out_ << ")";
     }
     // subscript expr node:  b[0] = {1, 0} -> (= ([] b 0) (1 0))
@@ -314,7 +339,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     // main(args: int[][]) {...}
     //     (main ((args ([] ([] int)))) () (...))
 
-    // foo(): bool, int { ... } -> (foo () (bool int) (...))
+    // (foo () () then nl+indent for block
     void visit(const FunctionDefNode &node) override {
         out_ << "(";
         node.id().accept(*this);
@@ -324,16 +349,20 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
                 out_ << " ";
             node.params()[i]->accept(*this);
         }
-
         out_ << ") (";
         for (size_t i = 0; i < node.ret_types().size(); i++) {
             if (i != 0)
                 out_ << " ";
             node.ret_types()[i]->accept(*this);
         }
-        out_ << ") ";
-        node.body().accept(*this);
         out_ << ")";
+        indent_ += 2;  // block at +2 from method (3 spaces in reference)
+        nl();
+        node.body().accept(*this);
+        indent_ = 2;  // method closing ) at 2 spaces
+        nl();
+        out_ << ")";
+        indent_ = 1;
     }
 
     // method interface ::= (⟨id⟩ (decl*) (type*))
@@ -366,38 +395,34 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         out_ << "))";
     }
 
-    // program ::= ((use*) (definition*))
-    // use io
-    // main(args: int[][]) { ... }};
-
-    // -> ((use io) (main ((args ([] ([] int)))) () (...)))
+    // program ::= (() then nl+1sp, ( then each use/global/method on new line
     void visit(const ProgramNode &node) override {
-        out_ << "((";
-        // hrere we print the uses
+        out_ << "(()";
+        indent_ = 1;
+        nl();
+        out_ << "(";
+        bool first = true;
         for (size_t i = 0; i < node.uses().size(); i++) {
-            if (i != 0)
-                out_ << " ";
+            if (!first) nl();
+            first = false;
             node.uses()[i]->accept(*this);
         }
-        // close the uses list here and open the methods list
-        out_ << ") (";
-
-        // Print globals if any
-        bool has_prev = false;
         for (size_t i = 0; i < node.globals().size(); i++) {
-            if (i != 0)
-                out_ << " ";
+            if (!first) nl();
+            first = false;
             node.globals()[i]->accept(*this);
-            has_prev = true;
         }
-
-        // Print methods
         for (size_t i = 0; i < node.methods().size(); i++) {
-            if (i != 0 || has_prev)
-                out_ << " ";
+            if (!first) nl();
+            first = false;
             node.methods()[i]->accept(*this);
         }
-        out_ << "))"; // close method list AND the outer list oops
+        indent_ = 1;
+        nl();
+        out_ << ")";
+        indent_ = 0;
+        nl();
+        out_ << ")";
     }
 };
 } // namespace eta
