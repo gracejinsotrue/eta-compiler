@@ -25,4 +25,4 @@ tmp
 main.py
 make_tests.py
 check_results.py
-*./pa2_ta
+pa2_ta
