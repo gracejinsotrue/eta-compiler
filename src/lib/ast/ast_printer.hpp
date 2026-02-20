@@ -53,7 +53,6 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     }
 
   private:
-
     void visit(const IdNode &node) override { out_ << node.name(); }
 
     void visit(const BinaryExprNode &node)
@@ -203,10 +202,9 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         }
         out_ << ")";
     }
-    // Procedure call as statement: print("hi") -> (print "hi"), not (= _ (print "hi"))
-    void visit(const CallStmtNode &node) override {
-        node.call().accept(*this);
-    }
+    // Procedure call as statement: print("hi") -> (print "hi"), not (= _ (print
+    // "hi"))
+    void visit(const CallStmtNode &node) override { node.call().accept(*this); }
     // c3po: int = 'x' + 47;
     //  -> (= (c3po int) (+ 'x' 47))
     // z:int -> (z int)
@@ -340,21 +338,13 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         // close the uses list here and open the methods list
         out_ << ") (";
 
-        // Print globals if any
-        bool has_prev = false;
-        for (size_t i = 0; i < node.globals().size(); i++) {
+        // Print all decls
+        for (size_t i = 0; i < node.decls().size(); i++) {
             if (i != 0)
                 out_ << " ";
-            node.globals()[i]->accept(*this);
-            has_prev = true;
+            node.decls()[i]->accept(*this);
         }
 
-        // Print methods
-        for (size_t i = 0; i < node.methods().size(); i++) {
-            if (i != 0 || has_prev)
-                out_ << " ";
-            node.methods()[i]->accept(*this);
-        }
         out_ << "))"; // close method list AND the outer list oops
     }
 };

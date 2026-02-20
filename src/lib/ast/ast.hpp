@@ -53,7 +53,8 @@ class BoolNode : public LiteralNode {
 
 class CharNode : public LiteralNode {
   private:
-    std::string value_;  // Display form (e.g. "\\n", "\\t") matching lexer output
+    std::string
+        value_; // Display form (e.g. "\\n", "\\t") matching lexer output
 
   public:
     explicit CharNode(std::string value) : value_(std::move(value)) {};
@@ -228,8 +229,9 @@ class ArrayAnnotationNode : public AnnotationNode {
     std::optional<std::unique_ptr<ExprNode>> size_;
 
   public:
-    ArrayAnnotationNode(std::unique_ptr<AnnotationNode> inner_type,
-                        std::optional<std::unique_ptr<ExprNode>> size = std::nullopt)
+    ArrayAnnotationNode(
+        std::unique_ptr<AnnotationNode> inner_type,
+        std::optional<std::unique_ptr<ExprNode>> size = std::nullopt)
         : inner_type_(std::move(inner_type)), size_(std::move(size)) {}
 
     const AnnotationNode &inner_type() const { return *inner_type_; }
@@ -368,7 +370,8 @@ class AssignmentNode : public StmtNode {
     WITH_ACCEPT()
 };
 
-/** Procedure call as a statement (e.g. print("hi");). Printed as (id args), not (= _ (id args)). */
+/** Procedure call as a statement (e.g. print("hi");). Printed as (id args), not
+ * (= _ (id args)). */
 class CallStmtNode : public StmtNode {
   private:
     std::unique_ptr<FunctionCallNode> call_;
@@ -425,8 +428,7 @@ class DeclNode : public StmtNode {
     std::unique_ptr<AnnotationNode> type_;
 
   public:
-    DeclNode(std::unique_ptr<IdNode> id,
-             std::unique_ptr<AnnotationNode> type)
+    DeclNode(std::unique_ptr<IdNode> id, std::unique_ptr<AnnotationNode> type)
         : id_(std::move(id)), type_(std::move(type)) {}
 
     const IdNode &id() const { return *id_; }
@@ -486,10 +488,8 @@ class InterfaceNode : public ASTNode {
     std::vector<std::unique_ptr<MethodDeclNode>> methods_;
 
   public:
-    explicit InterfaceNode(
-        std::vector<std::unique_ptr<MethodDeclNode>> methods)
+    explicit InterfaceNode(std::vector<std::unique_ptr<MethodDeclNode>> methods)
         : methods_(std::move(methods)) {}
-
     const decltype(methods_) &methods() const { return methods_; }
     WITH_ACCEPT()
 };
@@ -497,19 +497,14 @@ class InterfaceNode : public ASTNode {
 class ProgramNode : public ASTNode {
   private:
     std::vector<std::unique_ptr<UseNode>> uses_;
-    std::vector<std::unique_ptr<GlobalDeclNode>> globals_;
-    std::vector<std::unique_ptr<FunctionDefNode>> methods_;
+    std::vector<std::unique_ptr<ASTNode>> decls_;
 
   public:
     ProgramNode(std::vector<std::unique_ptr<UseNode>> uses,
-                std::vector<std::unique_ptr<GlobalDeclNode>> globals,
-                std::vector<std::unique_ptr<FunctionDefNode>> methods)
-        : uses_(std::move(uses)), globals_(std::move(globals)),
-          methods_(std::move(methods)) {}
-
+                decltype(decls_) decls)
+        : uses_(std::move(uses)), decls_(std::move(decls)) {}
     const decltype(uses_) &uses() const { return uses_; }
-    const decltype(globals_) &globals() const { return globals_; }
-    const decltype(methods_) &methods() const { return methods_; }
+    const decltype(decls_) &decls() const { return decls_; }
     WITH_ACCEPT()
 };
 
