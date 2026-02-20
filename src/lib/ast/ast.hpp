@@ -19,7 +19,6 @@ namespace eta {
 class ASTNode {
   public:
     virtual ~ASTNode() = default;
-    // virtual const std::string to_string() const = 0;
 
     virtual void accept(ASTVisitor &visitor) const = 0;
 };
@@ -213,27 +212,27 @@ class SubscriptExprNode : public ExprNode {
 // # TYPES #
 // #########
 
-class TypeAnnotationNode : public ASTNode {};
+class AnnotationNode : public ASTNode {};
 
-class IntAnnotationNode : public TypeAnnotationNode {
+class IntAnnotationNode : public AnnotationNode {
     WITH_ACCEPT()
 };
 
-class BoolAnnotationNode : public TypeAnnotationNode {
+class BoolAnnotationNode : public AnnotationNode {
     WITH_ACCEPT()
 };
 
-class ArrayAnnotationNode : public TypeAnnotationNode {
+class ArrayAnnotationNode : public AnnotationNode {
   private:
-    std::unique_ptr<TypeAnnotationNode> inner_type_;
+    std::unique_ptr<AnnotationNode> inner_type_;
     std::optional<std::unique_ptr<ExprNode>> size_;
 
   public:
-    ArrayAnnotationNode(std::unique_ptr<TypeAnnotationNode> inner_type,
+    ArrayAnnotationNode(std::unique_ptr<AnnotationNode> inner_type,
                         std::optional<std::unique_ptr<ExprNode>> size = std::nullopt)
         : inner_type_(std::move(inner_type)), size_(std::move(size)) {}
 
-    const TypeAnnotationNode &inner_type() const { return *inner_type_; }
+    const AnnotationNode &inner_type() const { return *inner_type_; }
     bool has_size() const { return size_.has_value(); }
     const ExprNode &size() const { return **size_; }
     WITH_ACCEPT()
@@ -385,18 +384,18 @@ class CallStmtNode : public StmtNode {
 class GlobalDeclNode : public ASTNode {
   private:
     std::unique_ptr<IdNode> id_;
-    std::unique_ptr<TypeAnnotationNode> type_;
+    std::unique_ptr<AnnotationNode> type_;
     std::optional<std::unique_ptr<ExprNode>> init_val_;
 
   public:
     GlobalDeclNode(std::unique_ptr<IdNode> id,
-                   std::unique_ptr<TypeAnnotationNode> type,
+                   std::unique_ptr<AnnotationNode> type,
                    std::optional<std::unique_ptr<ExprNode>> init_val)
         : id_(std::move(id)), type_(std::move(type)),
           init_val_(std::move(init_val)) {}
 
     const IdNode &id() const { return *id_; }
-    const TypeAnnotationNode &type() const { return *type_; }
+    const AnnotationNode &type() const { return *type_; }
     // Returns the initialiser value for this GlobalDeclNode, if it exists. It's
     // on the caller to ensure this via has_init_val().
     const ExprNode &init_val() const { return *init_val_->get(); }
@@ -423,15 +422,15 @@ class UseNode : public ASTNode {
 class DeclNode : public StmtNode {
   private:
     std::unique_ptr<IdNode> id_;
-    std::unique_ptr<TypeAnnotationNode> type_;
+    std::unique_ptr<AnnotationNode> type_;
 
   public:
     DeclNode(std::unique_ptr<IdNode> id,
-             std::unique_ptr<TypeAnnotationNode> type)
+             std::unique_ptr<AnnotationNode> type)
         : id_(std::move(id)), type_(std::move(type)) {}
 
     const IdNode &id() const { return *id_; }
-    const TypeAnnotationNode &type() const { return *type_; }
+    const AnnotationNode &type() const { return *type_; }
     WITH_ACCEPT()
 };
 
@@ -443,13 +442,13 @@ class FunctionDefNode : public ASTNode {
   private:
     std::unique_ptr<IdNode> id_;
     std::vector<std::unique_ptr<DeclNode>> params_;
-    std::vector<std::unique_ptr<TypeAnnotationNode>> ret_types_;
+    std::vector<std::unique_ptr<AnnotationNode>> ret_types_;
     std::unique_ptr<BlockNode> body_;
 
   public:
     FunctionDefNode(std::unique_ptr<IdNode> id,
                     std::vector<std::unique_ptr<DeclNode>> params,
-                    std::vector<std::unique_ptr<TypeAnnotationNode>> ret_types,
+                    std::vector<std::unique_ptr<AnnotationNode>> ret_types,
                     std::unique_ptr<BlockNode> body)
         : id_(std::move(id)), params_(std::move(params)),
           ret_types_(std::move(ret_types)), body_(std::move(body)) {}
@@ -466,12 +465,12 @@ class MethodDeclNode : public ASTNode {
   private:
     std::unique_ptr<IdNode> id_;
     std::vector<std::unique_ptr<DeclNode>> params_;
-    std::vector<std::unique_ptr<TypeAnnotationNode>> ret_types_;
+    std::vector<std::unique_ptr<AnnotationNode>> ret_types_;
 
   public:
     MethodDeclNode(std::unique_ptr<IdNode> id,
                    std::vector<std::unique_ptr<DeclNode>> params,
-                   std::vector<std::unique_ptr<TypeAnnotationNode>> ret_types)
+                   std::vector<std::unique_ptr<AnnotationNode>> ret_types)
         : id_(std::move(id)), params_(std::move(params)),
           ret_types_(std::move(ret_types)) {}
 
