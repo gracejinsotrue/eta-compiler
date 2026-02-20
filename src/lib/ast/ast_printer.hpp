@@ -4,7 +4,7 @@
 #define __AST_PRINTER_HPP__
 
 #include "ast.hpp"
-#include "astvisitor.hpp"
+#include "ast_visitor.hpp"
 #include <sstream>
 #include <string>
 

@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "ast.hpp"
-#include "astprinter.hpp"
+#include "ast_printer.hpp"
 #include "lexer.hpp"
 #include "parser.tab.hpp"
 

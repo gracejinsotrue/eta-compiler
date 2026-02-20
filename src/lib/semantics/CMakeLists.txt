@@ -1,0 +1,3 @@
+add_library(semantics typechecker.cpp)
+
+target_include_directories(semantics PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

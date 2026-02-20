@@ -3,7 +3,7 @@
 #ifndef __AST_HPP__
 #define __AST_HPP__
 
-#include "astvisitor.hpp"
+#include "ast_visitor.hpp"
 #include <cassert>
 #include <cstdint>
 #include <memory>
