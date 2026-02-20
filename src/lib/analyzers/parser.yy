@@ -1,8 +1,6 @@
 %require "3.2"
 %language "c++"
 
-
-
 %code requires {
     #include <string>
     #include <vector>
@@ -17,12 +15,6 @@
     namespace eta {
         class Lexer;
     }
-
-    // helper to distinguish between functions and globals in the definitions list
-    struct DefinitionPart {
-        std::unique_ptr<eta::FunctionDefNode> func;
-        std::unique_ptr<eta::GlobalDeclNode> global;
-    };
 }
 
 %define api.namespace {eta}
@@ -115,15 +107,15 @@
 %type <std::unique_ptr<MethodDeclNode>> method_interface
 
 %type <std::vector<std::unique_ptr<UseNode>>> use_list
-%type <std::vector<DefinitionPart>> definitions
-%type <DefinitionPart> definition
+%type <std::vector<std::unique_ptr<ASTNode>>> definitions
+%type <std::unique_ptr<ASTNode>> definition
 
 // Functions
 %type <std::unique_ptr<FunctionDefNode>> function_def
 %type <std::unique_ptr<GlobalDeclNode>> global_decl
 %type <std::vector<std::unique_ptr<DeclNode>>> args arg_list
 %type <std::unique_ptr<DeclNode>> arg
-%type <std::vector<std::unique_ptr<TypeAnnotationNode>>> return_types type_list
+%type <std::vector<std::unique_ptr<AnnotationNode>>> return_types type_list
 
 // Statements
 %type <std::unique_ptr<BlockNode>> block
@@ -137,7 +129,7 @@
 // for mixed Lists of DeclNode and LvalNode
 %type <std::vector<std::unique_ptr<ASTNode>>> assign_lhs_list
 %type <std::unique_ptr<ASTNode>> assign_lhs_el
-%type <std::unique_ptr<DeclNode>> decl_el
+%type <std::unique_ptr<DeclNode>> decl_el unsized_decl_el
 %type <std::unique_ptr<LvalNode>> lvalue
 
 // Expressions
@@ -145,7 +137,7 @@
 %type <std::unique_ptr<FunctionCallNode>> function_call
 
 // Types (right-recursive array_dims so int[3][4] -> ([] ([] int 4) 3))
-%type <std::unique_ptr<TypeAnnotationNode>> type array_dims_int array_dims_bool
+%type <std::unique_ptr<AnnotationNode>> type unsized_type array_dims_int array_dims_bool unsized_int_array unsized_bool_array
 
 
 /* --- Precedence & Associativity --- */
@@ -211,23 +203,17 @@ method_interface : IDENTIFIER LPAREN args RPAREN return_types opt_semicolon {
    ========================================================================== */
 
 eta_program : use_list definitions {
-        std::vector<std::unique_ptr<FunctionDefNode>> methods;
-        std::vector<std::unique_ptr<GlobalDeclNode>> globals;
+        std::vector<std::unique_ptr<ASTNode>> decls;
 
         // separate the definitions into methods and globals
-        for (auto& part : $2) {
-            if (part.func) {
-                methods.push_back(std::move(part.func));
-            } else if (part.global) {
-                globals.push_back(std::move(part.global));
-            }
+        for (auto& decl : $2) {
+            decls.push_back(std::move(decl));
         }
         
         // create the program node with separate lists for globals and methods
         $$ = std::make_unique<ProgramNode>(
             std::move($1),
-            std::move(globals),
-            std::move(methods)
+            std::move(decls)
         );
     }
     ;
@@ -240,7 +226,7 @@ use_list : /* empty */ { $$ = std::vector<std::unique_ptr<UseNode>>(); }
     ;
 
 definitions : definition { 
-        $$ = std::vector<DefinitionPart>();
+        $$ = std::vector<std::unique_ptr<ASTNode>>();
         $$.push_back(std::move($1));
     }
     | definitions definition { 
@@ -250,12 +236,10 @@ definitions : definition {
     ;
 
 definition : function_def { 
-        DefinitionPart p; p.func = std::move($1); 
-        $$ = std::move(p); 
+        $$ = std::move($1); 
     }
     | global_decl { 
-        DefinitionPart p; p.global = std::move($1); 
-        $$ = std::move(p); 
+        $$ = std::move($1); 
     }
     ;
 
@@ -287,7 +271,7 @@ arg_list : arg {
     }
     ;
 
-arg : IDENTIFIER COLON type {
+arg : IDENTIFIER COLON unsized_type {
         $$ = std::make_unique<DeclNode>(
             std::make_unique<IdNode>($1), 
             std::move($3)
@@ -295,15 +279,15 @@ arg : IDENTIFIER COLON type {
     }
     ;
 
-return_types : /* empty */ { $$ = std::vector<std::unique_ptr<TypeAnnotationNode>>(); }
+return_types : /* empty */ { $$ = std::vector<std::unique_ptr<AnnotationNode>>(); }
     | COLON type_list      { $$ = std::move($2); }
     ;
 
-type_list : type { 
-        $$ = std::vector<std::unique_ptr<TypeAnnotationNode>>();
+type_list : unsized_type { 
+        $$ = std::vector<std::unique_ptr<AnnotationNode>>();
         $$.push_back(std::move($1));
     }
-    | type_list COMMA type { 
+    | type_list COMMA unsized_type { 
         $$ = std::move($1);
         $$.push_back(std::move($3));
     }
@@ -313,7 +297,7 @@ type_list : type {
    3. GLOBAL DECLARATIONS
    ========================================================================== */
 
-global_decl : IDENTIFIER COLON type opt_global_init opt_semicolon {
+global_decl : IDENTIFIER COLON unsized_type opt_global_init opt_semicolon {
         std::optional<std::unique_ptr<ExprNode>> init = std::nullopt;
         if ($4) init = std::move($4);
         
@@ -428,13 +412,22 @@ assign_lhs_el : lvalue {
         // Implicitly upcast LvalNode -> ASTNode
         $$ = std::move($1);
     }
-    | decl_el {
+    | unsized_decl_el {
         // Implicitly upcast DeclNode -> ASTNode
         $$ = std::move($1);
     }
     ;
 
 decl_el : IDENTIFIER COLON type {
+        // return full decl node
+        $$ = std::make_unique<DeclNode>(
+            std::make_unique<IdNode>($1), 
+            std::move($3)
+        );
+    }
+    ;
+
+unsized_decl_el : IDENTIFIER COLON unsized_type {
         // return full decl node
         $$ = std::make_unique<DeclNode>(
             std::make_unique<IdNode>($1), 
@@ -561,7 +554,11 @@ type : INT array_dims_int { $$ = std::move($2); }
     | BOOL array_dims_bool { $$ = std::move($2); }
     ;
 
-array_dims_int : LBRACKET RBRACKET array_dims_int {
+unsized_type : INT unsized_int_array { $$ = std::move($2); }
+    | BOOL unsized_bool_array { $$ = std::move($2); }
+    ;
+
+array_dims_int : LBRACKET RBRACKET unsized_int_array {
         $$ = std::make_unique<ArrayAnnotationNode>(std::move($3), std::nullopt);
     }
     | LBRACKET expr RBRACKET array_dims_int {
@@ -570,7 +567,7 @@ array_dims_int : LBRACKET RBRACKET array_dims_int {
     | /* empty */ { $$ = std::make_unique<IntAnnotationNode>(); }
     ;
 
-array_dims_bool : LBRACKET RBRACKET array_dims_bool {
+array_dims_bool : LBRACKET RBRACKET unsized_bool_array {
         $$ = std::make_unique<ArrayAnnotationNode>(std::move($3), std::nullopt);
     }
     | LBRACKET expr RBRACKET array_dims_bool {
@@ -578,6 +575,19 @@ array_dims_bool : LBRACKET RBRACKET array_dims_bool {
     }
     | /* empty */ { $$ = std::make_unique<BoolAnnotationNode>(); }
     ;
+
+unsized_int_array : LBRACKET RBRACKET unsized_int_array {
+        $$ = std::make_unique<ArrayAnnotationNode>(std::move($3), std::nullopt);
+    }
+    | /* empty */ { $$ = std::make_unique<IntAnnotationNode>(); }
+    ;
+
+unsized_bool_array : LBRACKET RBRACKET unsized_bool_array {
+        $$ = std::make_unique<ArrayAnnotationNode>(std::move($3), std::nullopt);
+    }
+    | /* empty */ { $$ = std::make_unique<BoolAnnotationNode>(); }
+    ;
+
 
 literal : INTEGER { $$ = std::make_unique<NumNode>($1); }
     | TRUE    { $$ = std::make_unique<BoolNode>(true); }

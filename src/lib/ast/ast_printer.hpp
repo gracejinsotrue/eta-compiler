@@ -421,28 +421,22 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         }
         out_ << ")";
 
+        // Print all decls
         out_ << " (";
         indent_ = 2;
         nl();
-        // definitions
-        for (size_t i = 0; i < node.globals().size(); i++) {
-            if (!first)
-                nl();
-            first = false;
-            node.globals()[i]->accept(*this);
+        for (size_t i = 0; i < node.decls().size(); i++) {
+            if (i != 0)
+                out_ << " ";
+            node.decls()[i]->accept(*this);
         }
-        for (size_t i = 0; i < node.methods().size(); i++) {
-            if (!first)
-                nl();
-            first = false;
-            node.methods()[i]->accept(*this);
-        }
+
         indent_ = 1;
         nl();
         out_ << ")";
         indent_ = 0;
         nl();
-        out_ << ")";
+        out_ << ")"; // close method list AND the outer list oops
     }
 };
 } // namespace eta
