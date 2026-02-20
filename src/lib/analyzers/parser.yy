@@ -1,8 +1,6 @@
 %require "3.2"
 %language "c++"
 
-
-
 %code requires {
     #include <string>
     #include <vector>
@@ -17,12 +15,6 @@
     namespace eta {
         class Lexer;
     }
-
-    // helper to distinguish between functions and globals in the definitions list
-    struct DefinitionPart {
-        std::unique_ptr<eta::FunctionDefNode> func;
-        std::unique_ptr<eta::GlobalDeclNode> global;
-    };
 }
 
 %define api.namespace {eta}
@@ -115,8 +107,8 @@
 %type <std::unique_ptr<MethodDeclNode>> method_interface
 
 %type <std::vector<std::unique_ptr<UseNode>>> use_list
-%type <std::vector<DefinitionPart>> definitions
-%type <DefinitionPart> definition
+%type <std::vector<std::unique_ptr<ASTNode>>> definitions
+%type <std::unique_ptr<ASTNode>> definition
 
 // Functions
 %type <std::unique_ptr<FunctionDefNode>> function_def
@@ -211,23 +203,17 @@ method_interface : IDENTIFIER LPAREN args RPAREN return_types opt_semicolon {
    ========================================================================== */
 
 eta_program : use_list definitions {
-        std::vector<std::unique_ptr<FunctionDefNode>> methods;
-        std::vector<std::unique_ptr<GlobalDeclNode>> globals;
+        std::vector<std::unique_ptr<ASTNode>> decls;
 
         // separate the definitions into methods and globals
-        for (auto& part : $2) {
-            if (part.func) {
-                methods.push_back(std::move(part.func));
-            } else if (part.global) {
-                globals.push_back(std::move(part.global));
-            }
+        for (auto& decl : $2) {
+            decls.push_back(std::move(decl));
         }
         
         // create the program node with separate lists for globals and methods
         $$ = std::make_unique<ProgramNode>(
             std::move($1),
-            std::move(globals),
-            std::move(methods)
+            std::move(decls)
         );
     }
     ;
@@ -240,7 +226,7 @@ use_list : /* empty */ { $$ = std::vector<std::unique_ptr<UseNode>>(); }
     ;
 
 definitions : definition { 
-        $$ = std::vector<DefinitionPart>();
+        $$ = std::vector<std::unique_ptr<ASTNode>>();
         $$.push_back(std::move($1));
     }
     | definitions definition { 
@@ -250,12 +236,10 @@ definitions : definition {
     ;
 
 definition : function_def { 
-        DefinitionPart p; p.func = std::move($1); 
-        $$ = std::move(p); 
+        $$ = std::move($1); 
     }
     | global_decl { 
-        DefinitionPart p; p.global = std::move($1); 
-        $$ = std::move(p); 
+        $$ = std::move($1); 
     }
     ;
 

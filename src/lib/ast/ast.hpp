@@ -509,7 +509,6 @@ class InterfaceNode : public ASTNode {
   public:
     explicit InterfaceNode(std::vector<std::unique_ptr<MethodDeclNode>> methods)
         : methods_(std::move(methods)) {}
-
     const decltype(methods_) &methods() const { return methods_; }
     WITH_ACCEPT()
 };
@@ -517,19 +516,14 @@ class InterfaceNode : public ASTNode {
 class ProgramNode : public ASTNode {
   private:
     std::vector<std::unique_ptr<UseNode>> uses_;
-    std::vector<std::unique_ptr<GlobalDeclNode>> globals_;
-    std::vector<std::unique_ptr<FunctionDefNode>> methods_;
+    std::vector<std::unique_ptr<ASTNode>> decls_;
 
   public:
     ProgramNode(std::vector<std::unique_ptr<UseNode>> uses,
-                std::vector<std::unique_ptr<GlobalDeclNode>> globals,
-                std::vector<std::unique_ptr<FunctionDefNode>> methods)
-        : uses_(std::move(uses)), globals_(std::move(globals)),
-          methods_(std::move(methods)) {}
-
+                decltype(decls_) decls)
+        : uses_(std::move(uses)), decls_(std::move(decls)) {}
     const decltype(uses_) &uses() const { return uses_; }
-    const decltype(globals_) &globals() const { return globals_; }
-    const decltype(methods_) &methods() const { return methods_; }
+    const decltype(decls_) &decls() const { return decls_; }
     WITH_ACCEPT()
 };
 
