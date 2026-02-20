@@ -7,15 +7,58 @@
 #include "ast_visitor.hpp"
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace eta {
+class somestream {
+  private:
+    std::ostringstream baseout;
+    int col = 0;                  // current column position
+    std::vector<int> paren_stack; // column after each '('
+
+  public:
+    void write(const std::string &str) {
+        for (char c : str) {
+            if (c == '\n') {
+                baseout << '\n';
+                col = 0;
+                // indent to the column after the most recent open '('
+                if (!paren_stack.empty()) {
+                    int indent = paren_stack.back();
+                    baseout << std::string(indent, ' ');
+                    col = indent;
+                }
+            } else {
+                baseout << c;
+                col++;
+                if (c == '(') {
+                    paren_stack.push_back(col); // col is now right after '('
+                } else if (c == ')') {
+                    if (!paren_stack.empty())
+                        paren_stack.pop_back();
+                }
+            }
+        }
+    }
+
+    somestream &operator<<(const std::string &str) {
+        write(str);
+        return *this;
+    }
+
+    somestream &operator<<(const uint64_t num) {
+        write(std::to_string(num));
+        return *this;
+    }
+
+    std::string str() const { return baseout.str(); }
+};
 
 class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
                                        // it must implement each pure virtual
   private:
-    std::ostringstream
-        out_; // buffer where each visit method appends to ts rather tahn return
-              // string because we are returning void
+    somestream out_; // buffer where each visit method appends to ts rather tahn
+                     // return string because we are returning void
   public:
     // error mesage format:
     // cout<<ASTPrinter::format syntax error (1,1 unexpected token +"")
@@ -53,7 +96,6 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     }
 
   private:
-
     void visit(const IdNode &node) override { out_ << node.name(); }
 
     void visit(const BinaryExprNode &node)
@@ -113,7 +155,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         out_ << "(";
         for (size_t i = 0; i < node.body().size(); i++) {
             if (i != 0)
-                out_ << " ";
+                out_ << " "; // literally just add a newline instead type shit
             node.body()[i]->accept(*this);
         }
         out_ << ")";
@@ -139,6 +181,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
             out_ << " ";
             node.or_else().accept(*this);
         }
+        // std::string(n, ' ');
         out_ << ")";
     }
 
@@ -203,10 +246,9 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         }
         out_ << ")";
     }
-    // Procedure call as statement: print("hi") -> (print "hi"), not (= _ (print "hi"))
-    void visit(const CallStmtNode &node) override {
-        node.call().accept(*this);
-    }
+    // Procedure call as statement: print("hi") -> (print "hi"), not (= _ (print
+    // "hi"))
+    void visit(const CallStmtNode &node) override { node.call().accept(*this); }
     // c3po: int = 'x' + 47;
     //  -> (= (c3po int) (+ 'x' 47))
     // z:int -> (z int)
