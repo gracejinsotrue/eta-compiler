@@ -244,7 +244,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         out_ << "(:global ";
         node.id().accept(*this);
         out_ << " ";
-        node.type().accept(*this);
+        node.annotation().accept(*this);
         if (node.has_init_val()) {
             out_ << " ";
             node.init_val().accept(*this);
