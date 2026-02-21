@@ -1,5 +1,5 @@
-#ifndef __SEMA_SCOPE_HPP__
-#define __SEMA_SCOPE_HPP__
+#ifndef __SEMA_CONTEXT_HPP__
+#define __SEMA_CONTEXT_HPP__
 
 #include "type.hpp"
 #include <memory>
@@ -17,7 +17,7 @@ class Context {
   public:
     Context(Context *parent);
 
-    const Type *lookup(std::string symbol);
+    Type *lookup(std::string symbol);
     void insert(std::string symbol, Type type);
 
     Context *make_child();

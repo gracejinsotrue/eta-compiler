@@ -5,41 +5,41 @@
 namespace eta {
 class TypeChecker : public ASTVisitor {
   private:
-    std::unique_ptr<Context> root_scope;
-    Context *current_scope;
+    std::unique_ptr<Context> root_ctx;
+    Context *current_ctx;
 
   public:
     TypeChecker()
-        : root_scope(std::make_unique<Context>(nullptr)),
-          current_scope(root_scope.get()) {};
+        : root_ctx(std::make_unique<Context>(nullptr)),
+          current_ctx(root_ctx.get()) {};
 
-    void visit(const NumNode &node) override;
-    void visit(const BoolNode &node) override;
-    void visit(const CharNode &node) override;
-    void visit(const StrNode &node) override;
-    void visit(const IdNode &node) override;
-    void visit(const BinaryExprNode &node) override;
-    void visit(const UnaryExprNode &node) override;
-    void visit(const FunctionCallNode &node) override;
-    void visit(const ArrayNode &node) override;
-    void visit(const BlockNode &node) override;
-    void visit(const IfNode &node) override;
-    void visit(const WhileNode &node) override;
-    void visit(const SubscriptExprNode &node) override;
-    void visit(const IntAnnotationNode &node) override;
-    void visit(const BoolAnnotationNode &node) override;
-    void visit(const ArrayAnnotationNode &node) override;
-    void visit(const IdLvalNode &node) override;
-    void visit(const SubscriptLvalNode &node) override;
-    void visit(const ReturnNode &node) override;
-    void visit(const AssignmentNode &node) override;
-    void visit(const CallStmtNode &node) override;
-    void visit(const GlobalDeclNode &node) override;
-    void visit(const UseNode &node) override;
-    void visit(const DeclNode &node) override;
-    void visit(const FunctionDefNode &node) override;
-    void visit(const MethodDeclNode &node) override;
-    void visit(const InterfaceNode &node) override;
-    void visit(const ProgramNode &node) override;
+    void visit(NumNode &node) override;
+    void visit(BoolNode &node) override;
+    void visit(CharNode &node) override;
+    void visit(StrNode &node) override;
+    void visit(IdNode &node) override;
+    void visit(BinaryExprNode &node) override;
+    void visit(UnaryExprNode &node) override;
+    void visit(FunctionCallNode &node) override;
+    void visit(ArrayNode &node) override;
+    void visit(BlockNode &node) override;
+    void visit(IfNode &node) override;
+    void visit(WhileNode &node) override;
+    void visit(SubscriptExprNode &node) override;
+    void visit(IntAnnotationNode &node) override;
+    void visit(BoolAnnotationNode &node) override;
+    void visit(ArrayAnnotationNode &node) override;
+    void visit(IdLvalNode &node) override;
+    void visit(SubscriptLvalNode &node) override;
+    void visit(ReturnNode &node) override;
+    void visit(AssignmentNode &node) override;
+    void visit(CallStmtNode &node) override;
+    void visit(GlobalDeclNode &node) override;
+    void visit(UseNode &node) override;
+    void visit(DeclNode &node) override;
+    void visit(FunctionDefNode &node) override;
+    void visit(MethodDeclNode &node) override;
+    void visit(InterfaceNode &node) override;
+    void visit(ProgramNode &node) override;
 };
 } // namespace eta

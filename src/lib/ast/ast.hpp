@@ -13,17 +13,17 @@
 #include <vector>
 
 #define WITH_ACCEPT()                                                          \
-    void accept(ASTVisitor &visitor) const { visitor.visit(*this); }
+    void accept(ASTVisitor &visitor) { visitor.visit(*this); }
 
 namespace eta {
 
 class ASTNode {
   public:
-    std::optional<Type> type = std::nullopt;
+    Type *type = nullptr;
 
     virtual ~ASTNode() = default;
 
-    virtual void accept(ASTVisitor &visitor) const = 0;
+    virtual void accept(ASTVisitor &visitor) = 0;
 };
 
 // ###############
@@ -40,7 +40,7 @@ class NumNode : public LiteralNode {
 
   public:
     explicit NumNode(uint64_t value) : value_(value) {};
-    const uint64_t value() const { return value_; }
+    uint64_t value() { return value_; }
     WITH_ACCEPT()
 };
 
@@ -50,7 +50,7 @@ class BoolNode : public LiteralNode {
 
   public:
     explicit BoolNode(bool value) : value_(value) {};
-    const bool value() const { return value_; }
+    bool value() { return value_; }
     WITH_ACCEPT()
 };
 
@@ -61,7 +61,7 @@ class CharNode : public LiteralNode {
 
   public:
     explicit CharNode(std::string value) : value_(std::move(value)) {};
-    const std::string &value() const { return value_; }
+    std::string &value() { return value_; }
     WITH_ACCEPT()
 };
 
@@ -71,7 +71,7 @@ class StrNode : public LiteralNode {
 
   public:
     explicit StrNode(std::string value) : value_(value) {};
-    const std::string value() const { return value_; }
+    std::string value() { return value_; }
     WITH_ACCEPT()
 };
 
@@ -81,7 +81,7 @@ class IdNode : public ExprNode {
 
   public:
     explicit IdNode(std::string name) : name_(name) {}
-    const std::string name() const { return name_; }
+    std::string name() { return name_; }
     WITH_ACCEPT()
 };
 
@@ -103,7 +103,7 @@ enum class BinOp {
 };
 
 // clang-format off
-static inline const std::string binop_tostring(BinOp op) {
+static inline  std::string binop_tostring(BinOp op) {
   switch (op) {
     case BinOp::PLUS: return "+";
     case BinOp::MINUS: return "-";
@@ -135,16 +135,16 @@ class BinaryExprNode : public ExprNode {
                    std::unique_ptr<ExprNode> right)
         : op_(op), left_(std::move(left)), right_(std::move(right)) {}
 
-    const BinOp op() const { return op_; }
-    const ExprNode &left() const { return *left_; }
-    const ExprNode &right() const { return *right_; }
+    BinOp op() { return op_; }
+    ExprNode &left() { return *left_; }
+    ExprNode &right() { return *right_; }
     WITH_ACCEPT()
 };
 
 enum class UnOp { UMINUS, NOT, LENGTH };
 
 // clang-format off
-static inline const std::string unop_tostring(UnOp op) {
+static inline  std::string unop_tostring(UnOp op) {
   switch (op) {
     case UnOp::UMINUS: return "-";
     case UnOp::NOT: return "!";
@@ -163,8 +163,8 @@ class UnaryExprNode : public ExprNode {
     UnaryExprNode(UnOp op, std::unique_ptr<ExprNode> operand)
         : op_(op), operand_(std::move(operand)) {}
 
-    const UnOp op() const { return op_; }
-    const ExprNode &operand() const { return *operand_; }
+    UnOp op() { return op_; }
+    ExprNode &operand() { return *operand_; }
     WITH_ACCEPT()
 };
 
@@ -178,8 +178,8 @@ class FunctionCallNode : public ExprNode {
                      std::vector<std::unique_ptr<ExprNode>> args)
         : id_(std::move(id)), args_(std::move(args)) {};
 
-    const IdNode &id() const { return *id_; }
-    const std::vector<std::unique_ptr<ExprNode>> &args() const { return args_; }
+    IdNode &id() { return *id_; }
+    std::vector<std::unique_ptr<ExprNode>> &args() { return args_; }
     WITH_ACCEPT()
 };
 
@@ -191,9 +191,7 @@ class ArrayNode : public ExprNode {
     ArrayNode(std::vector<std::unique_ptr<ExprNode>> elements)
         : elements_(std::move(elements)) {}
 
-    const std::vector<std::unique_ptr<ExprNode>> &elements() const {
-        return elements_;
-    }
+    std::vector<std::unique_ptr<ExprNode>> &elements() { return elements_; }
     WITH_ACCEPT()
 };
 
@@ -207,8 +205,8 @@ class SubscriptExprNode : public ExprNode {
                       std::unique_ptr<ExprNode> index)
         : arr_(std::move(arr)), index_(std::move(index)) {}
 
-    const ExprNode &arr() const { return *arr_; }
-    const ExprNode &index() const { return *index_; }
+    ExprNode &arr() { return *arr_; }
+    ExprNode &index() { return *index_; }
     WITH_ACCEPT()
 };
 
@@ -237,9 +235,9 @@ class ArrayAnnotationNode : public AnnotationNode {
         std::optional<std::unique_ptr<ExprNode>> size = std::nullopt)
         : inner_type_(std::move(inner_type)), size_(std::move(size)) {}
 
-    const AnnotationNode &inner_type() const { return *inner_type_; }
-    bool has_size() const { return size_.has_value(); }
-    const ExprNode &size() const { return **size_; }
+    AnnotationNode &inner_type() { return *inner_type_; }
+    bool has_size() { return size_.has_value(); }
+    ExprNode &size() { return **size_; }
     WITH_ACCEPT()
 };
 
@@ -255,7 +253,7 @@ class IdLvalNode : public LvalNode {
 
   public:
     IdLvalNode(std::unique_ptr<IdNode> id) : id_(std::move(id)) {}
-    const IdNode &id() const { return *id_; }
+    IdNode &id() { return *id_; }
     WITH_ACCEPT()
 };
 
@@ -272,13 +270,13 @@ class SubscriptLvalNode : public LvalNode {
         : arr_(std::move(arr)), index_(std::move(index)),
           size_(std::move(size)) {}
 
-    const LvalNode &arr() const { return *arr_; }
-    const ExprNode &index() const { return *index_; }
+    LvalNode &arr() { return *arr_; }
+    ExprNode &index() { return *index_; }
     // Returns the size specified by this subscript lval, if it exists. It is on
     // the caller to ensure it exists with has_size().
-    const ExprNode &size() const { return *size_->get(); }
+    ExprNode &size() { return *size_->get(); }
 
-    inline const bool has_size() const { return size_.has_value(); }
+    inline bool has_size() { return size_.has_value(); }
     WITH_ACCEPT()
 };
 
@@ -296,7 +294,7 @@ class BlockNode : public StmtNode {
     BlockNode(std::vector<std::unique_ptr<StmtNode>> body)
         : body_(std::move(body)) {}
 
-    const std::vector<std::unique_ptr<StmtNode>> &body() const { return body_; }
+    std::vector<std::unique_ptr<StmtNode>> &body() { return body_; }
     WITH_ACCEPT()
 };
 
@@ -312,16 +310,16 @@ class IfNode : public StmtNode {
         : test_(std::move(test)), then_(std::move(then)),
           or_else_(std::move(or_else)) {}
 
-    const ExprNode &test() const { return *test_; }
-    const StmtNode &then() const { return *then_; }
+    ExprNode &test() { return *test_; }
+    StmtNode &then() { return *then_; }
     // Returns the else branch for the if-statement. It is on the caller to
     // ensure that this exists with has_else().
-    const StmtNode &or_else() const {
+    StmtNode &or_else() {
         assert(or_else_);
         return **or_else_;
     }
 
-    const bool has_else() const { return or_else_.has_value(); }
+    bool has_else() { return or_else_.has_value(); }
     WITH_ACCEPT()
 };
 
@@ -334,8 +332,8 @@ class WhileNode : public StmtNode {
     WhileNode(std::unique_ptr<ExprNode> test, std::unique_ptr<StmtNode> body)
         : test_(std::move(test)), body_(std::move(body)) {}
 
-    const ExprNode &test() const { return *test_; }
-    const StmtNode &body() const { return *body_; }
+    ExprNode &test() { return *test_; }
+    StmtNode &body() { return *body_; }
     WITH_ACCEPT()
 };
 
@@ -349,9 +347,7 @@ class ReturnNode : public StmtNode {
     ReturnNode(std::vector<std::unique_ptr<ExprNode>> values)
         : values_(std::move(values)) {}
 
-    const std::vector<std::unique_ptr<ExprNode>> &values() const {
-        return values_;
-    }
+    std::vector<std::unique_ptr<ExprNode>> &values() { return values_; }
     WITH_ACCEPT()
 };
 
@@ -365,13 +361,13 @@ class AssignmentNode : public StmtNode {
                    std::optional<std::unique_ptr<ExprNode>> init_val)
         : lhs_(std::move(lhs)), init_val_(std::move(init_val)) {}
 
-    const std::vector<std::unique_ptr<ASTNode>> &lhs() const { return lhs_; }
+    std::vector<std::unique_ptr<ASTNode>> &lhs() { return lhs_; }
 
     // Returns the initialiser value node in this assignment, if it exists. It's
     // on the caller to ensure this with has_init_val().
-    const ExprNode &init_val() const { return *init_val_->get(); }
+    ExprNode &init_val() { return *init_val_->get(); }
 
-    const bool has_init_val() const { return init_val_.has_value(); }
+    bool has_init_val() { return init_val_.has_value(); }
     WITH_ACCEPT()
 };
 
@@ -385,7 +381,7 @@ class CallStmtNode : public StmtNode {
     explicit CallStmtNode(std::unique_ptr<FunctionCallNode> call)
         : call_(std::move(call)) {}
 
-    const FunctionCallNode &call() const { return *call_; }
+    FunctionCallNode &call() { return *call_; }
     WITH_ACCEPT()
 };
 
@@ -402,13 +398,13 @@ class GlobalDeclNode : public ASTNode {
         : id_(std::move(id)), annotation_(std::move(annotation)),
           init_val_(std::move(init_val)) {}
 
-    const IdNode &id() const { return *id_; }
-    const AnnotationNode &annotation() const { return *annotation_; }
+    IdNode &id() { return *id_; }
+    AnnotationNode &annotation() { return *annotation_; }
     // Returns the initialiser value for this GlobalDeclNode, if it exists. It's
     // on the caller to ensure this via has_init_val().
-    const ExprNode &init_val() const { return *init_val_->get(); }
+    ExprNode &init_val() { return *init_val_->get(); }
 
-    inline const bool has_init_val() const { return init_val_.has_value(); }
+    inline bool has_init_val() { return init_val_.has_value(); }
     WITH_ACCEPT()
 };
 
@@ -423,7 +419,7 @@ class UseNode : public ASTNode {
   public:
     UseNode(std::unique_ptr<IdNode> id) : id_(std::move(id)) {}
 
-    const IdNode &id() const { return *id_; }
+    IdNode &id() { return *id_; }
     WITH_ACCEPT()
 };
 
@@ -436,8 +432,8 @@ class DeclNode : public StmtNode {
     DeclNode(std::unique_ptr<IdNode> id, std::unique_ptr<AnnotationNode> type)
         : id_(std::move(id)), type_(std::move(type)) {}
 
-    const IdNode &id() const { return *id_; }
-    const AnnotationNode &type() const { return *type_; }
+    IdNode &id() { return *id_; }
+    AnnotationNode &type() { return *type_; }
     WITH_ACCEPT()
 };
 
@@ -460,10 +456,10 @@ class FunctionDefNode : public ASTNode {
         : id_(std::move(id)), params_(std::move(params)),
           ret_types_(std::move(ret_types)), body_(std::move(body)) {}
 
-    const IdNode &id() const { return *id_; }
-    const decltype(params_) &params() const { return params_; }
-    const decltype(ret_types_) &ret_types() const { return ret_types_; }
-    const BlockNode &body() const { return *body_; }
+    IdNode &id() { return *id_; }
+    decltype(params_) &params() { return params_; }
+    decltype(ret_types_) &ret_types() { return ret_types_; }
+    BlockNode &body() { return *body_; }
     WITH_ACCEPT()
 };
 
@@ -481,9 +477,9 @@ class MethodDeclNode : public ASTNode {
         : id_(std::move(id)), params_(std::move(params)),
           ret_types_(std::move(ret_types)) {}
 
-    const IdNode &id() const { return *id_; }
-    const decltype(params_) &params() const { return params_; }
-    const decltype(ret_types_) &ret_types() const { return ret_types_; }
+    IdNode &id() { return *id_; }
+    decltype(params_) &params() { return params_; }
+    decltype(ret_types_) &ret_types() { return ret_types_; }
     WITH_ACCEPT()
 };
 
@@ -495,7 +491,7 @@ class InterfaceNode : public ASTNode {
   public:
     explicit InterfaceNode(std::vector<std::unique_ptr<MethodDeclNode>> methods)
         : methods_(std::move(methods)) {}
-    const decltype(methods_) &methods() const { return methods_; }
+    decltype(methods_) &methods() { return methods_; }
     WITH_ACCEPT()
 };
 
@@ -508,8 +504,8 @@ class ProgramNode : public ASTNode {
     ProgramNode(std::vector<std::unique_ptr<UseNode>> uses,
                 decltype(decls_) decls)
         : uses_(std::move(uses)), decls_(std::move(decls)) {}
-    const decltype(uses_) &uses() const { return uses_; }
-    const decltype(decls_) &decls() const { return decls_; }
+    decltype(uses_) &uses() { return uses_; }
+    decltype(decls_) &decls() { return decls_; }
     WITH_ACCEPT()
 };
 

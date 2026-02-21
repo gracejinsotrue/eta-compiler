@@ -1,6 +1,5 @@
 #include "context.hpp"
 #include <memory>
-#include <optional>
 
 namespace eta {
 
@@ -14,7 +13,7 @@ Context *Context::make_child() {
     return children.at(children.size() - 1).get();
 }
 
-const Type *Context::lookup(std::string symbol) {
+Type *Context::lookup(std::string symbol) {
     auto iter = table.find(symbol);
     if (iter != table.end()) {
         return &iter->second;
