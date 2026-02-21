@@ -25,6 +25,7 @@ constexpr std::string type_to_string(BisonParser::token::token_kind_type type) {
         case Token::INTEGER: return "integer";
         case Token::ETA_START: return "ETA_START";
         case Token::ETI_START: return "ETI_START";
+        case Token::YYerror: return "error:";
         default: return "";
     }
 }
@@ -108,7 +109,6 @@ class Lexer : public yy_eta_FlexLexer {
      * Modifies current_line_ and current_column_.
      */
     void copy_location();
-
 };
 
 

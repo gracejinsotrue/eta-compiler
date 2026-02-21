@@ -1,11 +1,20 @@
-file(GLOB TEST_SOURCES CONFIGURE_DEPENDS *.cpp)
+# tests/CMakeLists.txt
 
-# generate a test executable for every *.cpp file in here
-foreach(test_src ${TEST_SOURCES})
-    get_filename_component(test_name ${test_src} NAME_WE)
-    add_executable(${test_name} ${test_src})
-    target_link_libraries(${test_name} PRIVATE libeta)
-    # it'll be accessible via a binary named the same as the source file
-    add_test(NAME ${test_name} COMMAND ${test_name})
-endforeach()
+# Create a helper function to reduce boilerplate
+function(create_test_executable folder_name file_name)
+    set(test_target "${folder_name}_test")
+    
+    add_executable(${test_target} "${folder_name}/${file_name}")
+    target_link_libraries(${test_target} PRIVATE CLI11 libeta)
+    
+    # This puts the binary in a folder named after the category (e.g., build/lexer/lexer_test_bin)
+    set_target_properties(${test_target} PROPERTIES 
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${folder_name}"
+    )
+    
+    add_test(NAME ${test_target} COMMAND ${test_target})
+endfunction()
 
+# Manually define your tests
+create_test_executable("lexer" "lexer_test.cpp")
+create_test_executable("typechecker" "type_check_test.cpp")

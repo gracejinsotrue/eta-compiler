@@ -612,9 +612,9 @@ namespace eta {
         current.end = lastLoc.end;
     }
     
-    /* Reports lexer error. */
+    /* Reports any error. */
     void BisonParser::error(const location_t &location, const std::string &message) {
-        os << "Lexer error at [" << location.start.line << ":" << location.start.column 
+        os << "Lexical error beginning at [" << location.start.line << ":" << location.start.column 
                   << "]-[" << location.end.line << ":" << location.end.column << "]" 
                   << message << "\n";
     } 

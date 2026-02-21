@@ -24,7 +24,6 @@ void Lexer::copy_value(const std::size_t leftTrim,
     // *yylval_ = std::string(yytext + leftTrim, yytext + endPos);
 }
 
-// TODO: add token type as string.
 BisonParser::token::token_kind_type Lexer::dump_token( BisonParser::token::token_kind_type token_type, const std::string& text){
     display_text_ = text;
     if(dump){
