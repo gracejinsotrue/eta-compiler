@@ -398,20 +398,20 @@ class CallStmtNode : public StmtNode {
 class GlobalDeclNode : public ASTNode {
   private:
     std::unique_ptr<IdNode> id_;
-    std::unique_ptr<AnnotationNode> type_;
+    std::unique_ptr<AnnotationNode> annotation_;
     std::optional<std::unique_ptr<ExprNode>> init_val_;
 
   public:
     std::shared_ptr<Symbol> symbol = nullptr;
 
     GlobalDeclNode(std::unique_ptr<IdNode> id,
-                   std::unique_ptr<AnnotationNode> type,
+                   std::unique_ptr<AnnotationNode> annotation,
                    std::optional<std::unique_ptr<ExprNode>> init_val)
-        : id_(std::move(id)), type_(std::move(type)),
+        : id_(std::move(id)), annotation_(std::move(annotation)),
           init_val_(std::move(init_val)) {}
 
     const IdNode &id() const { return *id_; }
-    const AnnotationNode &type() const { return *type_; }
+    const AnnotationNode &annotation() const { return *annotation_; }
     // Returns the initialiser value for this GlobalDeclNode, if it exists. It's
     // on the caller to ensure this via has_init_val().
     const ExprNode &init_val() const { return *init_val_->get(); }
