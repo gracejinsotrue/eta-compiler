@@ -21,7 +21,6 @@ class Context {
     void insert(std::string symbol, Type type);
 
     Context *make_child();
-    std::unique_ptr<Context> pop_scope();
 };
 
 } // namespace eta
