@@ -4,14 +4,13 @@
 #define __AST_HPP__
 
 #include "ast_visitor.hpp"
+#include "type.hpp"
 #include <cassert>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
-#include "type.hpp"
-#include "symbol.hpp"
 
 #define WITH_ACCEPT()                                                          \
     void accept(ASTVisitor &visitor) const { visitor.visit(*this); }
@@ -20,6 +19,8 @@ namespace eta {
 
 class ASTNode {
   public:
+    std::optional<Type> type = std::nullopt;
+
     virtual ~ASTNode() = default;
 
     virtual void accept(ASTVisitor &visitor) const = 0;
@@ -29,10 +30,7 @@ class ASTNode {
 // # EXPRESSIONS #
 // ###############
 
-class ExprNode : public ASTNode {
-  public:
-    std::unique_ptr<Type> type = nullptr;
-};
+class ExprNode : public ASTNode {};
 
 class LiteralNode : public ExprNode {};
 
@@ -82,8 +80,6 @@ class IdNode : public ExprNode {
     std::string name_;
 
   public:
-    std::shared_ptr<Symbol> symbol = nullptr;
-
     explicit IdNode(std::string name) : name_(name) {}
     const std::string name() const { return name_; }
     WITH_ACCEPT()
@@ -178,8 +174,6 @@ class FunctionCallNode : public ExprNode {
     std::vector<std::unique_ptr<ExprNode>> args_;
 
   public:
-    std::shared_ptr<Symbol> symbol = nullptr;
-
     FunctionCallNode(std::unique_ptr<IdNode> id,
                      std::vector<std::unique_ptr<ExprNode>> args)
         : id_(std::move(id)), args_(std::move(args)) {};
@@ -402,8 +396,6 @@ class GlobalDeclNode : public ASTNode {
     std::optional<std::unique_ptr<ExprNode>> init_val_;
 
   public:
-    std::shared_ptr<Symbol> symbol = nullptr;
-
     GlobalDeclNode(std::unique_ptr<IdNode> id,
                    std::unique_ptr<AnnotationNode> annotation,
                    std::optional<std::unique_ptr<ExprNode>> init_val)
@@ -441,8 +433,6 @@ class DeclNode : public StmtNode {
     std::unique_ptr<AnnotationNode> type_;
 
   public:
-    std::shared_ptr<Symbol> symbol = nullptr;
-
     DeclNode(std::unique_ptr<IdNode> id, std::unique_ptr<AnnotationNode> type)
         : id_(std::move(id)), type_(std::move(type)) {}
 
@@ -463,8 +453,6 @@ class FunctionDefNode : public ASTNode {
     std::unique_ptr<BlockNode> body_;
 
   public:
-    std::shared_ptr<Symbol> symbol = nullptr;
-
     FunctionDefNode(std::unique_ptr<IdNode> id,
                     std::vector<std::unique_ptr<DeclNode>> params,
                     std::vector<std::unique_ptr<AnnotationNode>> ret_types,
@@ -487,8 +475,6 @@ class MethodDeclNode : public ASTNode {
     std::vector<std::unique_ptr<AnnotationNode>> ret_types_;
 
   public:
-    std::shared_ptr<Symbol> symbol = nullptr;
-
     MethodDeclNode(std::unique_ptr<IdNode> id,
                    std::vector<std::unique_ptr<DeclNode>> params,
                    std::vector<std::unique_ptr<AnnotationNode>> ret_types)

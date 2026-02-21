@@ -4,13 +4,8 @@
 #include <vector>
 
 namespace eta {
-enum class TypeKind {
-    Int,
-    Bool,
-    Array,
-    Sequence,
-    Func,
-};
+enum class TypeKind { Int, Bool, Array, Sequence, Function, Unit, Void };
+//            control flow behavioral descriptors, not real types ^
 
 struct Type {
     TypeKind kind;
