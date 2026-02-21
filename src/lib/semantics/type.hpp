@@ -21,6 +21,8 @@ class Type {
 
     explicit Type(TypeKind kind, std::vector<Type> children);
 
+    inline bool is_primitive() const;
+
   public:
     TypeKind kind;
 
@@ -38,28 +40,26 @@ class Type {
     static Type make_tuple(std::vector<Type> elements);
     /// Creates a new Type representing a function. return_type MUST have
     /// this->kind == TypeKind::Tuple
-    static Type make_function(std::vector<Type> params,
-                                     Type return_type);
+    static Type make_function(std::vector<Type> params, Type return_type);
 
     // Get the element type for a Array type.
     //
     // Requires kind == TypeKind::Array
     const std::optional<Type> element_type() const;
-
     // Get all Type elements for a Tuple type.
     //
     // Requires kind == TypeKind::Tuple
     const std::optional<std::span<const Type>> elements() const;
-
     // Get the param Types for a Function type.
     //
     // Requires kind == TypeKind::Function
     const std::optional<std::span<const Type>> params() const;
-
     // Get the return Type for a Function type.
     //
     // Requires kind == TypeKind::Function
     const std::optional<Type> return_type() const;
+
+    const bool equals(Type other) const;
 };
 } // namespace eta
 #endif

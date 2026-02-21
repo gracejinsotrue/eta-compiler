@@ -8,6 +8,11 @@ namespace eta {
 Type::Type(TypeKind kind, std::vector<Type> children)
     : children(children), kind(kind) {};
 
+bool Type::is_primitive() const {
+    return kind == TypeKind::Unit || kind == TypeKind::Void ||
+           kind == TypeKind::Int || kind == TypeKind::Bool;
+}
+
 Type Type::make_unit() { return Type(TypeKind::Unit, {}); };
 Type Type::make_void() { return Type(TypeKind::Void, {}); };
 Type Type::make_int() { return Type(TypeKind::Int, {}); };
@@ -45,6 +50,23 @@ const std::optional<Type> Type::return_type() const {
     return kind == TypeKind::Function
                ? std::make_optional(children.at(children.size() - 1))
                : std::nullopt;
+}
+
+const bool Type::equals(Type other) const {
+    if (is_primitive() && other.is_primitive()) {
+        return this->kind == other.kind;
+    }
+    if (kind != other.kind || children.size() != other.children.size()) {
+        return false;
+    }
+    // at this point all we can do is recursively check that our children match
+    // the other's children
+    for (size_t i = 0; i < children.size(); i++) {
+        if (!children[i].equals(other.children[0])) {
+            return false;
+        }
+    }
+    return true;
 }
 
 } // namespace eta
