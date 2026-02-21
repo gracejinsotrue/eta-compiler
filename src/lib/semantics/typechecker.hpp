@@ -1,8 +1,18 @@
 #include "ast_visitor.hpp"
+#include "context.hpp"
+#include <memory>
 
 namespace eta {
 class TypeChecker : public ASTVisitor {
+  private:
+    std::unique_ptr<Context> root_scope;
+    Context *current_scope;
+
   public:
+    TypeChecker()
+        : root_scope(std::make_unique<Context>(nullptr)),
+          current_scope(root_scope.get()) {};
+
     void visit(const NumNode &node) override;
     void visit(const BoolNode &node) override;
     void visit(const CharNode &node) override;
@@ -30,5 +40,6 @@ class TypeChecker : public ASTVisitor {
     void visit(const FunctionDefNode &node) override;
     void visit(const MethodDeclNode &node) override;
     void visit(const InterfaceNode &node) override;
-    void visit(const ProgramNode &node) override;};
+    void visit(const ProgramNode &node) override;
+};
 } // namespace eta
