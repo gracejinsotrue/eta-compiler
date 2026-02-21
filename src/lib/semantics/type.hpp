@@ -60,6 +60,8 @@ class Type {
     const std::optional<Type> return_type() const;
 
     const bool equals(Type other) const;
+
+    static Type resolve_statement_type(Type t1, Type t2);
 };
 } // namespace eta
 #endif

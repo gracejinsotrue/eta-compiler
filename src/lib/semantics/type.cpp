@@ -69,4 +69,12 @@ const bool Type::equals(Type other) const {
     return true;
 }
 
+Type Type::resolve_statement_type(Type t1, Type t2) {
+    if (t1.kind == t2.kind) {
+        return t1.kind == TypeKind::Void ? Type::make_void()
+                                         : Type::make_unit();
+    }
+    return Type::make_unit();
+}
+
 } // namespace eta
