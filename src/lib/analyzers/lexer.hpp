@@ -32,6 +32,7 @@ constexpr std::string type_to_string(BisonParser::token::token_kind_type type) {
 
 class Lexer : public yy_eta_FlexLexer {
   private:
+    const std::string filename_;
     int current_line_ = 1;
     int current_column_ = 1;
     int start_line_ = 1;
@@ -53,8 +54,9 @@ class Lexer : public yy_eta_FlexLexer {
     location_t *yylloc_ = nullptr;
 
   public:
-    Lexer(std::istream &in, std::ostream &out, const bool dump, const bool is_eta, const bool debug)
-        : yy_eta_FlexLexer(&in, &out), dump(dump), file_kind_((is_eta) ? FileKind::ETA_FILE : FileKind::ETI_FILE) {
+    //Note: filename is copied to filename_. don't change it.
+    Lexer(const std::string& filename, std::istream &in, std::ostream &out, const bool dump, const bool is_eta, const bool debug)
+        : yy_eta_FlexLexer(&in, &out), filename_(filename), dump(dump), file_kind_((is_eta) ? FileKind::ETA_FILE : FileKind::ETI_FILE) {
         yy_eta_FlexLexer::set_debug(debug);
     }
 

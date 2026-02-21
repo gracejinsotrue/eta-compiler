@@ -14,7 +14,7 @@ namespace eta {
     };
 
     /**
-     * Define location of a token by start and end.
+     * Define location of a token in a single file by start and end.
      * For example,
      *  Hello
      *  World!
@@ -22,6 +22,7 @@ namespace eta {
      * Notice that the row and column starts at 1.
      */
     struct location_t {
+        const std::string *const filename = nullptr;
         position_t start;
         position_t end;
 

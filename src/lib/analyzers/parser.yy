@@ -613,17 +613,20 @@ namespace eta {
     }
     
     /* Reports any error. */
+    
     void BisonParser::error(const location_t &location, const std::string &message) {
-        os << "Lexical error beginning at [" << location.start.line << ":" << location.start.column 
-                  << "]-[" << location.end.line << ":" << location.end.column << "]" 
-                  << message << "\n";
+    //    os << "Lexical error beginning at [" << location.start.line << ":" << location.start.column 
+    //              << "]-[" << location.end.line << ":" << location.end.column << "]" 
+    //              << message << "\n";
     } 
+    
 
-    /* Reports grammar error. */
     void eta::BisonParser::report_syntax_error(const context& yyctx)  const{
+        throw "Syntax error";
+
         const auto& loc = yyctx.location();
         auto kind = yyctx.token();
-        os<< loc.start.line << ":" <<loc.start.column << " error:Unexpected token "
-          << token_lexeme_for_error(kind, this) <<"\n";
+        // os<< loc.start.line << ":" <<loc.start.column << " error:Unexpected token "
+        //  << token_lexeme_for_error(kind, this) <<"\n";
     }
 }

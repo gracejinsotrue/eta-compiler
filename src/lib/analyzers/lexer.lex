@@ -1,6 +1,7 @@
 %{
     #include "lexer.hpp"
     #include "parser.tab.hpp"
+    #include "exceptions.hpp"
     #include <codecvt>
     #include <cstdint>
     #include <locale>
@@ -139,10 +140,12 @@ Comment       "//"[^\n]*
     using Token = BisonParser::token;
 %}
 
+
 <FIRST_TOKEN>. {
     yyless(0);
     BEGIN(INITIAL);
     reset_position();
+    yylloc_->filename = filename_; // Assigned only once at the start.
     yylloc_->start.line = 1;
     yylloc_->start.column = 1;
     yylloc_->end.line = 1;
@@ -178,6 +181,7 @@ Comment       "//"[^\n]*
     ' {
         BEGIN(INITIAL);
         dump_token(Token::YYerror, "empty character literal"); 
+        throw "Lexical Error";
         //throw eta::BisonParser::syntax_error(*lloc, "error:empty character literal");
     }
 
