@@ -13,6 +13,7 @@
     #include <variant>
     #include "location_t.hpp"
     #include "ast.hpp"
+    #include "exceptions.hpp"
 
     namespace eta {
         class Lexer;
@@ -41,6 +42,7 @@
 %parse-param {std::ostream &os}
 %parse-param {std::unique_ptr<eta::ProgramNode> &ast_root}
 %parse-param {std::unique_ptr<eta::InterfaceNode> &interface_root}
+%parse-param {bool dump}
 %parse-param {const bool debug}
 
 %initial-action
@@ -622,11 +624,14 @@ namespace eta {
     
 
     void eta::BisonParser::report_syntax_error(const context& yyctx)  const{
-        throw "Syntax error";
-
-        const auto& loc = yyctx.location();
+        const auto loc = yyctx.location();
         auto kind = yyctx.token();
-        // os<< loc.start.line << ":" <<loc.start.column << " error:Unexpected token "
-        //  << token_lexeme_for_error(kind, this) <<"\n";
+
+        if(dump){
+            os<< loc.start.line << ":" <<loc.start.column << " error:Unexpected token "
+            << token_lexeme_for_error(kind, this) <<"\n";
+        }
+
+        throw SyntaxError(loc, "Unexpected token" + token_lexeme_for_error(kind, this));
     }
 }

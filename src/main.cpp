@@ -23,11 +23,14 @@ int run(std::istream &input, const bool is_eta, const bool debug) {
         eta::Lexer lexer{input, std::cout, false, is_eta, debug}; 
         std::unique_ptr<eta::ProgramNode> ast_root;
         std::unique_ptr<eta::InterfaceNode> interface_root;
-        eta::BisonParser parser{lexer, std::cout, ast_root, interface_root, false};
+        eta::BisonParser parser{lexer, std::cout, ast_root, interface_root, false, false};
         int result = parser.parse();
         return result;
-    } catch (const char* msg) {
-        std::cerr << msg << std::endl;
+    } catch (const LexicalError& e) {
+        //TODO
+        return 1;
+    } catch (const SyntaxError& e){
+        //TODO
         return 1;
     }
 }
@@ -46,6 +49,7 @@ int generate_lexer_output(std::istream& is, std::ostream& os, const bool is_eta)
             auto token = lexer.yylex(&dummy, &dummy2);
             if (token == 0) return 0;
         } catch (const LexicalError& e) {
+            //TODO
             std::cerr << e.what() << std::endl;
             return 1; 
         }
@@ -57,7 +61,7 @@ int generate_parser_output(std::istream& is, std::ostream& os, const bool is_eta
     eta::Lexer lexer{is, std::cout, false, is_eta, false};
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
-    eta::BisonParser parser(lexer, os, ast_root, interface_root, false);
+    eta::BisonParser parser(lexer, os, ast_root, interface_root, true, false); //dump true, debug false.
     try{
         int result = parser.parse();
         if (result != 0) return 1;
@@ -73,9 +77,14 @@ int generate_parser_output(std::istream& is, std::ostream& os, const bool is_eta
             os << printer.result() << std::endl;
         }
 
-    } catch (const char* msg){
-        os << msg << std::endl;
-        std::cerr << msg << std::endl;
+    } catch (const LexicalError& e){
+        //TODO
+        std::cerr << e.what() << std::endl;
+        return 1;
+    } catch (const SyntaxError& e){
+        //TODO
+        std::cerr << e.what() << std::endl;
+        return 1;
     }
 
     return 0;
