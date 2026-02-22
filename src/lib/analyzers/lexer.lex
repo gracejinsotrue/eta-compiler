@@ -37,7 +37,11 @@
                 current_line_++; \
                 current_column_ = 1; \
             } else { \
-                current_column_++; \
+                /* Fixes two-byte character incrementing column twice */ \
+                unsigned char c = static_cast<unsigned char>(yytext[i]); \
+                if ((c & 0xC0) != 0x80) { \
+                    current_column_++; \
+                } \
             } \
         } \
         end_line_ = current_line_; \
@@ -113,7 +117,7 @@ Letter        [a-zA-Z]
 Digit         [0-9]
 Identifier    {Letter}({Digit}|{Letter}|\_|')*
 Integer       0|[1-9]{Digit}*
-ASC           [\x00-\x21\x23-\x26\x28-\x7E]
+ASC    [\x00-\x21\x23-\x26\x28-\x5B\x5D-\x7E]
 U             [\x80-\xbf]
 U2            [\xc2-\xdf]
 U3            [\xe0-\xef]
@@ -123,7 +127,7 @@ UnicodeLiteral \\x\{[0-9a-fA-F]{1,6}\}
 Char          {UANY}|{UnicodeLiteral}
 CharLiteral   '{Char}'
 StringLiteral {Char}|{Whitespace}|'
-Comment       \/\/.*$
+Comment       "//"[^\n]*
 
 %s CHAR_START
 %s CHAR_END
@@ -185,7 +189,7 @@ Comment       \/\/.*$
     }
 
     \\\\ {
-        string_buf.set("\\");
+        string_buf.set("\\", "\\\\");
         BEGIN(CHAR_END);
     }
 
@@ -195,7 +199,7 @@ Comment       \/\/.*$
     }
 
     \\' {
-        string_buf.set("'");
+        string_buf.set("'", "\\'");
         BEGIN(CHAR_END);
     }
 
@@ -208,6 +212,18 @@ Comment       \/\/.*$
         string_buf.set("\t", "\\t");
         BEGIN(CHAR_END);
     }
+
+    \" {
+        /* matches '"' and outputs character " */
+        string_buf.set("\"");
+        BEGIN(CHAR_END);
+    }
+
+    \\\" { 
+        /* matches '\"' and outputs character \" */
+            string_buf.set("\"", "\\\""); 
+            BEGIN(CHAR_END); 
+        }
 
     {UnicodeLiteral} {
         auto codepoint = parse_codepoint(yytext);
@@ -228,9 +244,18 @@ Comment       \/\/.*$
     }
 
     {Char} {
+        /* Reference compiler displays two bytes character using octal representation, 
+        but we choose to just display it as is written in source code.*/
         string_buf.set(yytext);
         BEGIN(CHAR_END);
     }
+
+    \\. {
+            /* catches invalid escape sequences */
+            BEGIN(INITIAL);
+            dump_token(Token::YYerror, "error:invalid escape sequence");
+            throw eta::BisonParser::syntax_error(*lloc, "error:invalid escape sequence");
+        }
 
     /*  Add a fallback for illegal characters inside the character literal */
     . {
@@ -293,7 +318,7 @@ Comment       \/\/.*$
     }
     
     \\\\ {
-        string_buf.append("\\");
+        string_buf.append("\\", "\\\\");
     }
 
     \\n {
@@ -301,7 +326,7 @@ Comment       \/\/.*$
     }
 
     \\\" {
-        string_buf.append("\"");
+        string_buf.append("\"" , "\\\"");
     }
 
     \\0 {
@@ -342,6 +367,13 @@ Comment       \/\/.*$
         yylval_->emplace<std::string>(string_buf.display_text);
         return Token::STRING;
     }
+
+    \\. {
+            /* catches invalid escape sequences */
+            BEGIN(INITIAL);
+            dump_token(Token::YYerror, "error:invalid escape sequence");
+            throw eta::BisonParser::syntax_error(*lloc, "error:invalid escape sequence");
+        }
 }
 
 <INITIAL>{
@@ -392,8 +424,13 @@ Comment       \/\/.*$
 
 
     {Integer} {
-        dump_token(Token::INTEGER, yytext);
-        yylval_->emplace<uint64_t>(std::stoull(yytext));
+        try {
+            yylval_->emplace<uint64_t>(std::stoull(yytext));
+            dump_token(Token::INTEGER, yytext);
+        } catch (const std::out_of_range& e) {
+            dump_token(Token::YYerror, "error:integer literal too large");
+            throw eta::BisonParser::syntax_error(*lloc, "error:integer literal too large");
+        }
         return Token::INTEGER;
     }
 
