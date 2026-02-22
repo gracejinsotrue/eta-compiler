@@ -123,7 +123,7 @@
 %type <std::unique_ptr<StmtNode>> stmt if_stmt while_stmt return_stmt assignment_or_decl
 
 // for assignemnt and delcaration
-%type <std::unique_ptr<ExprNode>> opt_global_init
+%type <std::unique_ptr<ExprNode>> opt_global_init global_literal
 %type <std::vector<std::unique_ptr<ExprNode>>> expr_list expr_args array_elements
 
 // for mixed Lists of DeclNode and LvalNode
@@ -310,7 +310,16 @@ global_decl : IDENTIFIER COLON unsized_type opt_global_init opt_semicolon {
     ;
 
 opt_global_init : /* empty */  { $$ = nullptr; }
-    | GETS literal             { $$ = std::move($2); }
+    | GETS global_literal      { $$ = std::move($2); }
+    ;
+
+global_literal : INTEGER { $$ = std::make_unique<NumNode>($1); }
+    | TRUE    { $$ = std::make_unique<BoolNode>(true); }
+    | FALSE   { $$ = std::make_unique<BoolNode>(false); }
+    | CHAR    { $$ = std::make_unique<CharNode>($1); }
+    | MINUS INTEGER %prec UMINUS {
+        $$ = std::make_unique<UnaryExprNode>(UnOp::UMINUS, std::make_unique<NumNode>($2));
+    }
     ;
 
 /* ==========================================================================
@@ -440,6 +449,9 @@ lvalue : IDENTIFIER {
         $$ = std::make_unique<IdLvalNode>(std::make_unique<IdNode>($1));
     }
     | lvalue LBRACKET expr RBRACKET {
+        $$ = std::make_unique<SubscriptLvalNode>(std::move($1), std::move($3), std::nullopt);
+    }
+    | function_call LBRACKET expr RBRACKET {
         $$ = std::make_unique<SubscriptLvalNode>(std::move($1), std::move($3), std::nullopt);
     }
     | UNDERSCORE {

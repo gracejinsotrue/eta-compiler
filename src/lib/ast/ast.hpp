@@ -259,18 +259,20 @@ class IdLvalNode : public LvalNode {
 
 class SubscriptLvalNode : public LvalNode {
   private:
-    std::unique_ptr<LvalNode> arr_;
+    // This is an ASTNode instead 
+    // of LvalNode because g1()[0] = RHS is legal
+    std::unique_ptr<ASTNode> arr_;
     std::unique_ptr<ExprNode> index_;
     std::optional<std::unique_ptr<ExprNode>> size_;
 
   public:
-    SubscriptLvalNode(std::unique_ptr<LvalNode> arr,
+    SubscriptLvalNode(std::unique_ptr<ASTNode> arr,
                       std::unique_ptr<ExprNode> index,
                       std::optional<std::unique_ptr<ExprNode>> size)
         : arr_(std::move(arr)), index_(std::move(index)),
           size_(std::move(size)) {}
 
-    LvalNode &arr() { return *arr_; }
+    ASTNode &arr() { return *arr_; }
     ExprNode &index() { return *index_; }
     // Returns the size specified by this subscript lval, if it exists. It is on
     // the caller to ensure it exists with has_size().
