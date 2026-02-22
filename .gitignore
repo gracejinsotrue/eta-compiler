@@ -20,6 +20,7 @@ etac
 **/lexer/lexer.h
 **/lexer/liblexer.a
 tmp
+test-harness
 
 *.parsed
 *.lexed

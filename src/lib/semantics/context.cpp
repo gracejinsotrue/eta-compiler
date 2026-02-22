@@ -24,7 +24,7 @@ Type *Context::lookup(std::string symbol) {
     return parent->lookup(symbol);
 }
 void Context::insert(std::string symbol, Type type) {
-    table.insert_or_assign(symbol, type);
+    table.insert({symbol, type});
 }
 
 } // namespace eta
