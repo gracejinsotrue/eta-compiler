@@ -13,7 +13,7 @@ private:
     static std::string format(const eta::location_t& loc, const std::string& msg) {
         std::ostringstream oss;
         oss << "Lexical error beginning at " 
-            << loc.filename << " : "<< loc.start.line << ":" << loc.end.column
+            << "unimplemented.eta" << " : "<< loc.start.line << ":" << loc.start.column
             << " - " << msg;
         return oss.str();
     }

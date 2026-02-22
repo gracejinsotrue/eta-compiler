@@ -145,7 +145,6 @@ Comment       "//"[^\n]*
     yyless(0);
     BEGIN(INITIAL);
     reset_position();
-    yylloc_->filename = filename_; // Assigned only once at the start.
     yylloc_->start.line = 1;
     yylloc_->start.column = 1;
     yylloc_->end.line = 1;
@@ -181,15 +180,14 @@ Comment       "//"[^\n]*
     ' {
         BEGIN(INITIAL);
         dump_token(Token::YYerror, "empty character literal"); 
-        throw "Lexical Error";
-        //throw eta::BisonParser::syntax_error(*lloc, "error:empty character literal");
+        throw LexicalError(*lloc, "empty character literal");
     }
 
     /* If we hit a literal newline byte, the literal is malformed. */
     \n {
         BEGIN(INITIAL);
         dump_token(Token::YYerror, "Invalid character constant");
-        //throw eta::BisonParser::syntax_error(*lloc, "error:Invalid character constant");
+        throw LexicalError(*lloc, "error:Invalid character constant");
     }
 
     \\\\ {
@@ -233,7 +231,7 @@ Comment       "//"[^\n]*
         auto codepoint = parse_codepoint(yytext);
         if (!is_valid_scalar(codepoint)) {
             dump_token(Token::YYerror, "invalid unicode codepoint");
-            //throw eta::BisonParser::syntax_error(*lloc, "error:invalid unicode codepoint");
+            throw LexicalError(*lloc, "Invalid unicode codepoint");
         }
 
 
@@ -258,14 +256,14 @@ Comment       "//"[^\n]*
             /* catches invalid escape sequences */
             BEGIN(INITIAL);
             dump_token(Token::YYerror, "invalid escape sequence");
-            //throw eta::BisonParser::syntax_error(*lloc, "error:invalid escape sequence");
+            throw LexicalError(*lloc, "Invalid escape sequence");
         }
 
     /*  Add a fallback for illegal characters inside the character literal */
     . {
         BEGIN(INITIAL);
         dump_token(Token::YYerror, "Invalid character constant");
-        //throw eta::BisonParser::syntax_error(*lloc, "error:Invalid character constant");
+        throw LexicalError(*lloc, "Invalid character constant");
     }
 
 }
@@ -284,33 +282,33 @@ Comment       "//"[^\n]*
     \n {
         BEGIN(INITIAL);
         dump_token(Token::YYerror, "invalid character literal");
-        //throw eta::BisonParser::syntax_error(*lloc, "error:Invalid character literal");
+        throw LexicalError(*lloc, "Invalid character literal");
     }
 
     . {
         BEGIN(INITIAL);
         dump_token(Token::YYerror, "invalid character literal");
-        //throw eta::BisonParser::syntax_error(*lloc, "error:Invalid character literal");
+        throw LexicalError(*lloc, "Invalid character literal");
     }
 }
 
 
 <CHAR_START><<EOF>> {
     BEGIN(INITIAL);
-    dump_token(Token::YYerror,"error:unclosed character literal");
-    //throw eta::BisonParser::syntax_error(*lloc, "error:unclosed character literal");
+    dump_token(Token::YYerror,"unclosed character literal");
+    throw LexicalError(*lloc, "Unclosed character literal");
 }
 
 <CHAR_END><<EOF>> {
     BEGIN(INITIAL);
-    dump_token(Token::YYerror,"error:unclosed character literal");
-    //throw eta::BisonParser::syntax_error(*lloc, "error:unclosed character literal");
+    dump_token(Token::YYerror,"unclosed character literal");
+    throw LexicalError(*lloc, "Unclosed character literal");
 }
 
 <STRING_STATE><<EOF>> {
     BEGIN(INITIAL);
-    dump_token(Token::YYerror,"error:unclosed string literal");
-    //throw eta::BisonParser::syntax_error(*lloc, "error:unclosed string constant");
+    dump_token(Token::YYerror,"unclosed string literal");
+    throw LexicalError(*lloc, "Unclosed string literal");
 }
 
 <STRING_STATE>{
@@ -318,7 +316,7 @@ Comment       "//"[^\n]*
     \n {
         BEGIN(INITIAL);
         dump_token(Token::YYerror,"error:string literal spans multiple lines");
-        //throw eta::BisonParser::syntax_error(*lloc, "error:string literal spans multiple lines");
+        throw LexicalError(*lloc, "String literal spans multiple lines");
     }
     
     \\\\ {
@@ -345,7 +343,7 @@ Comment       "//"[^\n]*
         auto codepoint = parse_codepoint(yytext);
         if (!is_valid_scalar(codepoint)) {
             dump_token(Token::YYerror,"error:invalid unicode codepoint");
-            //throw eta::BisonParser::syntax_error(*lloc, "error:invalid unicode codepoint");
+            throw LexicalError(*lloc, "Invalid unicode codepoint");
         }
 
         auto char_val = encode_utf8(codepoint);
@@ -376,7 +374,7 @@ Comment       "//"[^\n]*
             /* catches invalid escape sequences */
             BEGIN(INITIAL);
             dump_token(Token::YYerror, "Invalid escape sequence");
-            //throw eta::BisonParser::syntax_error(*lloc, "error:invalid escape sequence");
+            throw LexicalError(*lloc, "Invalid unicode codepoint");
         }
 }
 
@@ -433,7 +431,7 @@ Comment       "//"[^\n]*
             dump_token(Token::INTEGER, yytext);
         } catch (const std::out_of_range& e) {
             dump_token(Token::YYerror, "Integer literal too large");
-            //throw eta::BisonParser::syntax_error(*lloc, "error:integer literal too large");
+            throw LexicalError(*lloc, "Integer literal too large");
         }
         return Token::INTEGER;
     }
@@ -446,6 +444,6 @@ Comment       "//"[^\n]*
 }
 . {
     dump_token(Token::YYerror, "Lexer: No matching regex"); 
-    //throw eta::BisonParser::syntax_error(*lloc, "error:no matching regex");
+    throw LexicalError(*lloc, "No matching regex");
 }
 

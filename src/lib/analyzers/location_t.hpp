@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <ostream>
 #include <utility>
+#include <string_view>
 
 namespace eta {
     /**
@@ -20,9 +21,9 @@ namespace eta {
      *  World!
      * will have a token HELLO at ((1,1),(1,5)).
      * Notice that the row and column starts at 1.
+     * 
      */
     struct location_t {
-        const std::string *const filename = nullptr;
         position_t start;
         position_t end;
 

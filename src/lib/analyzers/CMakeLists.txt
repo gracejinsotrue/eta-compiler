@@ -31,9 +31,10 @@ add_library(analyzers
     ${BISON_parser_OUTPUTS}
 )
 
-
 target_include_directories(analyzers PUBLIC 
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_BINARY_DIR}
 )
+
+target_link_libraries(analyzers PUBLIC exceptions)
 

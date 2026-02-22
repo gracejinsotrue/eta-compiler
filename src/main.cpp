@@ -11,15 +11,16 @@
 #include "astprinter.hpp"
 #include "lexer.hpp"
 #include "parser.tab.hpp"
+#include "exceptions.hpp"
 
 using namespace eta;
 
 /**
  * Executes complete compilation steps.
  */
-int run(std::string& filename, std::istream &input, const bool is_eta, const bool debug) {
+int run(std::istream &input, const bool is_eta, const bool debug) {
     try {
-        eta::Lexer lexer{filename, input, std::cout, false, is_eta, debug}; 
+        eta::Lexer lexer{input, std::cout, false, is_eta, debug}; 
         std::unique_ptr<eta::ProgramNode> ast_root;
         std::unique_ptr<eta::InterfaceNode> interface_root;
         eta::BisonParser parser{lexer, std::cout, ast_root, interface_root, false};
@@ -35,8 +36,8 @@ int run(std::string& filename, std::istream &input, const bool is_eta, const boo
  * Runs the lexer on the given input stream and writes to
  * the given output stream until it generates an error token
  */
-int generate_lexer_output(std::string& filename, std::istream& is, std::ostream& os, const bool is_eta) {
-    eta::Lexer lexer{filename, is, os, true, is_eta, false};
+int generate_lexer_output(std::istream& is, std::ostream& os, const bool is_eta) {
+    eta::Lexer lexer{is, os, true, is_eta, false};
     eta::BisonParser::semantic_type dummy;
     eta::location_t dummy2;
 
@@ -44,16 +45,16 @@ int generate_lexer_output(std::string& filename, std::istream& is, std::ostream&
         try {
             auto token = lexer.yylex(&dummy, &dummy2);
             if (token == 0) return 0;
-        } catch (const char* msg) {
-            std::cerr << msg << std::endl;
+        } catch (const LexicalError& e) {
+            std::cerr << e.what() << std::endl;
             return 1; 
         }
     }
     return 0;
 }
 
-int generate_parser_output(std::string& filename, std::istream& is, std::ostream& os, const bool is_eta){
-    eta::Lexer lexer{filename, is, std::cout, false, is_eta, false};
+int generate_parser_output(std::istream& is, std::ostream& os, const bool is_eta){
+    eta::Lexer lexer{is, std::cout, false, is_eta, false};
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
     eta::BisonParser parser(lexer, os, ast_root, interface_root, false);
@@ -166,7 +167,7 @@ int main(int argc, char **argv) {
                 return 1; 
             }
             
-            generate_lexer_output(filename, ifs, lexer_ofs, is_eta);
+            generate_lexer_output(ifs, lexer_ofs, is_eta);
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
         }
@@ -182,7 +183,7 @@ int main(int argc, char **argv) {
                 std::cerr << "Error: Could not open file " << parser_output_file << std::endl;
                 return 1; 
             }
-            generate_parser_output(filename, ifs, parser_ofs, is_eta);
+            generate_parser_output(ifs, parser_ofs, is_eta);
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
         }
@@ -201,7 +202,7 @@ int main(int argc, char **argv) {
         // }
 
         if(!lex_flag && !parse_flag){
-            int result = run(filename, ifs, is_eta, debug);
+            int result = run(ifs, is_eta, debug);
             if (result != 0) return result;
         }
         
