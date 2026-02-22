@@ -3,6 +3,7 @@
 #include <sstream>
 #include "location_t.hpp"
 
+
 class LexicalError : public std::runtime_error {
 public:
     LexicalError(const eta::location_t& loc, const std::string& msg)

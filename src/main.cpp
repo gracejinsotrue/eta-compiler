@@ -6,6 +6,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <streambuf>
 
 #include "ast.hpp"
 #include "astprinter.hpp"
@@ -13,25 +14,50 @@
 #include "parser.tab.hpp"
 #include "exceptions.hpp"
 
-using namespace eta;
+namespace ExitCode {
+    constexpr int Success      = 0;
+    constexpr int LexicalError = 1;
+    constexpr int SyntaxError  = 2;
+    constexpr int FileError    = 3;
+    constexpr int GeneralError = 4;
+}
+
+class NullBuffer : public std::streambuf {
+public:
+    int overflow(int c) override { return c; }
+};
+
+class NullStream : public std::ostream {
+    NullBuffer nb;
+public:
+    NullStream() : std::ostream(&nb) {}
+};
 
 /**
  * Executes complete compilation steps.
  */
-int run(std::istream &input, const bool is_eta, const bool debug) {
+int run(std::istream &input,
+    const bool is_eta,
+    const bool debug ) {
+
     try {
-        eta::Lexer lexer{input, std::cout, false, is_eta, debug}; 
+        NullStream nullstream;
+        eta::Lexer lexer{input, nullstream, false, is_eta, debug}; 
         std::unique_ptr<eta::ProgramNode> ast_root;
         std::unique_ptr<eta::InterfaceNode> interface_root;
-        eta::BisonParser parser{lexer, std::cout, ast_root, interface_root, false, false};
+        eta::BisonParser parser{lexer, nullstream, ast_root, interface_root, false, debug};
+
         int result = parser.parse();
-        return result;
+        if(result != 0) return ExitCode::GeneralError;
+
+        return ExitCode::Success;
+
     } catch (const LexicalError& e) {
         //TODO
-        return 1;
+        return ExitCode::LexicalError;
     } catch (const SyntaxError& e){
         //TODO
-        return 1;
+        return ExitCode::SyntaxError;
     }
 }
 
@@ -47,50 +73,56 @@ int generate_lexer_output(std::istream& is, std::ostream& os, const bool is_eta)
     while (true) {
         try {
             auto token = lexer.yylex(&dummy, &dummy2);
-            if (token == 0) return 0;
+            if (token == 0) return ExitCode::Success;
         } catch (const LexicalError& e) {
             //TODO
-            std::cerr << e.what() << std::endl;
-            return 1; 
+            // std::cerr << e.what() << std::endl;
+            return ExitCode::LexicalError;
         }
     }
-    return 0;
+    return ExitCode::Success;
 }
 
 int generate_parser_output(std::istream& is, std::ostream& os, const bool is_eta){
-    eta::Lexer lexer{is, std::cout, false, is_eta, false};
+    NullStream nullstream;
+    eta::Lexer lexer{is, nullstream, false, is_eta, false};
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
     eta::BisonParser parser(lexer, os, ast_root, interface_root, true, false); //dump true, debug false.
     try{
         int result = parser.parse();
-        if (result != 0) return 1;
+        if (result != 0) return ExitCode::GeneralError;
 
         if (result == 0 && ast_root) {
-            ASTPrinter printer;
+            eta::ASTPrinter printer;
             ast_root->accept(printer);
             os << printer.result() << std::endl;
         }
         if (result == 0 && interface_root) {
-            ASTPrinter printer;
+            eta::ASTPrinter printer;
             interface_root->accept(printer);
             os << printer.result() << std::endl;
         }
 
     } catch (const LexicalError& e){
         //TODO
-        std::cerr << e.what() << std::endl;
-        return 1;
+        // std::cerr << e.what() << std::endl;
+        return ExitCode::LexicalError;
     } catch (const SyntaxError& e){
         //TODO
-        std::cerr << e.what() << std::endl;
-        return 1;
+        // std::cerr << e.what() << std::endl;
+        return ExitCode::SyntaxError;
     }
 
-    return 0;
+    return ExitCode::Success;
 }
 
+/**
+ * Initialize all the file streams and run appropriate functions.
+ * Note that main owns all the streams!!
+ */
 int main(int argc, char **argv) {
+
     // CLI11 requires long options to use --; rewrite -sourcepath to --sourcepath so spec's single-dash form works
     for (int i = 1; i < argc; ++i) {
         if (std::string(argv[i]) == "-sourcepath") {
@@ -107,22 +139,22 @@ int main(int argc, char **argv) {
     app.add_flag("--parse", parse_flag,
                  "Generate output from syntactic analysis");
 
-    std::string dir_path = ".";
-    app.add_option("-D", dir_path,
+    std::filesystem::path out_path{"."};
+    app.add_option("-D", out_path,
                    "Specify where to place generated diagnostic files");
         
 
-    std::vector<std::string> src_files;
+    std::vector<std::filesystem::path> src_files;
     app.add_option("src_files", src_files, "Source files (.eta or .eti)")
-        ->each([](const std::string &path) {
-            auto ext = std::filesystem::path(path).extension().string();
+        ->each([](const std::filesystem::path &path) {
+            auto ext = path.extension().string();
             if (ext != ".eta" && ext != ".eti") {
                 throw CLI::ValidationError(
                     "Source file must end with .eta or .eti");
             }
         });
 
-    std::string source_path;
+    std::filesystem::path source_path;
     app.add_option("--sourcepath", source_path, "-sourcepath <path>: Specify where to find input source files.")
         ->check(CLI::ExistingDirectory);
 
@@ -131,95 +163,81 @@ int main(int argc, char **argv) {
 
     CLI11_PARSE(app, argc, argv);
 
-    // // Handle Stdin (No source files) — treat as .eta
-    // if (src_files.empty()) {
-    //     return run(std::cin, true, debug);
-    // }
 
-    // Reading from source files.
     for (const auto& src_file : src_files) {
 
         std::filesystem::path full_src_path = src_file;
         if (!source_path.empty()) {
-            full_src_path = std::filesystem::path(source_path) / src_file;
+            full_src_path = source_path / src_file;
         }
 
         if (!std::filesystem::exists(full_src_path) || !std::filesystem::is_regular_file(full_src_path)) {
             std::cerr << "Error: Source file does not exist: " << full_src_path << std::endl;
-            return 1;
+            return ExitCode::FileError;
         }
         
         std::ifstream ifs{full_src_path};
         if (!ifs.is_open()) {
             std::cerr << "Error: Could not open file " << src_file << std::endl;
-            return 1;
+            return ExitCode::FileError;
         }
 
-        std::filesystem::path p{src_file}; // Example tmp/hello.eta
-        std::string filename = p.filename();
-        std::filesystem::path src_parent_dir = p.parent_path(); // Example  tmp
-        std::filesystem::path output_dir = dir_path / src_parent_dir; // Example out/tmp
+        /* Input file stream is fully initialized at this point */
 
-        const bool is_eta = p.extension().string().compare(".eta") == 0;
 
-        std::ofstream lexer_ofs;
-        std::ofstream parser_ofs;
+        std::filesystem::path filename = src_file.filename();
+        std::filesystem::path src_parent_dir = src_file.parent_path(); // Example tmp
+        std::filesystem::path full_out_path = out_path / src_parent_dir; // Example out/tmp
+
+        const bool is_eta = src_file.extension().string().compare(".eta") == 0;
 
         if(lex_flag){
-            std::filesystem::create_directories(output_dir);
-            std::filesystem::path lexer_output_file = output_dir / p.stem().replace_extension(".lexed"); //out/tmp/hello.lexed
+            std::ofstream lexer_ofs;
+            std::filesystem::create_directories(full_out_path);
+            std::filesystem::path lexer_output_file = full_out_path / filename.replace_extension(".lexed"); //out/tmp/hello.lexed
 
             lexer_ofs.open(lexer_output_file);
             
             if (!lexer_ofs.is_open()) {
                 std::cerr << "Error: Could not open file " << lexer_output_file << std::endl;
-                return 1; 
+                return ExitCode::FileError; 
             }
             
-            generate_lexer_output(ifs, lexer_ofs, is_eta);
+            int code = generate_lexer_output(ifs, lexer_ofs, is_eta);
+            if (code != ExitCode::Success) return code; //TODO: return or continue through?
+
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
+            lexer_ofs.close();
         }
 
 
         if(parse_flag){
-            std::filesystem::create_directories(output_dir);
-            std::filesystem::path parser_output_file = output_dir / p.stem().replace_extension(".parsed"); //out/tmp/hello.parsed
+            std::ofstream parser_ofs;
+            std::filesystem::create_directories(full_out_path);
+            std::filesystem::path parser_output_file = full_out_path / filename.replace_extension(".parsed"); //out/tmp/hello.parsed
 
             parser_ofs.open(parser_output_file);
             
             if (!parser_ofs.is_open()) {
                 std::cerr << "Error: Could not open file " << parser_output_file << std::endl;
-                return 1; 
+                return ExitCode::FileError; 
             }
-            generate_parser_output(ifs, parser_ofs, is_eta);
+
+            int code = generate_parser_output(ifs, parser_ofs, is_eta);
+            if (code != ExitCode::Success) return code; //TODO: return or continue through?
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
+            parser_ofs.close();
         }
-
-
-
-        // if(parse_flag){
-        //     parser_ofs.open(parser_out_path);
-        //     if (!parser_ofs.is_open()) {
-        //         std::cerr << "Error: Could not open file " << parser_out_path << std::endl;
-        //         return 1; 
-        //     }
-        //     generate_parser_output(ifs, parser_ofs, is_eta);
-        //     ifs.clear();
-        //     ifs.seekg(0, std::ios::beg);
-        // }
 
         if(!lex_flag && !parse_flag){
-            int result = run(ifs, is_eta, debug);
-            if (result != 0) return result;
+            int code = run(ifs, is_eta, debug);
+            return code;
         }
         
-        // Cleanup
         ifs.close();
-        lexer_ofs.close();
-        parser_ofs.close();
     }
 
-    return 0;
+    return ExitCode::Success;
 }

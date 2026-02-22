@@ -1,10 +1,19 @@
 #!/bin/sh
 
-# Builds the program and runs unit tests stored in ./tests
 rm -rf build
 ./cmake-init
 cmake --build build
+
+# Navigate into the tests build directory
 cd build/tests
+
+# 1. Run the C++ unit tests (now located directly in build/tests/)
 ./lexer_test
-cd ../../tests/parser
+
+# 2. Run the Python parser test
+# (CMake copied the parser folder here, so we just step inside it)
+cd parser
 python3 parser-test.py
+
+# Optional: return to the root directory when finished
+cd ../../../

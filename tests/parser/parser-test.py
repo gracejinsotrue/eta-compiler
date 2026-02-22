@@ -4,7 +4,7 @@ import difflib
 import sys
 
 # Configuration
-COMPILER_PATH = "../../build/etac" 
+COMPILER_PATH = "../../etac" 
 TEST_DIR = "./test-files/"
 
 # Set of files expected to fail compilation (e.g. syntax errors)

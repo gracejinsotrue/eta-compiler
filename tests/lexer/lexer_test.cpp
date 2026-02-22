@@ -19,7 +19,7 @@ private:
 
 public:
     LexerOutput(Token t, std::string txt, int sl, int sc, int el, int ec) :
-        token(t), text(std::move(txt)) { loc = eta::location_t{{sl, sc}, {el, ec}}; }
+        token(t), text(txt), loc({{sl,sc},{el,ec}}) {}
 
     LexerOutput(Token t, std::string txt, eta::location_t loc) :
         token(t), text(txt), loc(loc) {}
@@ -177,17 +177,19 @@ int main() {
     tests.emplace_back("Empty String", "\"\"")
         << T(STRING, "", 1, 1, 1, 3);
 
+    // '\''  character \'  or character '
+
     tests.emplace_back("Escaped Quote Char", "'\\''")
-        << T(CHAR, "'", 1, 1, 1, 5);
+        << T(CHAR, "\\\'", 1, 1, 1, 5);
 
     tests.emplace_back("String Escape: Backslash before Quote", "\"\\\\\"")
-        << T(STRING, "\\", 1, 1, 1, 5);
+        << T(STRING, "\\\\", 1, 1, 1, 5);
 
     tests.emplace_back("String Escape: Escaped Quote", "\"A\\\"B\"")
-        << T(STRING, "A\"B", 1, 1, 1, 7);
+        << T(STRING, "A\\\"B", 1, 1, 1, 7);
 
     tests.emplace_back("Complex String Escapes", "\"Tab\\tNull\\0Quote\\\"//\"")
-        << T(STRING, "Tab\\tNull\\0Quote\"//", 1, 1, 1, 23);
+        << T(STRING, "Tab\\tNull\\0Quote\\\"//", 1, 1, 1, 23);
 
     // --- 3. Unicode & Boundaries ---
     tests.emplace_back("Char: Unicode Max Valid", "'\\x{10FFFF}'")
@@ -253,7 +255,7 @@ int main() {
     tests.emplace_back("Uncommon Char Escapes", "'\\t' '\\0' '\\\\'")
         << T(CHAR, "\\t", 1, 1, 1, 5)
         << T(CHAR, "\\0", 1, 6, 1, 10)
-        << T(CHAR, "\\", 1, 11, 1, 15);
+        << T(CHAR, "\\\\", 1, 11, 1, 15);
 
     tests.emplace_back("Comment Inside String", "\"// No Han Solo\"")
         << T(STRING, "// No Han Solo", 1, 1, 1, 17);

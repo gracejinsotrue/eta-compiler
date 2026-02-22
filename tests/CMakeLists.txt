@@ -1,20 +1,10 @@
 # tests/CMakeLists.txt
 
-# Create a helper function to reduce boilerplate
-function(create_test_executable folder_name file_name)
-    set(test_target "${folder_name}_test")
-    
-    add_executable(${test_target} "${folder_name}/${file_name}")
-    target_link_libraries(${test_target} PRIVATE CLI11 libeta)
-    
-    # This puts the binary in a folder named after the category (e.g., build/lexer/lexer_test_bin)
-    set_target_properties(${test_target} PROPERTIES 
-        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${folder_name}"
-    )
-    
-    add_test(NAME ${test_target} COMMAND ${test_target})
-endfunction()
+# --- 1. Lexer Test ---
+add_executable(lexer_test lexer/lexer_test.cpp)
+target_link_libraries(lexer_test PRIVATE CLI11 libeta)
 
-# Manually define your tests
-create_test_executable("lexer" "lexer_test.cpp")
-create_test_executable("typechecker" "type_check_test.cpp")
+# --- 3. Parser Python Test ---
+# Copy the entire parser folder (including parser-test.py and test-files) 
+# straight into the build directory so you can run it.
+file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/parser" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")

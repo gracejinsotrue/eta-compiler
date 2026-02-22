@@ -9,6 +9,7 @@
     #include <memory>
     #include <cstdint>
     #include <optional>
+    #include <stdexcept>
     #include <iostream>
     #include <variant>
     #include "location_t.hpp"
@@ -617,10 +618,11 @@ namespace eta {
     /* Reports any error. */
     
     void BisonParser::error(const location_t &location, const std::string &message) {
-    //    os << "Lexical error beginning at [" << location.start.line << ":" << location.start.column 
-    //              << "]-[" << location.end.line << ":" << location.end.column << "]" 
-    //              << message << "\n";
-    } 
+        std::ostringstream oss;
+        oss << "Parser threw an unknown error. Location: " << location.to_string() 
+            << " Message: " << message << std::endl;
+        throw std::runtime_error(oss.str());
+    }
     
 
     void eta::BisonParser::report_syntax_error(const context& yyctx)  const{
