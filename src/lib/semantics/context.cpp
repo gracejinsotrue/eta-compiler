@@ -1,0 +1,35 @@
+#include "context.hpp"
+#include <memory>
+
+namespace eta {
+
+Context::Context(Context *parent)
+    : table(std::unordered_map<std::string, Type>()),
+      parent(std::move(parent)) {};
+
+Context *Context::make_child() {
+    auto child = std::make_unique<Context>(this);
+    children.push_back(std::move(child));
+    return children.at(children.size() - 1).get();
+}
+
+Type *Context::lookup(const std::string &symbol) {
+    auto iter = table.find(symbol);
+    if (iter != table.end()) {
+        return &iter->second;
+    }
+    if (parent == nullptr) {
+        return nullptr;
+    }
+    return parent->lookup(symbol);
+}
+
+bool Context::contains_local(const std::string &symbol) const {
+    return table.find(symbol) != table.end();
+}
+
+void Context::insert(const std::string &symbol, Type type) {
+    table.insert_or_assign(symbol, type);
+}
+
+} // namespace eta

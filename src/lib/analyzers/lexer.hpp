@@ -30,7 +30,7 @@ constexpr std::string type_to_string(BisonParser::token::token_kind_type type) {
 }
 
 class Lexer : public yy_eta_FlexLexer {
-  private:
+private:
     int current_line_ = 1;
     int current_column_ = 1;
     int start_line_ = 1;
@@ -42,6 +42,7 @@ class Lexer : public yy_eta_FlexLexer {
     /** If true, next yylex() returns ETA_START or ETI_START as the first token. */
     bool first_token_ = true;
     FileKind file_kind_;
+    std::string_view filename_;
 
     std::string display_text_; //used for test cases
 
@@ -51,10 +52,14 @@ class Lexer : public yy_eta_FlexLexer {
     BisonParser::semantic_type *yylval_ = nullptr;
     location_t *yylloc_ = nullptr;
 
-  public:
+public:
     //Note: filename is copied to filename_. don't change it.
-    Lexer(std::istream &in, std::ostream &out, const bool dump, const bool is_eta, const bool debug)
-        : yy_eta_FlexLexer(&in, &out), dump(dump), file_kind_((is_eta) ? FileKind::ETA_FILE : FileKind::ETI_FILE) {
+    Lexer(std::string_view filename, std::istream &in, std::ostream &out, const bool dump, const bool is_eta, const bool debug)
+        : yy_eta_FlexLexer(&in, &out),
+          dump(dump),
+          file_kind_((is_eta) ? FileKind::ETA_FILE : FileKind::ETI_FILE),
+          filename_(filename)
+    {
         yy_eta_FlexLexer::set_debug(debug);
     }
 
@@ -83,7 +88,7 @@ class Lexer : public yy_eta_FlexLexer {
         start_line_ = start_column_ = end_line_ = end_column_ = 1;
     }
 
-  private:
+private:
     /* Writes the token into the output stream of this lexer.
      * Returns the token.
      */

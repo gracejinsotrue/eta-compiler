@@ -1,0 +1,11 @@
+// Multiple assignment to assignable expressions without function calls.
+
+f(x:int, y:bool, z:int[], i:int) {
+  x, y = 0, false
+  x, i = i, x
+  x, y, i = 1, true, 4
+  y, z = false, {1, 2, 3}
+  x, _ = 0 + 0, false 
+  z[x], z[i] = z[i], z[x]
+  x, _, z[i] = 1, 2, 3
+}

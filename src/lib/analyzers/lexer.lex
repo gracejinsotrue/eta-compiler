@@ -32,13 +32,13 @@
             start_line_ = current_line_; \
             start_column_ = current_column_; \
         } \
-        /* Standard position updating logic */ \
         for (int i = 0; i < yyleng; i++) { \
             if (yytext[i] == '\n') { \
                 current_line_++; \
                 current_column_ = 1; \
+            } else if (yytext[i] == '\t') { \
+                current_column_ = ((current_column_ - 1) / 4 + 1) * 4 + 1; \
             } else { \
-                /* Fixes two-byte character incrementing column twice */ \
                 unsigned char c = static_cast<unsigned char>(yytext[i]); \
                 if ((c & 0xC0) != 0x80) { \
                     current_column_++; \
@@ -145,6 +145,7 @@ Comment       "//"[^\n]*
     yyless(0);
     BEGIN(INITIAL);
     reset_position();
+    yylloc_->filename = filename_; //only first time
     yylloc_->start.line = 1;
     yylloc_->start.column = 1;
     yylloc_->end.line = 1;

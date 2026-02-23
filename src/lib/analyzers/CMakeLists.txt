@@ -25,7 +25,6 @@ flex_target(
 ADD_FLEX_BISON_DEPENDENCY(lexer parser)
 
 add_library(analyzers
-    ast.cpp
     lexer.cpp
     ${FLEX_lexer_OUTPUTS}
     ${BISON_parser_OUTPUTS}
@@ -36,5 +35,5 @@ target_include_directories(analyzers PUBLIC
     ${CMAKE_CURRENT_BINARY_DIR}
 )
 
-target_link_libraries(analyzers PUBLIC exceptions)
+target_link_libraries(analyzers PUBLIC frontend-utils)
 

@@ -20,8 +20,17 @@ etac
 **/lexer/lexer.h
 **/lexer/liblexer.a
 tmp
+test-harness
 
 *.parsed
 *.lexed
 *./pa2
 main.py
+make_tests.py
+check_results.py
+pa2_ta
+pa1_ta
+make_tests_p1.py 
+
+*grading.md
+
