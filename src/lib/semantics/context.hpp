@@ -17,10 +17,12 @@ class Context {
   public:
     Context(Context *parent);
 
-    Type *lookup(std::string symbol);
-    void insert(std::string symbol, Type type);
+    Type *lookup(const std::string &symbol);
+    bool contains_local(const std::string &symbol) const;
+    void insert(const std::string &symbol, Type type);
 
     Context *make_child();
+    Context *get_parent() { return parent; }
 };
 
 } // namespace eta

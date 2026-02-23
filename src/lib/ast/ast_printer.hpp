@@ -288,9 +288,8 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     //  -> (= (c3po int) (+ 'x' 47))
     // z:int -> (z int)
     void visit(AssignmentNode &node) override {
-        if (node.has_init_val()) {
+        if (node.has_init_vals()) {
             out_ << "(= ";
-            // handle potentially multiple LHS items
             if (node.lhs().size() > 1)
                 out_ << "(";
             for (size_t i = 0; i < node.lhs().size(); ++i) {
@@ -301,10 +300,19 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
             if (node.lhs().size() > 1)
                 out_ << ")";
             out_ << " ";
-            node.init_val().accept(*this);
+            if (node.init_vals().size() == 1) {
+                node.init_vals()[0]->accept(*this);
+            } else {
+                out_ << "(";
+                for (size_t i = 0; i < node.init_vals().size(); ++i) {
+                    if (i > 0)
+                        out_ << " ";
+                    node.init_vals()[i]->accept(*this);
+                }
+                out_ << ")";
+            }
             out_ << ")";
         } else {
-            // Standalone declarations or multiple assignments without init?
             out_ << "(";
             for (size_t i = 0; i < node.lhs().size(); ++i) {
                 if (i > 0)

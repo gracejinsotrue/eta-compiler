@@ -4,6 +4,7 @@
 #define __AST_HPP__
 
 #include "ast_visitor.hpp"
+#include "location_t.hpp"
 #include "type.hpp"
 #include <cassert>
 #include <cstdint>
@@ -20,6 +21,7 @@ namespace eta {
 class ASTNode {
   public:
     Type *type = nullptr;
+    location_t loc = {{0, 0}, {0, 0}};
 
     virtual ~ASTNode() = default;
 
@@ -356,20 +358,17 @@ class ReturnNode : public StmtNode {
 class AssignmentNode : public StmtNode {
   private:
     std::vector<std::unique_ptr<ASTNode>> lhs_;
-    std::optional<std::unique_ptr<ExprNode>> init_val_;
+    std::vector<std::unique_ptr<ExprNode>> init_vals_;
 
   public:
     AssignmentNode(std::vector<std::unique_ptr<ASTNode>> lhs,
-                   std::optional<std::unique_ptr<ExprNode>> init_val)
-        : lhs_(std::move(lhs)), init_val_(std::move(init_val)) {}
+                   std::vector<std::unique_ptr<ExprNode>> init_vals)
+        : lhs_(std::move(lhs)), init_vals_(std::move(init_vals)) {}
 
     std::vector<std::unique_ptr<ASTNode>> &lhs() { return lhs_; }
+    std::vector<std::unique_ptr<ExprNode>> &init_vals() { return init_vals_; }
 
-    // Returns the initialiser value node in this assignment, if it exists. It's
-    // on the caller to ensure this with has_init_val().
-    ExprNode &init_val() { return *init_val_->get(); }
-
-    bool has_init_val() { return init_val_.has_value(); }
+    bool has_init_vals() { return !init_vals_.empty(); }
     WITH_ACCEPT()
 };
 

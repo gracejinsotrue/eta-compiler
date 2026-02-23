@@ -52,29 +52,67 @@ const std::optional<Type> Type::return_type() const {
                : std::nullopt;
 }
 
-const bool Type::equals(Type other) const {
+bool Type::equals(const Type &other) const {
     if (is_primitive() && other.is_primitive()) {
         return this->kind == other.kind;
     }
     if (kind != other.kind || children.size() != other.children.size()) {
         return false;
     }
-    // at this point all we can do is recursively check that our children match
-    // the other's children
     for (size_t i = 0; i < children.size(); i++) {
-        if (!children[i].equals(other.children[0])) {
+        if (!children[i].equals(other.children[i])) {
             return false;
         }
     }
     return true;
 }
 
-Type Type::resolve_statement_type(Type t1, Type t2) {
-    if (t1.kind == t2.kind) {
-        return t1.kind == TypeKind::Void ? Type::make_void()
-                                         : Type::make_unit();
+Type Type::resolve_statement_type(const Type &t1, const Type &t2) {
+    if (t1.kind == TypeKind::Void && t2.kind == TypeKind::Void) {
+        return Type::make_void();
     }
     return Type::make_unit();
+}
+
+std::string Type::to_string() const {
+    switch (kind) {
+    case TypeKind::Int:
+        return "int";
+    case TypeKind::Bool:
+        return "bool";
+    case TypeKind::Array:
+        return children.at(0).to_string() + "[]";
+    case TypeKind::Unit:
+        return "unit";
+    case TypeKind::Void:
+        return "void";
+    case TypeKind::Tuple: {
+        std::string s = "(";
+        for (size_t i = 0; i < children.size(); i++) {
+            if (i > 0) s += ", ";
+            s += children[i].to_string();
+        }
+        s += ")";
+        return s;
+    }
+    case TypeKind::Function: {
+        auto p = params();
+        auto r = return_type();
+        std::string s = "fn(";
+        if (p) {
+            bool first = true;
+            for (const auto &t : *p) {
+                if (!first) s += ", ";
+                s += t.to_string();
+                first = false;
+            }
+        }
+        s += ") -> ";
+        if (r) s += r->to_string();
+        return s;
+    }
+    }
+    return "?";
 }
 
 } // namespace eta

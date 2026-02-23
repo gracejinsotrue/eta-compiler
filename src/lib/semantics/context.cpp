@@ -13,7 +13,7 @@ Context *Context::make_child() {
     return children.at(children.size() - 1).get();
 }
 
-Type *Context::lookup(std::string symbol) {
+Type *Context::lookup(const std::string &symbol) {
     auto iter = table.find(symbol);
     if (iter != table.end()) {
         return &iter->second;
@@ -23,8 +23,13 @@ Type *Context::lookup(std::string symbol) {
     }
     return parent->lookup(symbol);
 }
-void Context::insert(std::string symbol, Type type) {
-    table.insert({symbol, type});
+
+bool Context::contains_local(const std::string &symbol) const {
+    return table.find(symbol) != table.end();
+}
+
+void Context::insert(const std::string &symbol, Type type) {
+    table.insert_or_assign(symbol, type);
 }
 
 } // namespace eta

@@ -1,17 +1,51 @@
+#ifndef __TYPECHECKER_HPP__
+#define __TYPECHECKER_HPP__
+
+#include "ast.hpp"
 #include "ast_visitor.hpp"
 #include "context.hpp"
+#include "location_t.hpp"
 #include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 namespace eta {
+
+struct SemanticError : public std::runtime_error {
+    location_t loc;
+    SemanticError(const location_t &loc, const std::string &msg)
+        : std::runtime_error(msg), loc(loc) {}
+};
+
 class TypeChecker : public ASTVisitor {
   private:
     std::unique_ptr<Context> root_ctx;
     Context *current_ctx;
 
+    Type result_;
+    Type stmt_result_;
+
+    std::vector<Type> current_return_types_;
+    bool in_function_ = false;
+
+    std::vector<std::unique_ptr<Type>> type_pool_;
+
+    Type check_expr(ASTNode &node);
+    Type check_stmt(StmtNode &node);
+    Type annotation_to_type(AnnotationNode &ann);
+    void check_annotation_sizes(AnnotationNode &ann);
+    Type *alloc_type(Type t);
+    [[noreturn]] void error(const location_t &loc, const std::string &msg);
+
   public:
     TypeChecker()
         : root_ctx(std::make_unique<Context>(nullptr)),
-          current_ctx(root_ctx.get()) {};
+          current_ctx(root_ctx.get()),
+          result_(Type::make_unit()),
+          stmt_result_(Type::make_unit()) {}
+
+    void check(ProgramNode &program);
 
     void visit(NumNode &node) override;
     void visit(BoolNode &node) override;
@@ -42,4 +76,6 @@ class TypeChecker : public ASTVisitor {
     void visit(InterfaceNode &node) override;
     void visit(ProgramNode &node) override;
 };
+
 } // namespace eta
+#endif

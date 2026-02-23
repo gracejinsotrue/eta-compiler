@@ -176,6 +176,7 @@ input : ETA_START eta_program {
 
 eti_interface : method_decl_list {
         $$ = std::make_unique<InterfaceNode>(std::move($1));
+        $$->loc = @$;
     }
     ;
 
@@ -190,11 +191,9 @@ method_decl_list : method_interface {
     ;
 
 method_interface : IDENTIFIER LPAREN args RPAREN return_types opt_semicolon {
-        $$ = std::make_unique<MethodDeclNode>(
-            std::make_unique<IdNode>($1),
-            std::move($3),
-            std::move($5)
-        );
+        auto id = std::make_unique<IdNode>($1); id->loc = @1;
+        $$ = std::make_unique<MethodDeclNode>(std::move(id), std::move($3), std::move($5));
+        $$->loc = @$;
     }
     ;
 
@@ -204,24 +203,20 @@ method_interface : IDENTIFIER LPAREN args RPAREN return_types opt_semicolon {
 
 eta_program : use_list definitions {
         std::vector<std::unique_ptr<ASTNode>> decls;
-
-        // separate the definitions into methods and globals
         for (auto& decl : $2) {
             decls.push_back(std::move(decl));
         }
-        
-        // create the program node with separate lists for globals and methods
-        $$ = std::make_unique<ProgramNode>(
-            std::move($1),
-            std::move(decls)
-        );
+        $$ = std::make_unique<ProgramNode>(std::move($1), std::move(decls));
+        $$->loc = @$;
     }
     ;
 
 use_list : /* empty */ { $$ = std::vector<std::unique_ptr<UseNode>>(); }
     | use_list USE IDENTIFIER opt_semicolon { 
         $$ = std::move($1);
-        $$.push_back(std::make_unique<UseNode>(std::make_unique<IdNode>($3))); 
+        auto id = std::make_unique<IdNode>($3); id->loc = @3;
+        auto use = std::make_unique<UseNode>(std::move(id)); use->loc = @2;
+        $$.push_back(std::move(use));
     }
     ;
 
@@ -248,12 +243,14 @@ definition : function_def {
    ========================================================================== */
 
 function_def : IDENTIFIER LPAREN args RPAREN return_types block {
+        auto id = std::make_unique<IdNode>($1); id->loc = @1;
         $$ = std::make_unique<FunctionDefNode>(
-            std::make_unique<IdNode>($1),
-            std::move($3),
-            std::move($5),
+            std::move(id), 
+            std::move($3), 
+            std::move($5), 
             std::move($6)
         );
+        $$->loc = @$;
     }
     ;
 
@@ -272,10 +269,9 @@ arg_list : arg {
     ;
 
 arg : IDENTIFIER COLON unsized_type {
-        $$ = std::make_unique<DeclNode>(
-            std::make_unique<IdNode>($1), 
-            std::move($3)
-        );
+        auto id = std::make_unique<IdNode>($1); id->loc = @1;
+        $$ = std::make_unique<DeclNode>(std::move(id), std::move($3));
+        $$->loc = @$;
     }
     ;
 
@@ -300,12 +296,9 @@ type_list : unsized_type {
 global_decl : IDENTIFIER COLON unsized_type opt_global_init opt_semicolon {
         std::optional<std::unique_ptr<ExprNode>> init = std::nullopt;
         if ($4) init = std::move($4);
-        
-        $$ = std::make_unique<GlobalDeclNode>(
-            std::make_unique<IdNode>($1),
-            std::move($3),
-            std::move(init)
-        );
+        auto id = std::make_unique<IdNode>($1); id->loc = @1;
+        $$ = std::make_unique<GlobalDeclNode>(std::move(id), std::move($3), std::move(init));
+        $$->loc = @$;
     }
     ;
 
@@ -313,12 +306,14 @@ opt_global_init : /* empty */  { $$ = nullptr; }
     | GETS global_literal      { $$ = std::move($2); }
     ;
 
-global_literal : INTEGER { $$ = std::make_unique<NumNode>($1); }
-    | TRUE    { $$ = std::make_unique<BoolNode>(true); }
-    | FALSE   { $$ = std::make_unique<BoolNode>(false); }
-    | CHAR    { $$ = std::make_unique<CharNode>($1); }
+global_literal : INTEGER { $$ = std::make_unique<NumNode>($1); $$->loc = @$; }
+    | TRUE    { $$ = std::make_unique<BoolNode>(true); $$->loc = @$; }
+    | FALSE   { $$ = std::make_unique<BoolNode>(false); $$->loc = @$; }
+    | CHAR    { $$ = std::make_unique<CharNode>($1); $$->loc = @$; }
     | MINUS INTEGER %prec UMINUS {
-        $$ = std::make_unique<UnaryExprNode>(UnOp::UMINUS, std::make_unique<NumNode>($2));
+        auto n = std::make_unique<NumNode>($2); n->loc = @2;
+        $$ = std::make_unique<UnaryExprNode>(UnOp::UMINUS, std::move(n));
+        $$->loc = @$;
     }
     ;
 
@@ -328,6 +323,7 @@ global_literal : INTEGER { $$ = std::make_unique<NumNode>($1); }
 
 block : LBRACE stmts RBRACE {
         $$ = std::make_unique<BlockNode>(std::move($2));
+        $$->loc = @$;
     }
     ;
 
@@ -356,8 +352,9 @@ stmt_sequence : stmt {
 stmt : assignment_or_decl   { $$ = std::move($1); }
     | if_stmt               { $$ = std::move($1); }
     | while_stmt            { $$ = std::move($1); }
-    | function_call opt_semicolon {  // Procedure (function that deson't return a value)
+    | function_call opt_semicolon {
         $$ = std::make_unique<CallStmtNode>(std::move($1));
+        $$->loc = @$;
     }
     | block { $$ = std::move($1); }
     ;
@@ -366,23 +363,28 @@ stmt : assignment_or_decl   { $$ = std::move($1); }
 
 if_stmt : IF expr stmt %prec "lower_than_else" {
         $$ = std::make_unique<IfNode>(std::move($2), std::move($3), std::nullopt);
+        $$->loc = @$;
     }
     | IF expr stmt ELSE stmt {
         std::optional<std::unique_ptr<StmtNode>> else_branch = std::move($5);
         $$ = std::make_unique<IfNode>(std::move($2), std::move($3), std::move(else_branch));
+        $$->loc = @$;
     }
     ;
 
 while_stmt : WHILE expr stmt {
         $$ = std::make_unique<WhileNode>(std::move($2), std::move($3));
+        $$->loc = @$;
     }
     ;
 
 return_stmt : RETURN expr_list opt_semicolon {
         $$ = std::make_unique<ReturnNode>(std::move($2));
+        $$->loc = @$;
     }
     | RETURN opt_semicolon {
         $$ = std::make_unique<ReturnNode>(std::vector<std::unique_ptr<ExprNode>>());
+        $$->loc = @$;
     }
     ;
 
@@ -391,18 +393,10 @@ return_stmt : RETURN expr_list opt_semicolon {
    ========================================================================== */
 
 assignment_or_decl : assign_lhs_list GETS expr_list opt_semicolon {
-        // jandle multi-return assignment: x, y:int = f()
-        // take the first expression as the init value (for example it is usually the function call)
-        std::optional<std::unique_ptr<ExprNode>> init = std::move($3[0]);
-        
-        $$ = std::make_unique<AssignmentNode>(
-            std::move($1), // Pass vector of ASTNodes directly
-            std::move(init)
-        );
+        $$ = std::make_unique<AssignmentNode>(std::move($1), std::move($3));
+        $$->loc = @$;
     }
     | decl_el opt_semicolon {
-        // handle standalone declaration for example a: int 
-        // and return it directly.
         $$ = std::move($1);
     }
     ;
@@ -428,34 +422,36 @@ assign_lhs_el : lvalue {
     ;
 
 decl_el : IDENTIFIER COLON type {
-        // return full decl node
-        $$ = std::make_unique<DeclNode>(
-            std::make_unique<IdNode>($1), 
-            std::move($3)
-        );
+        auto id = std::make_unique<IdNode>($1); id->loc = @1;
+        $$ = std::make_unique<DeclNode>(std::move(id), std::move($3));
+        $$->loc = @$;
     }
     ;
 
 unsized_decl_el : IDENTIFIER COLON unsized_type {
-        // return full decl node
-        $$ = std::make_unique<DeclNode>(
-            std::make_unique<IdNode>($1), 
-            std::move($3)
-        );
+        auto id = std::make_unique<IdNode>($1); id->loc = @1;
+        $$ = std::make_unique<DeclNode>(std::move(id), std::move($3));
+        $$->loc = @$;
     }
     ;
 
 lvalue : IDENTIFIER {
-        $$ = std::make_unique<IdLvalNode>(std::make_unique<IdNode>($1));
+        auto id = std::make_unique<IdNode>($1); id->loc = @1;
+        $$ = std::make_unique<IdLvalNode>(std::move(id));
+        $$->loc = @$;
     }
     | lvalue LBRACKET expr RBRACKET {
         $$ = std::make_unique<SubscriptLvalNode>(std::move($1), std::move($3), std::nullopt);
+        $$->loc = @$;
     }
     | function_call LBRACKET expr RBRACKET {
         $$ = std::make_unique<SubscriptLvalNode>(std::move($1), std::move($3), std::nullopt);
+        $$->loc = @$;
     }
     | UNDERSCORE {
-        $$ = std::make_unique<IdLvalNode>(std::make_unique<IdNode>("_"));
+        auto id = std::make_unique<IdNode>("_"); id->loc = @1;
+        $$ = std::make_unique<IdLvalNode>(std::move(id));
+        $$->loc = @$;
     }
     ;
 
@@ -465,67 +461,67 @@ lvalue : IDENTIFIER {
 
 expr : literal { $$ = std::move($1); }
     | IDENTIFIER { 
-        $$ = std::make_unique<IdNode>($1); 
+        $$ = std::make_unique<IdNode>($1); $$->loc = @$;
     }
     | function_call { 
         $$ = std::move($1);
     }
     | expr LBRACKET expr RBRACKET {
-        $$ = std::make_unique<SubscriptExprNode>(std::move($1), std::move($3));
+        $$ = std::make_unique<SubscriptExprNode>(std::move($1), std::move($3)); $$->loc = @$;
     }
     | expr PLUS expr {
-        $$ = std::make_unique<BinaryExprNode>(BinOp::PLUS, std::move($1), std::move($3));
+        $$ = std::make_unique<BinaryExprNode>(BinOp::PLUS, std::move($1), std::move($3)); $$->loc = @$;
     }
     | expr MINUS expr {
-        $$ = std::make_unique<BinaryExprNode>(BinOp::MINUS, std::move($1), std::move($3));
+        $$ = std::make_unique<BinaryExprNode>(BinOp::MINUS, std::move($1), std::move($3)); $$->loc = @$;
     }
     | expr TIMES expr {
-        $$ = std::make_unique<BinaryExprNode>(BinOp::TIMES, std::move($1), std::move($3));
+        $$ = std::make_unique<BinaryExprNode>(BinOp::TIMES, std::move($1), std::move($3)); $$->loc = @$;
     }
     | expr HIGH_MULT expr {
-        $$ = std::make_unique<BinaryExprNode>(BinOp::HIGH_MULT, std::move($1), std::move($3));
+        $$ = std::make_unique<BinaryExprNode>(BinOp::HIGH_MULT, std::move($1), std::move($3)); $$->loc = @$;
     }
     | expr DIV expr {
-        $$ = std::make_unique<BinaryExprNode>(BinOp::DIV, std::move($1), std::move($3));
+        $$ = std::make_unique<BinaryExprNode>(BinOp::DIV, std::move($1), std::move($3)); $$->loc = @$;
     }
     | expr MOD expr {
-        $$ = std::make_unique<BinaryExprNode>(BinOp::MOD, std::move($1), std::move($3));
+        $$ = std::make_unique<BinaryExprNode>(BinOp::MOD, std::move($1), std::move($3)); $$->loc = @$;
     }
     | expr EQ expr {
-        $$ = std::make_unique<BinaryExprNode>(BinOp::EQ, std::move($1), std::move($3));
+        $$ = std::make_unique<BinaryExprNode>(BinOp::EQ, std::move($1), std::move($3)); $$->loc = @$;
     }
     | expr NEQ expr {
-        $$ = std::make_unique<BinaryExprNode>(BinOp::NEQ, std::move($1), std::move($3));
+        $$ = std::make_unique<BinaryExprNode>(BinOp::NEQ, std::move($1), std::move($3)); $$->loc = @$;
     }
     | expr LT expr {
-        $$ = std::make_unique<BinaryExprNode>(BinOp::LT, std::move($1), std::move($3));
+        $$ = std::make_unique<BinaryExprNode>(BinOp::LT, std::move($1), std::move($3)); $$->loc = @$;
     }
     | expr LEQ expr {
-        $$ = std::make_unique<BinaryExprNode>(BinOp::LEQ, std::move($1), std::move($3));
+        $$ = std::make_unique<BinaryExprNode>(BinOp::LEQ, std::move($1), std::move($3)); $$->loc = @$;
     }
     | expr GEQ expr {
-        $$ = std::make_unique<BinaryExprNode>(BinOp::GEQ, std::move($1), std::move($3));
+        $$ = std::make_unique<BinaryExprNode>(BinOp::GEQ, std::move($1), std::move($3)); $$->loc = @$;
     }
     | expr GT expr {
-        $$ = std::make_unique<BinaryExprNode>(BinOp::GT, std::move($1), std::move($3));
+        $$ = std::make_unique<BinaryExprNode>(BinOp::GT, std::move($1), std::move($3)); $$->loc = @$;
     }
     | expr AND expr {
-        $$ = std::make_unique<BinaryExprNode>(BinOp::AND, std::move($1), std::move($3));
+        $$ = std::make_unique<BinaryExprNode>(BinOp::AND, std::move($1), std::move($3)); $$->loc = @$;
     }
     | expr OR expr {
-        $$ = std::make_unique<BinaryExprNode>(BinOp::OR, std::move($1), std::move($3));
+        $$ = std::make_unique<BinaryExprNode>(BinOp::OR, std::move($1), std::move($3)); $$->loc = @$;
     }
     | MINUS expr %prec UMINUS {
-        $$ = std::make_unique<UnaryExprNode>(UnOp::UMINUS, std::move($2));
+        $$ = std::make_unique<UnaryExprNode>(UnOp::UMINUS, std::move($2)); $$->loc = @$;
     }
     | NOT expr {
-        $$ = std::make_unique<UnaryExprNode>(UnOp::NOT, std::move($2));
+        $$ = std::make_unique<UnaryExprNode>(UnOp::NOT, std::move($2)); $$->loc = @$;
     }
     | LENGTH LPAREN expr RPAREN {
-        $$ = std::make_unique<UnaryExprNode>(UnOp::LENGTH, std::move($3));
+        $$ = std::make_unique<UnaryExprNode>(UnOp::LENGTH, std::move($3)); $$->loc = @$;
     }
     | LBRACE array_elements RBRACE {
-        $$ = std::make_unique<ArrayNode>(std::move($2));
+        $$ = std::make_unique<ArrayNode>(std::move($2)); $$->loc = @$;
     }
     | LPAREN expr RPAREN { 
         $$ = std::move($2); 
@@ -533,10 +529,9 @@ expr : literal { $$ = std::move($1); }
     ;
 
 function_call : IDENTIFIER LPAREN expr_args RPAREN {
-        $$ = std::make_unique<FunctionCallNode>(
-            std::make_unique<IdNode>($1),
-            std::move($3)
-        );
+        auto id = std::make_unique<IdNode>($1); id->loc = @1;
+        $$ = std::make_unique<FunctionCallNode>(std::move(id), std::move($3));
+        $$->loc = @$;
     }
     ;
 
@@ -601,15 +596,11 @@ unsized_bool_array : LBRACKET RBRACKET unsized_bool_array {
     ;
 
 
-literal : INTEGER { $$ = std::make_unique<NumNode>($1); }
-    | TRUE    { $$ = std::make_unique<BoolNode>(true); }
-    | FALSE   { $$ = std::make_unique<BoolNode>(false); }
-    | CHAR    { 
-        $$ = std::make_unique<CharNode>($1); 
-    }
-    | STRING  { 
-        $$ = std::make_unique<StrNode>($1); 
-    }
+literal : INTEGER { $$ = std::make_unique<NumNode>($1); $$->loc = @$; }
+    | TRUE    { $$ = std::make_unique<BoolNode>(true); $$->loc = @$; }
+    | FALSE   { $$ = std::make_unique<BoolNode>(false); $$->loc = @$; }
+    | CHAR    { $$ = std::make_unique<CharNode>($1); $$->loc = @$; }
+    | STRING  { $$ = std::make_unique<StrNode>($1); $$->loc = @$; }
     ;
 
 opt_semicolon : /* empty */ {}

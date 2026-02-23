@@ -3,6 +3,7 @@
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -11,14 +12,12 @@
 #include "ast_printer.hpp"
 #include "lexer.hpp"
 #include "parser.tab.hpp"
+#include "typechecker.hpp"
 
 using namespace eta;
 
-/**
- * Executes complete compilation steps.
- */
 int run(std::istream &input, const bool is_eta, const bool debug) {
-    eta::Lexer lexer(input, std::cout, false, is_eta, debug); 
+    eta::Lexer lexer(input, std::cout, false, is_eta, debug);
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
     eta::BisonParser parser(lexer, std::cout, ast_root, interface_root, false);
@@ -26,11 +25,8 @@ int run(std::istream &input, const bool is_eta, const bool debug) {
     return result;
 }
 
-/**
- * Runs the lexer on the given input stream and writes to
- * the given output stream until it generates an error token
- */
-int generate_lexer_output(std::istream& is, std::ostream& os, const bool is_eta) {
+int generate_lexer_output(std::istream &is, std::ostream &os,
+                          const bool is_eta) {
     eta::Lexer lexer{is, os, true, is_eta, false};
     eta::BisonParser::semantic_type dummy;
     eta::location_t dummy2;
@@ -38,22 +34,25 @@ int generate_lexer_output(std::istream& is, std::ostream& os, const bool is_eta)
         try {
             auto token = lexer.yylex(&dummy, &dummy2);
             if (token == 0) return 0;
-            if (token == eta::BisonParser::token::token_kind_type::YYerror) return 1; 
-        } catch (const eta::BisonParser::syntax_error& e) {
-            return 1; 
+            if (token ==
+                eta::BisonParser::token::token_kind_type::YYerror)
+                return 1;
+        } catch (const eta::BisonParser::syntax_error &e) {
+            return 1;
         }
     }
     return 0;
 }
 
-int generate_parser_output(std::istream& is, std::ostream& os, const bool is_eta){
+int generate_parser_output(std::istream &is, std::ostream &os,
+                           const bool is_eta) {
     eta::Lexer lexer{is, std::cout, false, is_eta, false};
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
     eta::BisonParser parser(lexer, os, ast_root, interface_root, false);
     int result = parser.parse();
 
-    if (result != 0) return result; //forward the error code.
+    if (result != 0) return result;
 
     if (result == 0 && ast_root) {
         ASTPrinter printer;
@@ -69,11 +68,44 @@ int generate_parser_output(std::istream& is, std::ostream& os, const bool is_eta
     return 0;
 }
 
+int generate_typecheck_output(std::istream &is, std::ostream &os,
+                              const std::string &filename, const bool is_eta) {
+    std::stringstream parse_errors;
+    eta::Lexer lexer{is, parse_errors, false, is_eta, false};
+    std::unique_ptr<eta::ProgramNode> ast_root;
+    std::unique_ptr<eta::InterfaceNode> interface_root;
+    eta::BisonParser parser(lexer, parse_errors, ast_root, interface_root,
+                            false);
+    int result = parser.parse();
+
+    if (result != 0) {
+        os << parse_errors.str();
+        return 0;
+    }
+
+    if (!ast_root) {
+        os << "Valid Eta Program" << std::endl;
+        return 0;
+    }
+
+    try {
+        TypeChecker checker;
+        checker.check(*ast_root);
+        os << "Valid Eta Program" << std::endl;
+    } catch (const SemanticError &e) {
+        os << e.loc.start.line << ":" << e.loc.start.column << " error:"
+           << e.what() << std::endl;
+    }
+    return 0;
+}
+
 int main(int argc, char **argv) {
-    // CLI11 requires long options to use --; rewrite -sourcepath to --sourcepath so spec's single-dash form works
     for (int i = 1; i < argc; ++i) {
-        if (std::string(argv[i]) == "-sourcepath") {
-            argv[i] = const_cast<char*>("--sourcepath");
+        std::string arg(argv[i]);
+        if (arg == "-sourcepath") {
+            argv[i] = const_cast<char *>("--sourcepath");
+        } else if (arg == "-libpath") {
+            argv[i] = const_cast<char *>("--libpath");
         }
     }
 
@@ -82,14 +114,16 @@ int main(int argc, char **argv) {
 
     bool lex_flag = false;
     bool parse_flag = false;
+    bool typecheck_flag = false;
     app.add_flag("--lex", lex_flag, "Generate output from lexical analysis");
     app.add_flag("--parse", parse_flag,
                  "Generate output from syntactic analysis");
+    app.add_flag("--typecheck", typecheck_flag,
+                 "Generate output from semantic analysis");
 
     std::string dir_path = ".";
     app.add_option("-D", dir_path,
                    "Specify where to place generated diagnostic files");
-        
 
     std::vector<std::string> src_files;
     app.add_option("src_files", src_files, "Source files (.eta or .eti)")
@@ -102,100 +136,101 @@ int main(int argc, char **argv) {
         });
 
     std::string source_path;
-    app.add_option("--sourcepath", source_path, "-sourcepath <path>: Specify where to find input source files.")
+    app.add_option("--sourcepath", source_path,
+                   "Specify where to find input source files.")
         ->check(CLI::ExistingDirectory);
 
+    std::string lib_path = ".";
+    app.add_option("--libpath", lib_path,
+                   "Specify where to find library interface files.");
+
     bool debug = false;
-    app.add_option("--debug", debug, "Set lexer and parser debug mode to true");
+    app.add_option("--debug", debug,
+                   "Set lexer and parser debug mode to true");
 
     CLI11_PARSE(app, argc, argv);
 
-    // Handle Stdin (No source files) — treat as .eta
     if (src_files.empty()) {
         return run(std::cin, true, debug);
     }
 
-    // Reading from source files.
-    for (const auto& src_file : src_files) {
-
+    for (const auto &src_file : src_files) {
         std::filesystem::path full_src_path = src_file;
         if (!source_path.empty()) {
             full_src_path = std::filesystem::path(source_path) / src_file;
         }
 
-        if (!std::filesystem::exists(full_src_path) || !std::filesystem::is_regular_file(full_src_path)) {
-            std::cerr << "Error: Source file does not exist: " << full_src_path << std::endl;
+        if (!std::filesystem::exists(full_src_path) ||
+            !std::filesystem::is_regular_file(full_src_path)) {
+            std::cerr << "Error: Source file does not exist: " << full_src_path
+                      << std::endl;
             return 1;
         }
-        
+
         std::ifstream ifs{full_src_path};
         if (!ifs.is_open()) {
-            std::cerr << "Error: Could not open file " << src_file << std::endl;
+            std::cerr << "Error: Could not open file " << src_file
+                      << std::endl;
             return 1;
         }
 
-        std::filesystem::path p{src_file}; // Example tmp/hello.eta
-        std::filesystem::path src_parent_dir = p.parent_path(); // Example  tmp
-        std::filesystem::path output_dir = dir_path / src_parent_dir; // Example out/tmp
+        std::filesystem::path p{src_file};
+        std::filesystem::path src_parent_dir = p.parent_path();
+        std::filesystem::path output_dir = dir_path / src_parent_dir;
 
-        const bool is_eta = p.extension().string().compare(".eta") == 0;
+        const bool is_eta = p.extension().string() == ".eta";
 
-        std::ofstream lexer_ofs;
-        std::ofstream parser_ofs;
-
-        if(lex_flag){
+        if (lex_flag) {
             std::filesystem::create_directories(output_dir);
-            std::filesystem::path lexer_output_file = output_dir / p.stem().replace_extension(".lexed"); //out/tmp/hello.lexed
-
-            lexer_ofs.open(lexer_output_file);
-            
-            if (!lexer_ofs.is_open()) {
-                std::cerr << "Error: Could not open file " << lexer_output_file << std::endl;
-                return 1; 
+            std::filesystem::path out_file =
+                output_dir / p.stem().replace_extension(".lexed");
+            std::ofstream ofs(out_file);
+            if (!ofs.is_open()) {
+                std::cerr << "Error: Could not open file " << out_file
+                          << std::endl;
+                return 1;
             }
-            generate_lexer_output(ifs, lexer_ofs, is_eta);
+            generate_lexer_output(ifs, ofs, is_eta);
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
         }
 
-
-        if(parse_flag){
+        if (parse_flag) {
             std::filesystem::create_directories(output_dir);
-            std::filesystem::path parser_output_file = output_dir / p.stem().replace_extension(".parsed"); //out/tmp/hello.parsed
-
-            parser_ofs.open(parser_output_file);
-            
-            if (!parser_ofs.is_open()) {
-                std::cerr << "Error: Could not open file " << parser_output_file << std::endl;
-                return 1; 
+            std::filesystem::path out_file =
+                output_dir / p.stem().replace_extension(".parsed");
+            std::ofstream ofs(out_file);
+            if (!ofs.is_open()) {
+                std::cerr << "Error: Could not open file " << out_file
+                          << std::endl;
+                return 1;
             }
-            generate_parser_output(ifs, parser_ofs, is_eta);
+            generate_parser_output(ifs, ofs, is_eta);
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
         }
 
+        if (typecheck_flag) {
+            std::filesystem::create_directories(output_dir);
+            std::filesystem::path out_file =
+                output_dir / p.stem().replace_extension(".typed");
+            std::ofstream ofs(out_file);
+            if (!ofs.is_open()) {
+                std::cerr << "Error: Could not open file " << out_file
+                          << std::endl;
+                return 1;
+            }
+            generate_typecheck_output(ifs, ofs, src_file, is_eta);
+            ifs.clear();
+            ifs.seekg(0, std::ios::beg);
+        }
 
-
-        // if(parse_flag){
-        //     parser_ofs.open(parser_out_path);
-        //     if (!parser_ofs.is_open()) {
-        //         std::cerr << "Error: Could not open file " << parser_out_path << std::endl;
-        //         return 1; 
-        //     }
-        //     generate_parser_output(ifs, parser_ofs, is_eta);
-        //     ifs.clear();
-        //     ifs.seekg(0, std::ios::beg);
-        // }
-
-        if(!lex_flag && !parse_flag){
+        if (!lex_flag && !parse_flag && !typecheck_flag) {
             int result = run(ifs, is_eta, debug);
             if (result != 0) return result;
         }
-        
-        // Cleanup
+
         ifs.close();
-        lexer_ofs.close();
-        parser_ofs.close();
     }
 
     return 0;
