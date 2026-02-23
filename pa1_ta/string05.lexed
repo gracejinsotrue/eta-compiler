@@ -1,0 +1,4 @@
+1:1 string Hello 
+1:9 string "World"
+1:20 string ; x = 
+1:28 string \
