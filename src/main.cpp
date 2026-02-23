@@ -36,7 +36,7 @@ public:
 /**
  * Executes complete compilation steps.
  */
-int run(std::istream &input,
+void run(std::istream &input,
     const bool is_eta,
     const bool debug ) {
 
@@ -45,19 +45,14 @@ int run(std::istream &input,
         eta::Lexer lexer{input, nullstream, false, is_eta, debug}; 
         std::unique_ptr<eta::ProgramNode> ast_root;
         std::unique_ptr<eta::InterfaceNode> interface_root;
-        eta::BisonParser parser{lexer, nullstream, ast_root, interface_root, false, debug};
+        eta::BisonParser parser{lexer, ast_root, interface_root, debug};
 
         int result = parser.parse();
-        if(result != 0) return ExitCode::GeneralError;
-
-        return ExitCode::Success;
 
     } catch (const LexicalError& e) {
-        //TODO
-        return ExitCode::LexicalError;
+        std::cerr << e.what() << std::endl;
     } catch (const SyntaxError& e){
-        //TODO
-        return ExitCode::SyntaxError;
+        std::cerr << e.what() << std::endl;
     }
 }
 
@@ -65,33 +60,31 @@ int run(std::istream &input,
  * Runs the lexer on the given input stream and writes to
  * the given output stream until it generates an error token
  */
-int generate_lexer_output(std::istream& is, std::ostream& os, const bool is_eta) {
+void generate_lexer_output(std::istream& is, std::ostream& os, const bool is_eta) {
     eta::Lexer lexer{is, os, true, is_eta, false};
     eta::BisonParser::semantic_type dummy;
     eta::location_t dummy2;
 
-    while (true) {
-        try {
+    try {
+        while (true) {
             auto token = lexer.yylex(&dummy, &dummy2);
-            if (token == 0) return ExitCode::Success;
-        } catch (const LexicalError& e) {
-            //TODO
-            // std::cerr << e.what() << std::endl;
-            return ExitCode::LexicalError;
+            if(token == 0) return;
         }
+    } catch (const LexicalError& e) {
+        eta::location_t loc = e.get_loc();
+        os << loc.start.line << ":" << loc.start.column << " error: " << e.get_msg() << std::endl;
     }
-    return ExitCode::Success;
+    
 }
 
-int generate_parser_output(std::istream& is, std::ostream& os, const bool is_eta){
+void generate_parser_output(std::istream& is, std::ostream& os, const bool is_eta){
     NullStream nullstream;
     eta::Lexer lexer{is, nullstream, false, is_eta, false};
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
-    eta::BisonParser parser(lexer, os, ast_root, interface_root, true, false); //dump true, debug false.
+    eta::BisonParser parser(lexer, ast_root, interface_root, false);
     try{
         int result = parser.parse();
-        if (result != 0) return ExitCode::GeneralError;
 
         if (result == 0 && ast_root) {
             eta::ASTPrinter printer;
@@ -105,16 +98,12 @@ int generate_parser_output(std::istream& is, std::ostream& os, const bool is_eta
         }
 
     } catch (const LexicalError& e){
-        //TODO
-        // std::cerr << e.what() << std::endl;
-        return ExitCode::LexicalError;
+        eta::location_t loc = e.get_loc();
+        os << loc.start.line << ":" << loc.start.column << " Lexical error: " << e.get_msg() << std::endl;
     } catch (const SyntaxError& e){
-        //TODO
-        // std::cerr << e.what() << std::endl;
-        return ExitCode::SyntaxError;
+        eta::location_t loc = e.get_loc();
+        os<< loc.start.line << ":" <<loc.start.column << " error: " << e.get_msg() << std::endl;
     }
-
-    return ExitCode::Success;
 }
 
 /**
@@ -203,8 +192,7 @@ int main(int argc, char **argv) {
                 return ExitCode::FileError; 
             }
             
-            int code = generate_lexer_output(ifs, lexer_ofs, is_eta);
-            if (code != ExitCode::Success) return code; //TODO: return or continue through?
+            generate_lexer_output(ifs, lexer_ofs, is_eta);
 
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
@@ -224,16 +212,14 @@ int main(int argc, char **argv) {
                 return ExitCode::FileError; 
             }
 
-            int code = generate_parser_output(ifs, parser_ofs, is_eta);
-            if (code != ExitCode::Success) return code; //TODO: return or continue through?
+            generate_parser_output(ifs, parser_ofs, is_eta);
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
             parser_ofs.close();
         }
 
         if(!lex_flag && !parse_flag){
-            int code = run(ifs, is_eta, debug);
-            return code;
+            run(ifs, is_eta, debug);
         }
         
         ifs.close();
