@@ -42,7 +42,7 @@ private:
     /** If true, next yylex() returns ETA_START or ETI_START as the first token. */
     bool first_token_ = true;
     FileKind file_kind_;
-    std::string_view filename_;
+    uint16_t file_id_;
 
     std::string display_text_; //used for test cases
 
@@ -54,11 +54,11 @@ private:
 
 public:
     //Note: filename is copied to filename_. don't change it.
-    Lexer(std::string_view filename, std::istream &in, std::ostream &out, const bool dump, const bool is_eta, const bool debug)
+    Lexer(uint16_t file_id, std::istream &in, std::ostream &out, const bool dump, const bool is_eta, const bool debug)
         : yy_eta_FlexLexer(&in, &out),
           dump(dump),
           file_kind_((is_eta) ? FileKind::ETA_FILE : FileKind::ETI_FILE),
-          filename_(filename)
+          file_id_(file_id)
     {
         yy_eta_FlexLexer::set_debug(debug);
     }

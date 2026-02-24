@@ -19,7 +19,7 @@ private:
 
 public:
     LexerOutput(Token t, std::string txt, int sl, int sc, int el, int ec) :
-        token(t), text(txt), loc({"test.eta", {sl,sc},{el,ec}}) {}
+        token(t), text(txt), loc({0, {sl,sc},{el,ec}}) {}
 
     LexerOutput(Token t, std::string txt, eta::location_t loc) :
         token(t), text(txt), loc(loc) {}
@@ -69,7 +69,7 @@ public:
         for (const auto& e : expected_output)
             full_expected.push_back(e);
 
-        eta::Lexer lexer{"test.eta", input, sink, dump, is_eta, debug};
+        eta::Lexer lexer{0, input, sink, dump, is_eta, debug};
         eta::BisonParser::semantic_type t;
         eta::location_t loc;
 

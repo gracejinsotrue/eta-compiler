@@ -31,7 +31,7 @@ public:
 private:
     static std::string format(const eta::location_t& loc, const std::string& msg) {
         std::ostringstream oss;
-        oss << "Lexical error beginning at " << loc.filename << ": " 
+        oss << "Lexical error beginning at " << loc.get_filename() << ": " 
             << loc.start.line << ":" << loc.start.column << " - " << msg;
         return oss.str();
     }
@@ -45,7 +45,7 @@ public:
 private:
     static std::string format(const eta::location_t& loc, const std::string& msg) {
         std::ostringstream oss;
-        oss << "Syntax error beginning at " << loc.filename << ": " 
+        oss << "Syntax error beginning at " << loc.get_filename() << ": " 
             << loc.start.line << ":" << loc.start.column << " - " << msg;
         return oss.str();
     }
@@ -59,7 +59,7 @@ public:
 private:
     static std::string format(const eta::location_t& loc, const std::string& msg) {
         std::ostringstream oss;
-        oss << "Semantic error beginning at " << loc.filename << ": " 
+        oss << "Semantic error beginning at " << loc.get_filename() << ": " 
             << loc.start.line << ":" << loc.start.column << " - " << msg;
         return oss.str();
     }

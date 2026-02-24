@@ -21,7 +21,7 @@ namespace eta {
 class ASTNode {
   public:
     Type *type = nullptr;
-    location_t loc = {{0, 0}, {0, 0}};
+    location_t loc;
 
     virtual ~ASTNode() = default;
 

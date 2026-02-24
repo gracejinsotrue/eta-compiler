@@ -618,12 +618,14 @@ namespace eta {
     inline void calc_location(location_t &current, const RHS &rhs, const std::size_t n) {
         if (n == 0) {
             current.start = current.end;
+            current.file_id = YYRHSLOC(rhs, 0).file_id;
             return;
         }
         const auto &firstLoc = YYRHSLOC(rhs, 1);
         const auto &lastLoc  = YYRHSLOC(rhs, n);
         current.start = firstLoc.start;
         current.end = lastLoc.end;
+        current.file_id = firstLoc.file_id;
     }
     
     /* Reports any error. */

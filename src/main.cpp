@@ -17,6 +17,7 @@
 #include "exceptions.hpp"
 #include "typechecker.hpp"
 
+
 namespace ExitCode {
     constexpr int Success      = 0;
     constexpr int LexicalError = 1;
@@ -40,13 +41,13 @@ public:
  * Executes complete compilation steps.
  */
 void run(
-    std::string_view filename,
+    uint16_t file_id,
     std::istream &input,
     const bool is_eta,
     const bool debug ) {
 
     NullStream nullstream;
-    eta::Lexer lexer{filename, input, nullstream, false, is_eta, false};
+    eta::Lexer lexer{file_id, input, nullstream, false, is_eta, false};
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
     eta::BisonParser parser(lexer, ast_root, interface_root, false);
@@ -65,8 +66,8 @@ void run(
  * Runs the lexer on the given input stream and writes to
  * the given output stream until it generates an error token
  */
-void generate_lexer_output(std::string_view filename, std::istream& is, std::ostream& os, const bool is_eta) {
-    eta::Lexer lexer{filename, is, os, true, is_eta, false};
+void generate_lexer_output(uint16_t file_id, std::istream& is, std::ostream& os, const bool is_eta) {
+    eta::Lexer lexer{file_id, is, os, true, is_eta, false};
     eta::BisonParser::semantic_type dummy;
     eta::location_t dummy2;
 
@@ -83,9 +84,9 @@ void generate_lexer_output(std::string_view filename, std::istream& is, std::ost
     
 }
 
-void generate_parser_output(std::string_view filename, std::istream& is, std::ostream& os, const bool is_eta){
+void generate_parser_output(uint16_t file_id, std::istream& is, std::ostream& os, const bool is_eta){
     NullStream nullstream;
-    eta::Lexer lexer{filename, is, nullstream, false, is_eta, false};
+    eta::Lexer lexer{file_id, is, nullstream, false, is_eta, false};
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
     eta::BisonParser parser(lexer, ast_root, interface_root, false);
@@ -111,9 +112,9 @@ void generate_parser_output(std::string_view filename, std::istream& is, std::os
 }
 
 
-void generate_typechecker_output(std::string_view filename, std::istream& is, std::ostream& os, const bool is_eta){
+void generate_typechecker_output(uint16_t file_id, std::istream& is, std::ostream& os, const bool is_eta){
     NullStream nullstream;
-    eta::Lexer lexer{filename, is, nullstream, false, is_eta, false};
+    eta::Lexer lexer{file_id, is, nullstream, false, is_eta, false};
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
     eta::BisonParser parser(lexer, ast_root, interface_root, false);
@@ -186,9 +187,7 @@ int main(int argc, char **argv) {
 
     CLI11_PARSE(app, argc, argv);
 
-
-    std::deque<std::string> filename_pool; // Do not modify this. names are stored at heap for string_view to work.
-
+    uint16_t file_id = 0;
     for (const auto& src_file : src_files) {
 
         std::filesystem::path full_src_path = src_file;
@@ -216,9 +215,7 @@ int main(int argc, char **argv) {
 
         const bool is_eta = src_file.extension().string().compare(".eta") == 0;
 
-        filename_pool.push_back(filename.string());
-        std::string_view safe_filename_view = filename_pool.back();
-    
+        eta::file_ids.emplace(file_id, filename.string());
 
         if(lex_flag){
             std::ofstream lexer_ofs;
@@ -232,7 +229,7 @@ int main(int argc, char **argv) {
                 return ExitCode::FileError; 
             }
             
-            generate_lexer_output(safe_filename_view, ifs, lexer_ofs, is_eta);
+            generate_lexer_output(file_id, ifs, lexer_ofs, is_eta);
 
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
@@ -252,7 +249,7 @@ int main(int argc, char **argv) {
                 return ExitCode::FileError; 
             }
 
-            generate_parser_output(safe_filename_view, ifs, parser_ofs, is_eta);
+            generate_parser_output(file_id, ifs, parser_ofs, is_eta);
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
             parser_ofs.close();
@@ -270,17 +267,18 @@ int main(int argc, char **argv) {
                 return ExitCode::FileError; 
             }
 
-            generate_typechecker_output(safe_filename_view, ifs, type_ofs, is_eta);
+            generate_typechecker_output(file_id, ifs, type_ofs, is_eta);
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
             type_ofs.close();
         }
 
         if(!lex_flag && !parse_flag && !typecheck_flag){
-            run(safe_filename_view, ifs, is_eta, debug);
+            run(file_id, ifs, is_eta, debug);
         }
         
         ifs.close();
+        file_id++;
     }
 
     return ExitCode::Success;

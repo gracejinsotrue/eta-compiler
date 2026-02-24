@@ -5,9 +5,14 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include <unordered_map>
+#include <cstdint>
 #include <string_view>
 
 namespace eta {
+
+    extern std::unordered_map<uint16_t,std::string> file_ids; //defined in location_t.cpp
+
     /**
      * Line and column
      */
@@ -26,13 +31,13 @@ namespace eta {
      * 
      */
     struct location_t {
-        std::string_view filename;
+        uint16_t file_id;
         position_t start;
         position_t end;
 
         bool equals(const location_t& other) const {
             return 
-                filename == other.filename &&
+                file_id == other.file_id &&
                 start.line == other.start.line &&
                 start.column == other.start.column &&
                 end.line == other.end.line &&
@@ -41,9 +46,13 @@ namespace eta {
 
         std::string to_string() const {
             std::ostringstream oss;
-            oss << filename << "[" << start.line << "," << start.column 
+            oss << get_filename() << "[" << start.line << "," << start.column 
                 << "] - [" << end.line << "," << end.column << "]";
             return oss.str();
+        }
+
+        std::string get_filename() const {
+            return eta::file_ids.at(file_id);
         }
     };
 }
@@ -53,7 +62,7 @@ namespace eta {
  */
 inline std::ostream& operator<<(std::ostream& os, const eta::location_t& loc)
 {
-    return os << loc.filename << "[" 
+    return os << loc.get_filename() << "[" 
               << loc.start.line << ":" << loc.start.column
               << " - " 
               << loc.end.line << ":" << loc.end.column

@@ -145,7 +145,7 @@ Comment       "//"[^\n]*
     yyless(0);
     BEGIN(INITIAL);
     reset_position();
-    yylloc_->filename = filename_; //only first time
+    yylloc_->file_id = file_id_;
     yylloc_->start.line = 1;
     yylloc_->start.column = 1;
     yylloc_->end.line = 1;

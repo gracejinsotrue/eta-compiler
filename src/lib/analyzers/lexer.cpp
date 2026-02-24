@@ -4,6 +4,7 @@
 
 namespace eta {
 void Lexer::copy_location() {
+    yylloc_->file_id = file_id_;
     yylloc_->start.line = start_line_;
     yylloc_->start.column = start_column_;
     yylloc_->end.line = end_line_;
