@@ -1,4 +1,4 @@
-add_library(frontend-utils location_t.cpp)
+add_library(frontend-utils INTERFACE)
 
 target_include_directories(frontend-utils
     INTERFACE

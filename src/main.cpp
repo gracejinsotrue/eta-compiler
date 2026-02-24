@@ -215,7 +215,7 @@ int main(int argc, char **argv) {
 
         const bool is_eta = src_file.extension().string().compare(".eta") == 0;
 
-        eta::file_ids.emplace(file_id, filename.string());
+        eta::location_t::register_file(file_id, filename.string());
 
         if(lex_flag){
             std::ofstream lexer_ofs;

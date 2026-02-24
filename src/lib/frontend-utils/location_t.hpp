@@ -11,8 +11,6 @@
 
 namespace eta {
 
-    extern std::unordered_map<uint16_t,std::string> file_ids; //defined in location_t.cpp
-
     /**
      * Line and column
      */
@@ -30,7 +28,11 @@ namespace eta {
      * Notice that the row and column starts at 1.
      * 
      */
-    struct location_t {
+    class location_t {
+    private:
+        inline static std::unordered_map<uint16_t, std::string> file_map;
+
+    public: 
         uint16_t file_id;
         position_t start;
         position_t end;
@@ -52,7 +54,11 @@ namespace eta {
         }
 
         std::string get_filename() const {
-            return eta::file_ids.at(file_id);
+            return file_map.at(file_id);
+        }
+
+        static void register_file(uint16_t id, std::string name){
+            file_map.emplace(id, name);
         }
     };
 }
