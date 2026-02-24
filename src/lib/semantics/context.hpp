@@ -11,18 +11,25 @@ namespace eta {
 class Context {
   private:
     std::unordered_map<std::string, Type> table;
-    Context *parent;
+    Context *parent_;
     std::vector<std::unique_ptr<Context>> children;
 
   public:
+    // Initialise a new Context with a pointer to its parent
     Context(Context *parent);
 
+    // Recursively lookup the type corresponding to the symbol. Checks parent
+    // scopes through the root
     Type *lookup(const std::string &symbol);
+    // Checks whether the current Context contains a symbol
     bool contains_local(const std::string &symbol) const;
+    // Add a new symbol->type mapping
     void insert(const std::string &symbol, Type type);
 
+    // Adds a child to this Context
     Context *make_child();
-    Context *get_parent() { return parent; }
+    // Gets a reference to this Context's parent
+    Context *parent();
 };
 
 } // namespace eta

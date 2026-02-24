@@ -12,6 +12,7 @@ test-folder
 pa2
 *.eta
 *.eti
+!eta-stdlib/*.eti
 *.lexed
 *.parsed
 

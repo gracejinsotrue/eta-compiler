@@ -5,12 +5,19 @@
 #include "ast_visitor.hpp"
 #include "context.hpp"
 #include "location_t.hpp"
+#include <functional>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace eta {
+
+typedef std::function<
+    std::variant<std::unique_ptr<InterfaceNode>, std::string>()>
+    EtiLazyLoader;
+typedef std::unordered_map<std::string, EtiLazyLoader> EtiLoaderMap;
 
 struct SemanticError : public std::runtime_error {
     location_t loc;
@@ -20,7 +27,11 @@ struct SemanticError : public std::runtime_error {
 
 class TypeChecker : public ASTVisitor {
   private:
+    // maintain a store of mappings from Eti module names to a lazy loader that
+    // returns their AST
+    EtiLoaderMap eti_map;
     std::unique_ptr<Context> root_ctx;
+    std::unique_ptr<Context> interface_ctx;
     Context *current_ctx;
 
     Type result_;
@@ -28,23 +39,23 @@ class TypeChecker : public ASTVisitor {
 
     std::vector<Type> current_return_types_;
     bool in_function_ = false;
-
-    std::vector<std::unique_ptr<Type>> type_pool_;
+    bool in_interface_ = false;
+    std::string current_eti_ = "";
 
     Type check_expr(ASTNode &node);
     Type check_stmt(StmtNode &node);
-    Type annotation_to_type(AnnotationNode &ann);
     void check_annotation_sizes(AnnotationNode &ann);
-    Type *alloc_type(Type t);
     [[noreturn]] void error(const location_t &loc, const std::string &msg);
+    [[nodiscard]] Context *context();
 
   public:
-    TypeChecker()
-        : root_ctx(std::make_unique<Context>(nullptr)),
-          current_ctx(root_ctx.get()),
-          result_(Type::make_unit()),
+    TypeChecker(decltype(eti_map) eti_map)
+        : eti_map(eti_map), root_ctx(std::make_unique<Context>(nullptr)),
+          interface_ctx(std::make_unique<Context>(nullptr)),
+          current_ctx(root_ctx.get()), result_(Type::make_unit()),
           stmt_result_(Type::make_unit()) {}
 
+    void build(InterfaceNode &interface);
     void check(ProgramNode &program);
 
     void visit(NumNode &node) override;

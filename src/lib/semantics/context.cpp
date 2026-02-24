@@ -5,7 +5,7 @@ namespace eta {
 
 Context::Context(Context *parent)
     : table(std::unordered_map<std::string, Type>()),
-      parent(std::move(parent)) {};
+      parent_(std::move(parent)) {};
 
 Context *Context::make_child() {
     auto child = std::make_unique<Context>(this);
@@ -18,10 +18,10 @@ Type *Context::lookup(const std::string &symbol) {
     if (iter != table.end()) {
         return &iter->second;
     }
-    if (parent == nullptr) {
+    if (parent_ == nullptr) {
         return nullptr;
     }
-    return parent->lookup(symbol);
+    return parent_->lookup(symbol);
 }
 
 bool Context::contains_local(const std::string &symbol) const {

@@ -1,11 +1,13 @@
 #include "CLI11.hpp"
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <sstream>
 #include <string>
 #include <unordered_map>
+#include <variant>
 #include <vector>
 
 #include "ast.hpp"
@@ -33,9 +35,9 @@ int generate_lexer_output(std::istream &is, std::ostream &os,
     while (true) {
         try {
             auto token = lexer.yylex(&dummy, &dummy2);
-            if (token == 0) return 0;
-            if (token ==
-                eta::BisonParser::token::token_kind_type::YYerror)
+            if (token == 0)
+                return 0;
+            if (token == eta::BisonParser::token::token_kind_type::YYerror)
                 return 1;
         } catch (const eta::BisonParser::syntax_error &e) {
             return 1;
@@ -52,7 +54,8 @@ int generate_parser_output(std::istream &is, std::ostream &os,
     eta::BisonParser parser(lexer, os, ast_root, interface_root, false);
     int result = parser.parse();
 
-    if (result != 0) return result;
+    if (result != 0)
+        return result;
 
     if (result == 0 && ast_root) {
         ASTPrinter printer;
@@ -69,7 +72,8 @@ int generate_parser_output(std::istream &is, std::ostream &os,
 }
 
 int generate_typecheck_output(std::istream &is, std::ostream &os,
-                              const std::string &filename, const bool is_eta) {
+                              const std::string &filename, const bool is_eta,
+                              const std::filesystem::path lib_path) {
     std::stringstream parse_errors;
     eta::Lexer lexer{is, parse_errors, false, is_eta, false};
     std::unique_ptr<eta::ProgramNode> ast_root;
@@ -88,13 +92,35 @@ int generate_typecheck_output(std::istream &is, std::ostream &os,
         return 0;
     }
 
+    eta::EtiLoaderMap eti_map;
+    for (const auto &dir_entry :
+         std::filesystem::directory_iterator{lib_path}) {
+        if (dir_entry.path().extension().string() != ".eti")
+            continue;
+        EtiLazyLoader lazy_loader = [dir_entry]()
+            -> std::variant<std::unique_ptr<eta::InterfaceNode>, std::string> {
+            std::ifstream eti_if{dir_entry.path()};
+            std::stringstream p;
+            eta::Lexer ilexer{eti_if, p, false, false, false};
+            std::unique_ptr<eta::InterfaceNode> iroot;
+            std::unique_ptr<eta::ProgramNode> iastroot = nullptr;
+            eta::BisonParser iparser{ilexer, p, iastroot, iroot, false};
+
+            auto res = iparser.parse();
+            if (res != 0) {
+                return p.str();
+            }
+            return iroot;
+        };
+        eti_map.insert({dir_entry.path().stem().string(), lazy_loader});
+    }
     try {
-        TypeChecker checker;
+        TypeChecker checker(eti_map);
         checker.check(*ast_root);
         os << "Valid Eta Program" << std::endl;
     } catch (const SemanticError &e) {
-        os << e.loc.start.line << ":" << e.loc.start.column << " error:"
-           << e.what() << std::endl;
+        os << e.loc.start.line << ":" << e.loc.start.column
+           << " error:" << e.what() << std::endl;
     }
     return 0;
 }
@@ -140,13 +166,13 @@ int main(int argc, char **argv) {
                    "Specify where to find input source files.")
         ->check(CLI::ExistingDirectory);
 
-    std::string lib_path = ".";
-    app.add_option("--libpath", lib_path,
+    std::string lib_path_s = ".";
+    app.add_option("--libpath", lib_path_s,
                    "Specify where to find library interface files.");
+    std::filesystem::path lib_path(lib_path_s);
 
     bool debug = false;
-    app.add_option("--debug", debug,
-                   "Set lexer and parser debug mode to true");
+    app.add_option("--debug", debug, "Set lexer and parser debug mode to true");
 
     CLI11_PARSE(app, argc, argv);
 
@@ -169,8 +195,7 @@ int main(int argc, char **argv) {
 
         std::ifstream ifs{full_src_path};
         if (!ifs.is_open()) {
-            std::cerr << "Error: Could not open file " << src_file
-                      << std::endl;
+            std::cerr << "Error: Could not open file " << src_file << std::endl;
             return 1;
         }
 
@@ -220,14 +245,15 @@ int main(int argc, char **argv) {
                           << std::endl;
                 return 1;
             }
-            generate_typecheck_output(ifs, ofs, src_file, is_eta);
+            generate_typecheck_output(ifs, ofs, src_file, is_eta, lib_path);
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
         }
 
         if (!lex_flag && !parse_flag && !typecheck_flag) {
             int result = run(ifs, is_eta, debug);
-            if (result != 0) return result;
+            if (result != 0)
+                return result;
         }
 
         ifs.close();
