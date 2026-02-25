@@ -18,6 +18,7 @@
 #include "parser.tab.hpp"
 #include "exceptions.hpp"
 #include "typechecker.hpp"
+#include "nullstream.hpp"
 
 
 namespace ExitCode {
@@ -27,17 +28,6 @@ namespace ExitCode {
     constexpr int FileError    = 3;
     constexpr int GeneralError = 4;
 }
-
-class NullBuffer : public std::streambuf {
-public:
-    int overflow(int c) override { return c; }
-};
-
-class NullStream : public std::ostream {
-    NullBuffer nb;
-public:
-    NullStream() : std::ostream(&nb) {}
-};
 
 /**
  * Executes complete compilation steps.
@@ -111,7 +101,21 @@ void generate_typechecker_output(uint16_t file_id, std::istream& is, std::ostrea
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
     eta::BisonParser parser(lexer, ast_root, interface_root, false);
+    eta::TypeChecker checker;
 
+    try{
+        parser.parse();
+        if(ast_root) {
+            ast_root->accept(checker);
+        } else if (interface_root) {
+            interface_root->accept(checker);
+        }
+        os << "Valid Eta Program" << std::endl;
+    } catch (const CompileError& e){
+        eta::location_t loc = e.get_loc();
+        os << loc.start.line << ":" <<loc.start.column << " error: " << e.get_msg() << std::endl;
+        std::cerr << e.what() << std::endl;
+    }
 }
 
 
@@ -152,7 +156,7 @@ int main(int argc, char **argv) {
     app.add_option("src_files", src_files, "Source files (.eta or .eti)")
         ->each([](const std::filesystem::path &path) {
             auto ext = path.extension().string();
-            if (ext != ".eta" || ext != ".eti") {
+            if (!(ext == ".eta" || ext == ".eti")) {
                 throw CLI::ValidationError(
                     "Source file must end with .eta or .eti");
             }
@@ -176,6 +180,7 @@ int main(int argc, char **argv) {
     uint16_t file_id = 0;
     try {
         if (std::filesystem::exists(lib_path) && std::filesystem::is_directory(lib_path)) {
+            eta::LibCache::get_instance().set_libpath(lib_path); //important
             for (const auto& entry : std::filesystem::directory_iterator(lib_path)) {
                 if(entry.path().filename().extension() == ".eti"){
                     eta::location_t::register_file(file_id, entry.path().filename().string(), false);
@@ -268,7 +273,7 @@ int main(int argc, char **argv) {
                 return ExitCode::FileError; 
             }
 
-            //generate_typechecker_output(file_id, ifs, type_ofs, is_eta);
+            generate_typechecker_output(file_id, ifs, type_ofs, is_eta);
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
             type_ofs.close();

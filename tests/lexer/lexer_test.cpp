@@ -19,7 +19,7 @@ private:
 
 public:
     LexerOutput(Token t, std::string txt, int sl, int sc, int el, int ec) :
-        token(t), text(txt), loc({0, {sl,sc},{el,ec}}) {}
+        token(t), text(txt), loc({true, 0, {sl,sc},{el,ec}}) {}
 
     LexerOutput(Token t, std::string txt, eta::location_t loc) :
         token(t), text(txt), loc(loc) {}
