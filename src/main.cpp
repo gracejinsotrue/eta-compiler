@@ -71,6 +71,30 @@ int generate_parser_output(std::istream &is, std::ostream &os,
     return 0;
 }
 
+void update_ll_map_by_dir(eta::EtiLoaderMap &map,
+                          std::filesystem::directory_iterator &dir) {
+    for (const auto &dir_entry : dir) {
+        if (dir_entry.path().extension().string() != ".eti")
+            continue;
+        EtiLazyLoader lazy_loader = [dir_entry]()
+            -> std::variant<std::unique_ptr<eta::InterfaceNode>, std::string> {
+            std::ifstream eti_if{dir_entry.path()};
+            std::stringstream p;
+            eta::Lexer ilexer{eti_if, p, false, false, false};
+            std::unique_ptr<eta::InterfaceNode> iroot;
+            std::unique_ptr<eta::ProgramNode> iastroot = nullptr;
+            eta::BisonParser iparser{ilexer, p, iastroot, iroot, false};
+
+            auto res = iparser.parse();
+            if (res != 0) {
+                return p.str();
+            }
+            return iroot;
+        };
+        map.insert({dir_entry.path().stem().string(), lazy_loader});
+    }
+}
+
 int generate_typecheck_output(std::istream &is, std::ostream &os,
                               const std::string &filename, const bool is_eta,
                               const std::filesystem::path lib_path) {
@@ -93,27 +117,11 @@ int generate_typecheck_output(std::istream &is, std::ostream &os,
     }
 
     eta::EtiLoaderMap eti_map;
-    for (const auto &dir_entry :
-         std::filesystem::directory_iterator{lib_path}) {
-        if (dir_entry.path().extension().string() != ".eti")
-            continue;
-        EtiLazyLoader lazy_loader = [dir_entry]()
-            -> std::variant<std::unique_ptr<eta::InterfaceNode>, std::string> {
-            std::ifstream eti_if{dir_entry.path()};
-            std::stringstream p;
-            eta::Lexer ilexer{eti_if, p, false, false, false};
-            std::unique_ptr<eta::InterfaceNode> iroot;
-            std::unique_ptr<eta::ProgramNode> iastroot = nullptr;
-            eta::BisonParser iparser{ilexer, p, iastroot, iroot, false};
-
-            auto res = iparser.parse();
-            if (res != 0) {
-                return p.str();
-            }
-            return iroot;
-        };
-        eti_map.insert({dir_entry.path().stem().string(), lazy_loader});
-    }
+    std::filesystem::directory_iterator stdlib_iter{
+        std::filesystem::path{ETA_STDLIB_DIR}};
+    std::filesystem::directory_iterator lib_iter{lib_path};
+    update_ll_map_by_dir(eti_map, stdlib_iter);
+    update_ll_map_by_dir(eti_map, lib_iter);
     try {
         TypeChecker checker(eti_map);
         checker.check(*ast_root);
