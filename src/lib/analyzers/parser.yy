@@ -7,10 +7,12 @@
     #include <memory>
     #include <cstdint>
     #include <optional>
+    #include <stdexcept>
     #include <iostream>
     #include <variant>
     #include "location_t.hpp"
     #include "ast.hpp"
+    #include "exceptions.hpp"
 
     namespace eta {
         class Lexer;
@@ -30,7 +32,6 @@
 %verbose
 
 %parse-param {Lexer &lexer}
-%parse-param {std::ostream &os}
 %parse-param {std::unique_ptr<eta::ProgramNode> &ast_root}
 %parse-param {std::unique_ptr<eta::InterfaceNode> &interface_root}
 %parse-param {const bool debug}
@@ -617,26 +618,30 @@ namespace eta {
     inline void calc_location(location_t &current, const RHS &rhs, const std::size_t n) {
         if (n == 0) {
             current.start = current.end;
+            current.file_id = YYRHSLOC(rhs, 0).file_id;
             return;
         }
         const auto &firstLoc = YYRHSLOC(rhs, 1);
         const auto &lastLoc  = YYRHSLOC(rhs, n);
         current.start = firstLoc.start;
         current.end = lastLoc.end;
+        current.file_id = firstLoc.file_id;
     }
     
-    /* Reports lexer error. */
+    /* Reports any error. */
+    
     void BisonParser::error(const location_t &location, const std::string &message) {
-        os << "Lexer error at [" << location.start.line << ":" << location.start.column 
-                  << "]-[" << location.end.line << ":" << location.end.column << "]" 
-                  << message << "\n";
-    } 
+        std::ostringstream oss;
+        oss << "Parser threw an unknown error. Location: " << location.to_string() 
+            << " Message: " << message << std::endl;
+        throw std::runtime_error(oss.str());
+    }
+    
 
-    /* Reports grammar error. */
     void eta::BisonParser::report_syntax_error(const context& yyctx)  const{
-        const auto& loc = yyctx.location();
+        const auto loc = yyctx.location();
         auto kind = yyctx.token();
-        os<< loc.start.line << ":" <<loc.start.column << " error:Unexpected token "
-          << token_lexeme_for_error(kind, this) <<"\n";
+
+        throw SyntaxError(loc, "Unexpected token " + token_lexeme_for_error(kind, this));
     }
 }

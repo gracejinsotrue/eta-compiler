@@ -1,0 +1,4 @@
+foo() {
+    x:int = 3
+    b:bool = x > true
+}

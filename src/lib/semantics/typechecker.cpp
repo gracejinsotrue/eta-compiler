@@ -12,7 +12,7 @@ void TypeChecker::error(const location_t &loc, const std::string &msg) {
     throw SemanticError(loc, msg);
 }
 
-[[nodiscard]] Context *TypeChecker::context() { return root_ctx.get(); }
+[[nodiscard]] Context *TypeChecker::context() { return root_ctx_.get(); }
 
 Type TypeChecker::check_expr(ASTNode &node) {
     node.accept(*this);
@@ -80,7 +80,7 @@ void TypeChecker::visit(IdNode &node) {
         result_ = Type::make_unit();
         return;
     }
-    Type *t = current_ctx->lookup(node.name());
+    Type *t = current_ctx_->lookup(node.name());
     if (!t) {
         error(node.loc, "Name " + node.name() + " cannot be resolved");
     }
@@ -204,9 +204,9 @@ void TypeChecker::visit(UnaryExprNode &node) {
 }
 
 void TypeChecker::visit(FunctionCallNode &node) {
-    Type *ft = current_ctx->lookup(node.id().name());
+    Type *ft = current_ctx_->lookup(node.id().name());
     if (!ft) {
-        Type *it = interface_ctx->lookup(node.id().name());
+        Type *it = interface_ctx_->lookup(node.id().name());
         if (it != nullptr) {
             ft = it;
         } else {
@@ -252,7 +252,8 @@ void TypeChecker::visit(FunctionCallNode &node) {
 void TypeChecker::visit(ArrayNode &node) {
     auto &elems = node.elements();
     if (elems.empty()) {
-        result_ = Type::make_array(Type::make_int());
+        result_ =
+            Type::make_array(Type::make_int()); // are we hardcoding int[] here?
         node.type = &result_;
         return;
     }
@@ -306,7 +307,7 @@ void TypeChecker::visit(IdLvalNode &node) {
         result_ = Type::make_unit();
         return;
     }
-    Type *t = current_ctx->lookup(node.id().name());
+    Type *t = current_ctx_->lookup(node.id().name());
     if (!t) {
         error(node.id().loc,
               "Name " + node.id().name() + " cannot be resolved");
@@ -333,13 +334,13 @@ void TypeChecker::visit(SubscriptLvalNode &node) {
 // =========== Statement visitors ===========
 
 void TypeChecker::visit(BlockNode &node) {
-    Context *outer = current_ctx;
-    current_ctx = current_ctx->make_child();
+    Context *outer = current_ctx_;
+    current_ctx_ = current_ctx_->make_child();
 
     auto &stmts = node.body();
     if (stmts.empty()) {
         stmt_result_ = Type::make_unit();
-        current_ctx = outer;
+        current_ctx_ = outer;
         return;
     }
 
@@ -350,7 +351,7 @@ void TypeChecker::visit(BlockNode &node) {
         }
     }
     stmt_result_ = check_stmt(*stmts.back());
-    current_ctx = outer;
+    current_ctx_ = outer;
 }
 
 void TypeChecker::visit(IfNode &node) {
@@ -409,7 +410,7 @@ void TypeChecker::visit(AssignmentNode &node) {
     if (rhs.size() == 1) {
         auto *call = dynamic_cast<FunctionCallNode *>(rhs[0].get());
         if (call && lhs.size() > 1) {
-            Type *ft = current_ctx->lookup(call->id().name());
+            Type *ft = current_ctx_->lookup(call->id().name());
             if (!ft) {
                 error(call->id().loc,
                       "Name " + call->id().name() + " cannot be resolved");
@@ -443,7 +444,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                 error(lhs[0]->loc, "Mismatched number of values");
             }
 
-            Context *orig = current_ctx;
+            Context *orig = current_ctx_;
             for (size_t i = 0; i < lhs.size(); i++) {
                 Type expected = (*ret_elems)[i];
                 if (auto *decl = dynamic_cast<DeclNode *>(lhs[i].get())) {
@@ -452,12 +453,12 @@ void TypeChecker::visit(AssignmentNode &node) {
                         error(decl->loc, "Expected " + expected.to_string() +
                                              ", but found " + dt.to_string());
                     }
-                    if (current_ctx->contains_local(decl->id().name())) {
+                    if (current_ctx_->contains_local(decl->id().name())) {
                         error(decl->loc,
                               "Duplicate variable " + decl->id().name());
                     }
                     check_annotation_sizes(decl->type());
-                    current_ctx->insert(decl->id().name(), dt);
+                    current_ctx_->insert(decl->id().name(), dt);
                 } else if (auto *idlv =
                                dynamic_cast<IdLvalNode *>(lhs[i].get())) {
                     if (idlv->id().name() == "_")
@@ -487,7 +488,7 @@ void TypeChecker::visit(AssignmentNode &node) {
         }
 
         if (lhs.size() == 1 && call) {
-            Type *ft = current_ctx->lookup(call->id().name());
+            Type *ft = current_ctx_->lookup(call->id().name());
             if (!ft) {
                 error(call->id().loc,
                       "Name " + call->id().name() + " cannot be resolved");
@@ -530,17 +531,17 @@ void TypeChecker::visit(AssignmentNode &node) {
                                          (*ret_elems)[0].to_string() + " to " +
                                          dt.to_string());
                 }
-                if (current_ctx->contains_local(decl->id().name())) {
+                if (current_ctx_->contains_local(decl->id().name())) {
                     error(decl->loc, "Duplicate variable " + decl->id().name());
                 }
                 check_annotation_sizes(decl->type());
-                current_ctx->insert(decl->id().name(), dt);
+                current_ctx_->insert(decl->id().name(), dt);
             } else if (auto *idlv = dynamic_cast<IdLvalNode *>(lhs[0].get())) {
                 if (idlv->id().name() == "_") {
                     stmt_result_ = Type::make_unit();
                     return;
                 }
-                Type *vt = current_ctx->lookup(idlv->id().name());
+                Type *vt = current_ctx_->lookup(idlv->id().name());
                 if (!vt) {
                     error(idlv->id().loc,
                           "Name " + idlv->id().name() + " cannot be resolved");
@@ -579,7 +580,7 @@ void TypeChecker::visit(AssignmentNode &node) {
 
     if (rhs.size() == 1 && lhs.size() == 1) {
         if (auto *decl = dynamic_cast<DeclNode *>(lhs[0].get())) {
-            if (current_ctx->contains_local(decl->id().name())) {
+            if (current_ctx_->contains_local(decl->id().name())) {
                 error(decl->loc, "Duplicate variable " + decl->id().name());
             }
             Type dt = annotation_to_type(decl->type());
@@ -589,14 +590,14 @@ void TypeChecker::visit(AssignmentNode &node) {
                                        " to " + dt.to_string());
             }
             check_annotation_sizes(decl->type());
-            current_ctx->insert(decl->id().name(), dt);
+            current_ctx_->insert(decl->id().name(), dt);
         } else if (auto *idlv = dynamic_cast<IdLvalNode *>(lhs[0].get())) {
             if (idlv->id().name() == "_") {
                 check_expr(*rhs[0]);
                 stmt_result_ = Type::make_unit();
                 return;
             }
-            Type *vt = current_ctx->lookup(idlv->id().name());
+            Type *vt = current_ctx_->lookup(idlv->id().name());
             if (!vt) {
                 error(idlv->id().loc,
                       "Name " + idlv->id().name() + " cannot be resolved");
@@ -632,7 +633,7 @@ void TypeChecker::visit(AssignmentNode &node) {
         rhs_types.push_back(check_expr(*rhs[i]));
     }
 
-    Context *orig = current_ctx;
+    Context *orig = current_ctx_;
     for (size_t i = 0; i < lhs.size(); i++) {
         if (auto *decl = dynamic_cast<DeclNode *>(lhs[i].get())) {
             Type dt = annotation_to_type(decl->type());
@@ -640,11 +641,11 @@ void TypeChecker::visit(AssignmentNode &node) {
                 error(decl->loc, "Cannot assign " + rhs_types[i].to_string() +
                                      " to " + dt.to_string());
             }
-            if (current_ctx->contains_local(decl->id().name())) {
+            if (current_ctx_->contains_local(decl->id().name())) {
                 error(decl->loc, "Duplicate variable " + decl->id().name());
             }
             check_annotation_sizes(decl->type());
-            current_ctx->insert(decl->id().name(), dt);
+            current_ctx_->insert(decl->id().name(), dt);
         } else if (auto *idlv = dynamic_cast<IdLvalNode *>(lhs[i].get())) {
             if (idlv->id().name() == "_")
                 continue;
@@ -672,9 +673,9 @@ void TypeChecker::visit(AssignmentNode &node) {
 
 void TypeChecker::visit(CallStmtNode &node) {
     auto &call = node.call();
-    Type *ft = current_ctx->lookup(call.id().name());
+    Type *ft = current_ctx_->lookup(call.id().name());
     if (!ft) {
-        Type *it = interface_ctx->lookup(call.id().name());
+        Type *it = interface_ctx_->lookup(call.id().name());
         if (it != nullptr) {
             ft = it;
         } else {
@@ -706,17 +707,17 @@ void TypeChecker::visit(CallStmtNode &node) {
 }
 
 void TypeChecker::visit(DeclNode &node) {
-    if (current_ctx->contains_local(node.id().name())) {
+    if (current_ctx_->contains_local(node.id().name())) {
         error(node.loc, "Duplicate variable " + node.id().name());
     }
     Type t = annotation_to_type(node.type());
     check_annotation_sizes(node.type());
-    current_ctx->insert(node.id().name(), t);
+    current_ctx_->insert(node.id().name(), t);
     stmt_result_ = Type::make_unit();
 }
 
 void TypeChecker::visit(GlobalDeclNode &node) {
-    const bool dup_symbol = current_ctx->contains_local(node.id().name());
+    const bool dup_symbol = current_ctx_->contains_local(node.id().name());
     const std::string name = node.id().name();
 
     Type t = annotation_to_type(node.annotation());
@@ -731,22 +732,29 @@ void TypeChecker::visit(GlobalDeclNode &node) {
                   "Cannot assign " + it.to_string() + " to " + t.to_string());
         }
     }
-    current_ctx->insert(node.id().name(), t);
+    current_ctx_->insert(node.id().name(), t);
 }
 
 void TypeChecker::visit(UseNode &node) {
     auto eti_name = node.id().name();
-    if (!eti_map.contains(eti_name)) {
-        error(node.loc, std::format("Cannot resolve use of {}.eti", eti_name));
-    };
-    // evaluate the eti lazy loader to get its root InterfaceNode
-    auto loader_out = eti_map[eti_name]();
-    if (std::holds_alternative<std::string>(loader_out)) {
-        error(node.loc, std::format("Error parsing {}.eti: {}", eti_name,
-                                    std::get<std::string>(loader_out)));
-    }
-    std::unique_ptr<InterfaceNode> inode =
-        std::move(std::get<std::unique_ptr<InterfaceNode>>(loader_out));
+    // if (!eti_map.contains(eti_name)) {
+    //     error(node.loc, std::format("Cannot resolve use of {}.eti", eti_name));
+    // };
+    // // evaluate the eti lazy loader to get its root InterfaceNode
+    // auto loader_out = eti_map[eti_name]();
+    // if (std::holds_alternative<std::string>(loader_out)) {
+    //     error(node.loc, std::format("Error parsing {}.eti: {}", eti_name,
+    //                                 std::get<std::string>(loader_out)));
+    // }
+    // std::unique_ptr<InterfaceNode> inode =
+    //     std::move(std::get<std::unique_ptr<InterfaceNode>>(loader_out));
+    // in_interface_ = true;
+    // current_eti_ = eti_name;
+    // inode->accept(*this);
+    // current_eti_ = current_eti_.empty();
+    // in_interface_ = false;
+
+    eta::InterfaceNode* inode = eta::LibCache::get_instance().load(eti_name + ".eti");
     in_interface_ = true;
     current_eti_ = eti_name;
     inode->accept(*this);
@@ -755,17 +763,17 @@ void TypeChecker::visit(UseNode &node) {
 }
 
 void TypeChecker::visit(FunctionDefNode &node) {
-    Context *outer = current_ctx;
-    current_ctx = current_ctx->make_child();
+    Context *outer = current_ctx_;
+    current_ctx_ = current_ctx_->make_child();
 
     for (auto &param : node.params()) {
         if (outer->contains_local(param->id().name()) ||
-            current_ctx->contains_local(param->id().name())) {
+            current_ctx_->contains_local(param->id().name())) {
             error(param->loc,
                   "Parameter " + param->id().name() + " shadows existing name");
         }
         Type pt = annotation_to_type(param->type());
-        current_ctx->insert(param->id().name(), pt);
+        current_ctx_->insert(param->id().name(), pt);
     }
 
     current_return_types_.clear();
@@ -781,7 +789,7 @@ void TypeChecker::visit(FunctionDefNode &node) {
     }
 
     in_function_ = false;
-    current_ctx = outer;
+    current_ctx_ = outer;
 }
 
 // clang-format off
@@ -808,18 +816,18 @@ static inline Type build_fn_type(T &fnode) {
 void TypeChecker::visit(MethodDeclNode &node) {
     auto name = node.id().name();
     Type fn_type = build_fn_type(node);
-    const bool exists = interface_ctx->contains_local(name);
+    const bool exists = interface_ctx_->contains_local(name);
     // if this is a non-matching redefinition of name (e.g. it was defined
     // in another eti file with a different signature), then throw an error
-    if (exists && !fn_type.equals(*interface_ctx->lookup(name))) [[unlikely]] {
+    if (exists && !fn_type.equals(*interface_ctx_->lookup(name))) [[unlikely]] {
         error(node.loc,
-              std::format("Incorrect redefinition of {} defined in {}.eti",
+              std::format("Redeclaration of {} in {}.eti with different function type",
                           node.id().name(), current_eti_));
     }
 
     // otherwise, we add it to the interface context if its not there
     if (!exists)
-        interface_ctx->insert(name, fn_type);
+        interface_ctx_->insert(name, fn_type);
 }
 void TypeChecker::visit(InterfaceNode &node) {
     for (const auto &decl : node.methods()) {
@@ -836,11 +844,11 @@ void TypeChecker::visit(ProgramNode &node) {
     // First Pass
     for (auto &decl : node.decls()) {
         if (auto *fn = dynamic_cast<FunctionDefNode *>(decl.get())) {
-            if (current_ctx->contains_local(fn->id().name())) {
+            if (current_ctx_->contains_local(fn->id().name())) {
                 error(fn->id().loc, "Duplicate function " + fn->id().name());
             }
             Type fn_type = build_fn_type(*fn);
-            const auto itype = interface_ctx->lookup(fn->id().name());
+            const auto itype = interface_ctx_->lookup(fn->id().name());
             if (itype != nullptr && !fn_type.equals(*itype)) {
                 error(
                     fn->id().loc,
@@ -848,13 +856,13 @@ void TypeChecker::visit(ProgramNode &node) {
                         "Function does not match definition defined in {}.eti",
                         current_eti_));
             }
-            current_ctx->insert(fn->id().name(), fn_type);
+            current_ctx_->insert(fn->id().name(), fn_type);
         } else if (auto *gd = dynamic_cast<GlobalDeclNode *>(decl.get())) {
-            if (current_ctx->contains_local(gd->id().name())) {
+            if (current_ctx_->contains_local(gd->id().name())) {
                 error(gd->id().loc, "Duplicate global " + gd->id().name());
             }
             Type gt = annotation_to_type(gd->annotation());
-            current_ctx->insert(gd->id().name(), gt);
+            current_ctx_->insert(gd->id().name(), gt);
         }
     }
 

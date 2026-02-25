@@ -5,6 +5,8 @@
 #include "ast_visitor.hpp"
 #include "context.hpp"
 #include "location_t.hpp"
+#include "exceptions.hpp"
+#include "libcache.hpp"
 #include <functional>
 #include <memory>
 #include <stdexcept>
@@ -14,25 +16,11 @@
 
 namespace eta {
 
-typedef std::function<
-    std::variant<std::unique_ptr<InterfaceNode>, std::string>()>
-    EtiLazyLoader;
-typedef std::unordered_map<std::string, EtiLazyLoader> EtiLoaderMap;
-
-struct SemanticError : public std::runtime_error {
-    location_t loc;
-    SemanticError(const location_t &loc, const std::string &msg)
-        : std::runtime_error(msg), loc(loc) {}
-};
-
 class TypeChecker : public ASTVisitor {
   private:
-    // maintain a store of mappings from Eti module names to a lazy loader that
-    // returns their AST
-    EtiLoaderMap eti_map;
-    std::unique_ptr<Context> root_ctx;
-    std::unique_ptr<Context> interface_ctx;
-    Context *current_ctx;
+    std::unique_ptr<Context> root_ctx_;
+    std::unique_ptr<Context> interface_ctx_;
+    Context *current_ctx_;
 
     Type result_;
     Type stmt_result_;
@@ -49,10 +37,10 @@ class TypeChecker : public ASTVisitor {
     [[nodiscard]] Context *context();
 
   public:
-    TypeChecker(decltype(eti_map) eti_map)
-        : eti_map(eti_map), root_ctx(std::make_unique<Context>(nullptr)),
-          interface_ctx(std::make_unique<Context>(nullptr)),
-          current_ctx(root_ctx.get()), result_(Type::make_unit()),
+    TypeChecker()
+        : root_ctx_(std::make_unique<Context>(nullptr)),
+          interface_ctx_(std::make_unique<Context>(nullptr)),
+          current_ctx_(root_ctx_.get()), result_(Type::make_unit()),
           stmt_result_(Type::make_unit()) {}
 
     void build(InterfaceNode &interface);

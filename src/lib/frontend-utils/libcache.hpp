@@ -1,0 +1,75 @@
+#pragma once
+
+#include <unordered_map>
+#include <filesystem>
+#include <memory>
+#include <fstream>
+#include <string>
+#include <stdexcept>
+#include "ast.hpp"
+#include "lexer.hpp"
+#include "parser.tab.hpp"
+#include "nullstream.hpp"
+
+namespace eta {
+
+/**
+ * A singleton cache object that stores AST of interfaces files.
+ */
+class LibCache {
+    private:
+        std::unordered_map<std::string, std::unique_ptr<eta::InterfaceNode>> cache_;
+        std::filesystem::path libpath_;
+
+        LibCache() = default;
+
+    public:
+        // Delete move/copy constructors cuz this is a singletone
+        LibCache(const LibCache&) = delete;
+        LibCache& operator=(const LibCache&) = delete;
+
+        static LibCache& get_instance() {
+            static LibCache instance;
+            return instance;
+        }
+
+        void set_libpath(const std::filesystem::path& path) {
+            libpath_ = path;
+        }
+
+        /**
+         * Returns a pointer to the root of AST of the [filename] interface.
+         * As a side-effect, dynamically allocates an AST at the heap and
+         * moves its ownership to this->cache_. 
+         */
+        eta::InterfaceNode* load(const std::string& filename) {
+            if (auto it = cache_.find(filename); it != cache_.end()) {
+                return it->second.get();
+            }
+
+            std::filesystem::path full_path = libpath_ / filename;
+            
+            if (!std::filesystem::exists(full_path) || !std::filesystem::is_regular_file(full_path)) {
+                throw std::runtime_error("Could not find file: " + filename);
+            }
+
+            std::ifstream ifs{ full_path };
+            if (!ifs.is_open()) {
+                throw std::runtime_error("Could not open file: " + filename);
+            }
+
+            uint16_t id = eta::location_t::register_file(filename);
+            NullStream ns;
+            eta::Lexer lexer{ id, ifs, ns, false, false, false };
+            
+            std::unique_ptr<eta::ProgramNode> astroot;
+            std::unique_ptr<eta::InterfaceNode> intfroot;
+            eta::BisonParser parser{ lexer, astroot, intfroot, false };
+            
+            parser.parse();
+
+            cache_[filename] = std::move(intfroot);
+            return cache_[filename].get();
+        }
+};
+}

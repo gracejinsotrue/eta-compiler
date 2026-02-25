@@ -1,0 +1,5 @@
+sixseven() {
+    a:bool[] = {}
+}
+
+//empty array can be any type but we hardcode {} as int []

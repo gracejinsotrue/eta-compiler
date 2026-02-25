@@ -4,14 +4,11 @@
 
 namespace eta {
 void Lexer::copy_location() {
-        location_t loc;
-
-        loc.start.line = start_line_;
-        loc.start.column = start_column_;
-        loc.end.line = end_line_;
-        loc.end.column = end_column_;
-
-        *yylloc_ = loc;
+    yylloc_->file_id = file_id_;
+    yylloc_->start.line = start_line_;
+    yylloc_->start.column = start_column_;
+    yylloc_->end.line = end_line_;
+    yylloc_->end.column = end_column_;
 }
 
 void Lexer::copy_value(const std::size_t leftTrim,
@@ -24,7 +21,6 @@ void Lexer::copy_value(const std::size_t leftTrim,
     // *yylval_ = std::string(yytext + leftTrim, yytext + endPos);
 }
 
-// TODO: add token type as string.
 BisonParser::token::token_kind_type Lexer::dump_token( BisonParser::token::token_kind_type token_type, const std::string& text){
     display_text_ = text;
     if(dump){
