@@ -152,9 +152,9 @@ int main(int argc, char **argv) {
     app.add_option("src_files", src_files, "Source files (.eta or .eti)")
         ->each([](const std::filesystem::path &path) {
             auto ext = path.extension().string();
-            if (ext != ".eta") {
+            if (ext != ".eta" || ext != ".eti") {
                 throw CLI::ValidationError(
-                    "Source file must end with .eta");
+                    "Source file must end with .eta or .eti");
             }
         });
 

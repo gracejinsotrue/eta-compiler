@@ -34,10 +34,12 @@ namespace eta {
         inline static std::unordered_map<uint16_t, std::string> lib_files;
 
     public:
-        const bool is_eta;
-        const uint16_t file_id;
+        bool is_eta;
+        uint16_t file_id;
         position_t start;
         position_t end;
+
+        location_t () = default;
 
         location_t(bool is_eta, uint16_t file_id, position_t start, position_t end):
             is_eta(is_eta), file_id(file_id), start(start), end(end) {}
@@ -45,7 +47,6 @@ namespace eta {
         location_t(bool is_eta, uint16_t file_id, int a, int b, int c, int d):
             is_eta(is_eta), file_id(file_id), start({a,b}), end({c,d}) {}
 
-        location_t() = delete; //no default constructor.
 
         bool equals(const location_t& other) const {
             return 
