@@ -166,7 +166,7 @@ int main(int argc, char **argv) {
     app.add_option("--sourcepath", source_path, "-sourcepath <path>: Specify where to find input source files.")
         ->check(CLI::ExistingDirectory);
 
-    std::filesystem::path lib_path {"."};
+    std::filesystem::path lib_path;
     app.add_option("--libpath", lib_path,
                    "Specify where to find library interface files.")
                    ->check(CLI::ExistingDirectory);
@@ -176,22 +176,11 @@ int main(int argc, char **argv) {
 
     CLI11_PARSE(app, argc, argv);
 
-    // Populate library files first.
-    uint16_t file_id = 0;
-    // try {
-    //     if (std::filesystem::exists(lib_path) && std::filesystem::is_directory(lib_path)) {
-    //         eta::LibCache::get_instance().set_libpath(lib_path); //important
-    //         for (const auto& entry : std::filesystem::directory_iterator(lib_path)) {
-    //             if(entry.path().filename().extension() == ".eti"){
-    //                 eta::location_t::register_file(file_id, entry.path().filename().string(), false);
-    //                 file_id++;
-    //             }
-    //         }
-    //     }
-    // } catch (const std::filesystem::filesystem_error& e) {
-    //     std::cerr << "Error: " << e.what() << std::endl;
-    //     return 1;
-    // }
+    if(lib_path.empty()) {
+        lib_path = src_files[0].parent_path();
+    }
+    
+    eta::LibCache::get_instance().set_libpath(lib_path);
 
     // Process source files next.
     for (const auto& src_file : src_files) {
@@ -221,7 +210,7 @@ int main(int argc, char **argv) {
 
         const bool is_eta = src_file.extension().string().compare(".eta") == 0;
 
-        eta::location_t::register_file(file_id, filename.string(), is_eta); //important.
+        uint16_t id = eta::location_t::register_file(filename.string(), is_eta); //important.
 
         if(lex_flag){
             std::ofstream lexer_ofs;
@@ -235,7 +224,7 @@ int main(int argc, char **argv) {
                 return ExitCode::FileError; 
             }
             
-            generate_lexer_output(file_id, ifs, lexer_ofs, is_eta);
+            generate_lexer_output(id, ifs, lexer_ofs, is_eta);
 
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
@@ -255,7 +244,7 @@ int main(int argc, char **argv) {
                 return ExitCode::FileError; 
             }
 
-            generate_parser_output(file_id, ifs, parser_ofs, is_eta);
+            generate_parser_output(id, ifs, parser_ofs, is_eta);
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
             parser_ofs.close();
@@ -273,18 +262,17 @@ int main(int argc, char **argv) {
                 return ExitCode::FileError; 
             }
 
-            generate_typechecker_output(file_id, ifs, type_ofs, is_eta);
+            generate_typechecker_output(id, ifs, type_ofs, is_eta);
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
             type_ofs.close();
         }
 
         if(!lex_flag && !parse_flag && !typecheck_flag){
-            run(file_id, ifs, is_eta, debug);
+            run(id, ifs, is_eta, debug);
         }
         
         ifs.close();
-        file_id++;
     }
 
     return ExitCode::Success;

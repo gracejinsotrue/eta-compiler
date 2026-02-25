@@ -20,7 +20,6 @@ class LibCache {
     private:
         std::unordered_map<std::string, std::unique_ptr<eta::InterfaceNode>> cache_;
         std::filesystem::path libpath_;
-        uint16_t file_id = 0;
 
         LibCache() = default;
 
@@ -59,11 +58,9 @@ class LibCache {
                 throw std::runtime_error("Could not open file: " + filename);
             }
 
-            eta::location_t::register_file(file_id, filename, true);
+            uint16_t id = eta::location_t::register_file(filename, false); // false = is_eti
             NullStream ns;
-            eta::Lexer lexer{ file_id, ifs, ns, false, false, false };
-            
-            file_id++;
+            eta::Lexer lexer{ id, ifs, ns, false, false, false };
             
             std::unique_ptr<eta::ProgramNode> astroot;
             std::unique_ptr<eta::InterfaceNode> intfroot;

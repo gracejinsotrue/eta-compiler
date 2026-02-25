@@ -33,6 +33,7 @@ namespace eta {
     private:
         inline static std::unordered_map<uint16_t, std::string> source_files;
         inline static std::unordered_map<uint16_t, std::string> lib_files;
+        inline static uint16_t next_file_id = 0;
 
     public:
         bool is_eta = true;
@@ -82,9 +83,12 @@ namespace eta {
             }
         }
 
-        static void register_file(uint16_t id, std::string name, bool is_eta){
+        static uint16_t register_file(std::string name, bool is_eta){
+            uint16_t id = next_file_id;
             if(is_eta) { source_files.emplace(id, name); }
             else { lib_files.emplace(id, name); }
+            next_file_id++;
+            return id;
         }
     };
 }

@@ -43,6 +43,7 @@ private:
     bool first_token_ = true;
     FileKind file_kind_;
     uint16_t file_id_;
+    bool is_eta_;
 
     std::string display_text_; //used for test cases
 
@@ -58,7 +59,8 @@ public:
         : yy_eta_FlexLexer(&in, &out),
           dump(dump),
           file_kind_((is_eta) ? FileKind::ETA_FILE : FileKind::ETI_FILE),
-          file_id_(file_id)
+          file_id_(file_id),
+          is_eta_(is_eta)
     {
         yy_eta_FlexLexer::set_debug(debug);
     }
