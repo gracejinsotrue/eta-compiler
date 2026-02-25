@@ -30,12 +30,22 @@ namespace eta {
      */
     class location_t {
     private:
-        inline static std::unordered_map<uint16_t, std::string> file_map;
+        inline static std::unordered_map<uint16_t, std::string> source_files;
+        inline static std::unordered_map<uint16_t, std::string> lib_files;
 
-    public: 
-        uint16_t file_id;
+    public:
+        const bool is_eta;
+        const uint16_t file_id;
         position_t start;
         position_t end;
+
+        location_t(bool is_eta, uint16_t file_id, position_t start, position_t end):
+            is_eta(is_eta), file_id(file_id), start(start), end(end) {}
+
+        location_t(bool is_eta, uint16_t file_id, int a, int b, int c, int d):
+            is_eta(is_eta), file_id(file_id), start({a,b}), end({c,d}) {}
+
+        location_t() = delete; //no default constructor.
 
         bool equals(const location_t& other) const {
             return 
@@ -54,11 +64,18 @@ namespace eta {
         }
 
         std::string get_filename() const {
-            return file_map.at(file_id);
+            if(is_eta){
+                if(source_files.empty()) throw std::runtime_error{"File map is empty"};
+                return source_files.at(file_id);
+            } else {
+                if(lib_files.empty()) throw std::runtime_error{"No library files found"};
+                return lib_files.at(file_id);
+            }
         }
 
-        static void register_file(uint16_t id, std::string name){
-            file_map.emplace(id, name);
+        static void register_file(uint16_t id, std::string name, bool is_eta){
+            if(is_eta) { source_files.emplace(id, name); }
+            else { lib_files.emplace(id, name); }
         }
     };
 }
