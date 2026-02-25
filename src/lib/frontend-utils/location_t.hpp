@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <cstdint>
 #include <string_view>
+#include <iostream>
 
 namespace eta {
 
@@ -34,8 +35,8 @@ namespace eta {
         inline static std::unordered_map<uint16_t, std::string> lib_files;
 
     public:
-        bool is_eta;
-        uint16_t file_id;
+        bool is_eta = true;
+        uint16_t file_id = 0;
         position_t start;
         position_t end;
 
@@ -65,12 +66,19 @@ namespace eta {
         }
 
         std::string get_filename() const {
-            if(is_eta){
-                if(source_files.empty()) throw std::runtime_error{"File map is empty"};
-                return source_files.at(file_id);
-            } else {
-                if(lib_files.empty()) throw std::runtime_error{"No library files found"};
-                return lib_files.at(file_id);
+            try {
+                if(is_eta){
+                    if(source_files.empty()) throw std::runtime_error{"File map is empty"};
+                    return source_files.at(file_id);
+                } else {
+                    if(lib_files.empty()) throw std::runtime_error{"No library files found"};
+                    return lib_files.at(file_id);
+                }
+            } catch (const std::out_of_range& e) {
+                // This will print the exact ID that broke your code to the terminal
+                std::cerr << "CRASH: Tried to look up missing file_id: " << file_id 
+                          << " (is_eta: " << is_eta << ")\n";
+                throw; // Rethrow to let it crash as it normally would
             }
         }
 

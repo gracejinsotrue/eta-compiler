@@ -178,20 +178,20 @@ int main(int argc, char **argv) {
 
     // Populate library files first.
     uint16_t file_id = 0;
-    try {
-        if (std::filesystem::exists(lib_path) && std::filesystem::is_directory(lib_path)) {
-            eta::LibCache::get_instance().set_libpath(lib_path); //important
-            for (const auto& entry : std::filesystem::directory_iterator(lib_path)) {
-                if(entry.path().filename().extension() == ".eti"){
-                    eta::location_t::register_file(file_id, entry.path().filename().string(), false);
-                    file_id++;
-                }
-            }
-        }
-    } catch (const std::filesystem::filesystem_error& e) {
-        std::cerr << "Error: " << e.what() << std::endl;
-        return 1;
-    }
+    // try {
+    //     if (std::filesystem::exists(lib_path) && std::filesystem::is_directory(lib_path)) {
+    //         eta::LibCache::get_instance().set_libpath(lib_path); //important
+    //         for (const auto& entry : std::filesystem::directory_iterator(lib_path)) {
+    //             if(entry.path().filename().extension() == ".eti"){
+    //                 eta::location_t::register_file(file_id, entry.path().filename().string(), false);
+    //                 file_id++;
+    //             }
+    //         }
+    //     }
+    // } catch (const std::filesystem::filesystem_error& e) {
+    //     std::cerr << "Error: " << e.what() << std::endl;
+    //     return 1;
+    // }
 
     // Process source files next.
     for (const auto& src_file : src_files) {

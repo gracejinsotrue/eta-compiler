@@ -59,6 +59,7 @@ class LibCache {
                 throw std::runtime_error("Could not open file: " + filename);
             }
 
+            eta::location_t::register_file(file_id, filename, true);
             NullStream ns;
             eta::Lexer lexer{ file_id, ifs, ns, false, false, false };
             
