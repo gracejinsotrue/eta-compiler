@@ -32,8 +32,6 @@ test-harness
 main.py
 make_tests.py
 check_results.py
-pa2_ta
-pa1_ta
 make_tests_p1.py 
 
 # other

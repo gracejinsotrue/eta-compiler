@@ -39,5 +39,12 @@ class Type {
 
     std::string to_string() const;
 };
+
+class Unit : Type {
+    TypeKind kind = TypeKind::Unit;
+};
+
+
+
 } // namespace eta
 #endif
