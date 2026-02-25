@@ -146,7 +146,6 @@ Comment       "//"[^\n]*
     BEGIN(INITIAL);
     reset_position();
     yylloc_->file_id = file_id_;
-    yylloc_->is_eta = is_eta_;
     yylloc_->start.line = 1;
     yylloc_->start.column = 1;
     yylloc_->end.line = 1;

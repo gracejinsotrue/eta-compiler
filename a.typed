@@ -1,5 +1,1 @@
-<<<<<<< HEAD
-1:7 error: empty character literal
-=======
-1:1 error:Incorrect redefinition of print defined in ai2.eti
->>>>>>> type-checking
+1:1 error: Incorrect redefinition of print defined in ai.eti

@@ -52,7 +52,7 @@ void run(
 void generate_lexer_output(uint16_t file_id, std::istream& is, std::ostream& os, const bool is_eta) {
     eta::Lexer lexer{file_id, is, os, true, is_eta, false};
     eta::BisonParser::semantic_type dummy;
-    eta::location_t dummy2{is_eta, file_id, 0,0,0,0};
+    eta::location_t dummy2{file_id, 0,0,0,0};
 
     try {
         while (true) {
@@ -210,7 +210,7 @@ int main(int argc, char **argv) {
 
         const bool is_eta = src_file.extension().string().compare(".eta") == 0;
 
-        uint16_t id = eta::location_t::register_file(filename.string(), is_eta); //important.
+        uint16_t id = eta::location_t::register_file(filename.string()); //important.
 
         if(lex_flag){
             std::ofstream lexer_ofs;
