@@ -17,8 +17,13 @@ target_include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/vendor/CLI11
 )
 
+# load libeta
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src/lib)
+# define etac binary
 add_executable(etac ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
+# define any preprocessor replacements that are annoying to do in code
+target_compile_definitions(etac PRIVATE ETA_STDLIB_DIR="${CMAKE_CURRENT_SOURCE_DIR}/eta-stdlib")
+# link CLI11 and libeta to etac
 target_link_libraries(etac PRIVATE CLI11 libeta)
 
 add_subdirectory(tests)

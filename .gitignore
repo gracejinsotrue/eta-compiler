@@ -1,36 +1,39 @@
+# configs
+.clangd
+.vscode
+
+# cmake slop
 CMakeFiles
 CMakeCache.txt
 Makefile
 *.cmake
-lex.yy.cc
-.cache
+
+# generated files
 build
-.vscode
+.cache
 test-build
 test-folder
-.clangd
 pa2
+lex.yy.cc
+
+# eta ignores
 *.eta
 *.eti
 *.lexed
 *.parsed
-
 etac
-**/lexer/lexer.cpp
-**/lexer/lexer.h
-**/lexer/liblexer.a
-tmp
 test-harness
 
-*.parsed
-*.lexed
-*./pa2
+!eta-stdlib/*.eti
+!tests/*.eti
+!tests/*.eta
+
+# scripts
 main.py
 make_tests.py
 check_results.py
-pa2_ta
-pa1_ta
 make_tests_p1.py 
 
+# other
 *grading.md
 

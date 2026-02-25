@@ -1,11 +1,13 @@
 #include "CLI11.hpp"
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <sstream>
 #include <string>
 #include <unordered_map>
+#include <variant>
 #include <vector>
 #include <streambuf>
 #include <deque>
@@ -50,16 +52,7 @@ void run(
     eta::Lexer lexer{file_id, input, nullstream, false, is_eta, false};
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
-    eta::BisonParser parser(lexer, ast_root, interface_root, false);
-    eta::TypeChecker type_checker;
-
-    try {
-        parser.parse();
-        type_checker.check(*ast_root);
-        std::cout << "Valid Eta Program" << std::endl;
-    } catch (const CompileError& e){
-        std::cerr << e.what() << std::endl;
-    }
+    //TODO
 }
 
 /**
@@ -112,24 +105,6 @@ void generate_parser_output(uint16_t file_id, std::istream& is, std::ostream& os
 }
 
 
-void generate_typechecker_output(uint16_t file_id, std::istream& is, std::ostream& os, const bool is_eta){
-    NullStream nullstream;
-    eta::Lexer lexer{file_id, is, nullstream, false, is_eta, false};
-    std::unique_ptr<eta::ProgramNode> ast_root;
-    std::unique_ptr<eta::InterfaceNode> interface_root;
-    eta::BisonParser parser(lexer, ast_root, interface_root, false);
-    eta::TypeChecker type_checker;
-
-    try {
-        parser.parse();
-        type_checker.check(*ast_root);
-        os << "Valid Eta Program" << std::endl;
-    } catch (const CompileError& e){
-        eta::location_t loc = e.get_loc();
-        os << loc.start.line << ":" <<loc.start.column << " error: " << e.get_msg() << std::endl;
-        std::cerr << e.what() << std::endl;
-    }
-}
 
 /**
  * Initialize all the file streams and run appropriate functions.
@@ -177,13 +152,13 @@ int main(int argc, char **argv) {
     app.add_option("--sourcepath", source_path, "-sourcepath <path>: Specify where to find input source files.")
         ->check(CLI::ExistingDirectory);
 
-    std::string lib_path = ".";
-    app.add_option("--libpath", lib_path,
+    std::string lib_path_s = ".";
+    app.add_option("--libpath", lib_path_s,
                    "Specify where to find library interface files.");
+    std::filesystem::path lib_path(lib_path_s);
 
     bool debug = false;
-    app.add_option("--debug", debug,
-                   "Set lexer and parser debug mode to true");
+    app.add_option("--debug", debug, "Set lexer and parser debug mode to true");
 
     CLI11_PARSE(app, argc, argv);
 
@@ -267,7 +242,7 @@ int main(int argc, char **argv) {
                 return ExitCode::FileError; 
             }
 
-            generate_typechecker_output(file_id, ifs, type_ofs, is_eta);
+            //generate_typechecker_output(file_id, ifs, type_ofs, is_eta);
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
             type_ofs.close();
