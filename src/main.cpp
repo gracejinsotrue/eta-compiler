@@ -62,7 +62,7 @@ void run(
 void generate_lexer_output(uint16_t file_id, std::istream& is, std::ostream& os, const bool is_eta) {
     eta::Lexer lexer{file_id, is, os, true, is_eta, false};
     eta::BisonParser::semantic_type dummy;
-    eta::location_t dummy2;
+    eta::location_t dummy2{is_eta, file_id, 0,0,0,0};
 
     try {
         while (true) {
@@ -105,6 +105,16 @@ void generate_parser_output(uint16_t file_id, std::istream& is, std::ostream& os
 }
 
 
+void generate_typechecker_output(uint16_t file_id, std::istream& is, std::ostream& os, const bool is_eta){
+    NullStream nullstream;
+    eta::Lexer lexer{file_id, is, nullstream, false, is_eta, false};
+    std::unique_ptr<eta::ProgramNode> ast_root;
+    std::unique_ptr<eta::InterfaceNode> interface_root;
+    eta::BisonParser parser(lexer, ast_root, interface_root, false);
+
+}
+
+
 
 /**
  * Initialize all the file streams and run appropriate functions.
@@ -142,9 +152,9 @@ int main(int argc, char **argv) {
     app.add_option("src_files", src_files, "Source files (.eta or .eti)")
         ->each([](const std::filesystem::path &path) {
             auto ext = path.extension().string();
-            if (ext != ".eta" && ext != ".eti") {
+            if (ext != ".eta") {
                 throw CLI::ValidationError(
-                    "Source file must end with .eta or .eti");
+                    "Source file must end with .eta");
             }
         });
 
@@ -152,17 +162,33 @@ int main(int argc, char **argv) {
     app.add_option("--sourcepath", source_path, "-sourcepath <path>: Specify where to find input source files.")
         ->check(CLI::ExistingDirectory);
 
-    std::string lib_path_s = ".";
-    app.add_option("--libpath", lib_path_s,
-                   "Specify where to find library interface files.");
-    std::filesystem::path lib_path(lib_path_s);
+    std::filesystem::path lib_path {"."};
+    app.add_option("--libpath", lib_path,
+                   "Specify where to find library interface files.")
+                   ->check(CLI::ExistingDirectory);
 
     bool debug = false;
     app.add_option("--debug", debug, "Set lexer and parser debug mode to true");
 
     CLI11_PARSE(app, argc, argv);
 
+    // Populate library files first.
     uint16_t file_id = 0;
+    try {
+        if (std::filesystem::exists(lib_path) && std::filesystem::is_directory(lib_path)) {
+            for (const auto& entry : std::filesystem::directory_iterator(lib_path)) {
+                if(entry.path().filename().extension() == ".eti"){
+                    eta::location_t::register_file(file_id, entry.path().filename().string(), false);
+                    file_id++;
+                }
+            }
+        }
+    } catch (const std::filesystem::filesystem_error& e) {
+        std::cerr << "Error: " << e.what() << std::endl;
+        return 1;
+    }
+
+    // Process source files next.
     for (const auto& src_file : src_files) {
 
         std::filesystem::path full_src_path = src_file;
@@ -190,7 +216,7 @@ int main(int argc, char **argv) {
 
         const bool is_eta = src_file.extension().string().compare(".eta") == 0;
 
-        eta::location_t::register_file(file_id, filename.string());
+        eta::location_t::register_file(file_id, filename.string(), is_eta); //important.
 
         if(lex_flag){
             std::ofstream lexer_ofs;
