@@ -25,8 +25,8 @@ etac
 test-harness
 
 !eta-stdlib/*.eti
-!tests/*.eti
-!tests/*.eta
+!tests/**/*.eti
+!tests/**/*.eta
 
 # scripts
 main.py
