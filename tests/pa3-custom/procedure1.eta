@@ -1,0 +1,6 @@
+foo() {}
+bar() {
+    _ = foo()
+}
+//foo is a procedure (it returns nothing), then bar calls foo and discards result w/ _
+// TODO? what SHOULD this output? i dont know
