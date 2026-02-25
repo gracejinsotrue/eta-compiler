@@ -821,7 +821,7 @@ void TypeChecker::visit(MethodDeclNode &node) {
     // in another eti file with a different signature), then throw an error
     if (exists && !fn_type.equals(*interface_ctx_->lookup(name))) [[unlikely]] {
         error(node.loc,
-              std::format("Incorrect redefinition of {} defined in {}.eti",
+              std::format("Redeclaration of {} in {}.eti with different function type",
                           node.id().name(), current_eti_));
     }
 
