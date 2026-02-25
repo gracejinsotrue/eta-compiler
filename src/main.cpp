@@ -39,10 +39,24 @@ void run(
     const bool debug ) {
 
     NullStream nullstream;
-    eta::Lexer lexer{file_id, input, nullstream, false, is_eta, false};
+    eta::Lexer lexer{file_id, input, nullstream, false, is_eta, debug};
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
-    //TODO
+    eta::BisonParser parser{lexer, ast_root, interface_root, debug};
+    eta::TypeChecker checker;
+
+    try{
+        parser.parse();
+        if(ast_root) {
+            ast_root->accept(checker);
+        } else if (interface_root) {
+            interface_root->accept(checker);
+        }
+        std::cout << "Valid Eta Program" << std::endl;
+    } catch (const CompileError& e){
+        std::cerr << e.what() << std::endl;
+    }
+
 }
 
 /**
