@@ -95,8 +95,7 @@ void update_ll_map_by_dir(eta::EtiLoaderMap &map,
     }
 }
 
-int generate_typecheck_output(std::istream &is, std::ostream &os,
-                              const std::string &filename, const bool is_eta,
+int generate_typecheck_output(std::istream &is, std::ostream &os, const bool is_eta,
                               const std::filesystem::path lib_path) {
     std::stringstream parse_errors;
     eta::Lexer lexer{is, parse_errors, false, is_eta, false};
@@ -253,7 +252,7 @@ int main(int argc, char **argv) {
                           << std::endl;
                 return 1;
             }
-            generate_typecheck_output(ifs, ofs, src_file, is_eta, lib_path);
+            generate_typecheck_output(ifs, ofs, is_eta, lib_path);
             ifs.clear();
             ifs.seekg(0, std::ios::beg);
         }
