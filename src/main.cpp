@@ -162,7 +162,7 @@ int main(int argc, char **argv) {
             }
         });
 
-    std::filesystem::path source_path;
+    std::filesystem::path source_path {"."};
     app.add_option("--sourcepath", source_path, "-sourcepath <path>: Specify where to find input source files.")
         ->check(CLI::ExistingDirectory);
 
@@ -177,9 +177,9 @@ int main(int argc, char **argv) {
     CLI11_PARSE(app, argc, argv);
 
     if(lib_path.empty()) {
-        lib_path = src_files[0].parent_path();
+        lib_path = source_path / src_files[0].parent_path();
     }
-    
+
     eta::LibCache::get_instance().set_libpath(lib_path);
 
     // Process source files next.
