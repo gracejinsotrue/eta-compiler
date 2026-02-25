@@ -252,7 +252,8 @@ void TypeChecker::visit(FunctionCallNode &node) {
 void TypeChecker::visit(ArrayNode &node) {
     auto &elems = node.elements();
     if (elems.empty()) {
-        result_ = Type::make_array(Type::make_int());
+        result_ =
+            Type::make_array(Type::make_int()); // are we hardcoding int[] here?
         node.type = &result_;
         return;
     }
