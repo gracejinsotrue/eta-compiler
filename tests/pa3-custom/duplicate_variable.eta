@@ -1,0 +1,4 @@
+foo() {
+    x:int = 1
+    x:int, y:int = 2, 3
+}

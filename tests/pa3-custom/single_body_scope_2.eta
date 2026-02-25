@@ -1,0 +1,5 @@
+foo() {
+    if (false) x:int = 5
+    else y:int = 10
+    z:int = x + y
+}
