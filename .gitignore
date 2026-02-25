@@ -14,6 +14,7 @@ build
 test-build
 test-folder
 pa2
+pa3
 lex.yy.cc
 
 # eta ignores
@@ -25,8 +26,8 @@ etac
 test-harness
 
 !eta-stdlib/*.eti
-!tests/*.eti
-!tests/*.eta
+!tests/**/*.eti
+!tests/**/*.eta
 
 # scripts
 main.py
