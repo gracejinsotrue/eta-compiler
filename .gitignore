@@ -21,6 +21,8 @@ lex.yy.cc
 *.eti
 *.lexed
 *.parsed
+*.typed
+
 etac
 test-harness
 

@@ -1,0 +1,54 @@
+# eth test script
+#
+# This file is a test script for eth (etac Test Harness).  It
+# conforms to the following grammar:
+#
+#   ScriptFile      ::= Commands+
+#   Command         ::= build
+#                     | CompilerTest
+#   CompilerTest    ::= TestKind (\(TestName\))? ([TestPath])? ("CmdLineArgs")?
+#                           { (FileTest;)* }
+#   TestKind        ::= etac
+#   TestName        ::= LitString
+#   FileTest        ::= Filenames Description? FailureSet?
+#   Filenames       ::= Filename+
+#   Description     ::= LitString
+#   FailureSet      ::= Failure (, Failure)*
+#   Failure         ::= \( ErrorKind \)
+#                     | \( ErrorKind, LitString \)
+#
+#   TestPath        :   the path to the test files, enclosed in quotes,
+#                       relative to the path given in eth's -testpath flag.
+#   CmdLineArgs     :   command-line arguments for etac
+#   Filename        :   the name of a file, interpreted from TestPath.
+#   LitString       :   a literal string, enclosed in quotes.
+#   ErrorKind       :   one of, or a unique prefix of one of the following
+#                       strings: "Lexical Error", "Syntax Error", or
+#                       "Semantic Error".
+#
+# eth runs the commands in order of appearance.
+
+# build compiler first
+
+    #predeclare-multi.eta (Semantic, "Name .* cannot be resolved");
+    #ratadd-full.eta;
+build
+
+etac ("Test --help") "--help" {
+    ;
+}
+
+etac ("Test --typecheck") "-libpath $(testpath) --typecheck" { 
+    array-mixed-types.eta;
+    function-wrong-parameter.eta;
+    if-guard-bool.eta;
+    length-non-array.eta;
+    operand-not-bool.eta;
+    proc-ret-value.eta;
+    return-value-proc.eta;
+    subscript-non-array.eta;
+    valid-simple.eta;
+    while-guard-bool.eta;
+    wrong-args-count.eta;
+    add-chars.eta;
+}

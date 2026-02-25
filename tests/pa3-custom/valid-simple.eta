@@ -1,0 +1,5 @@
+foo() {
+    x:int = 42
+    y:bool = true
+    return
+}

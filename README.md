@@ -42,7 +42,10 @@ If unspecified, the default path is the root directory.
 2. Execute these command: `eth -compilerpath ../shared -testpath ./tests/pa1 ./tests/pa1/ethScript`
 `eth -compilerpath ../shared -testpath ./tests/pa2 ./tests/pa2/ethScript`
 `eth -compilerpath ../shared -testpath ./tests/pa3 ./tests/pa3/ethScript`
-
+`eth -compilerpath ../shared -testpath /home/student/eth/tests/pa3 ./tests/pa3/ethScript -workpath ../shared/eta-stdlib`
+`eth -compilerpath ../shared -testpath ./tests/pa3 ./tests/pa3/ethScript`
+`eth -compilerpath ../shared -testpath ../shared/pa2_ta ../shared/test-harness/tests/pa2/ethScript`
+`eth -compilerpath ../shared -testpath ../shared/tests/pa3-custom ../shared/tests/pa3-custom/ethScript`
 
 ### Executing Custom Unit Tests
 1. Go the the project directory (/home/student/shared)

@@ -1,0 +1,4 @@
+foo() { }
+main() {
+    x:int = foo()
+}
