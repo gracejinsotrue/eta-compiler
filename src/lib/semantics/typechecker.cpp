@@ -100,11 +100,11 @@ void TypeChecker::visit(BinaryExprNode &node) {
         if (lt.equals(Type::make_int()) && rt.equals(Type::make_int())) {
             result_ = Type::make_int();
         } else if (lt.kind == TypeKind::Array && rt.kind == TypeKind::Array &&
-                   lt.equals(rt)) {
-            result_ = lt;
+                   lt.is_compatible(rt)) {
+            result_ = Type::resolve_compatible(lt, rt);
         } else {
             if (lt.kind == TypeKind::Array || rt.kind == TypeKind::Array) {
-                if (!lt.equals(rt)) {
+                if (!lt.is_compatible(rt)) {
                     error(node.loc, "Cannot concatenate " + lt.to_string() +
                                         " and " + rt.to_string());
                 }
@@ -152,7 +152,7 @@ void TypeChecker::visit(BinaryExprNode &node) {
                    rt.equals(Type::make_bool())) {
             result_ = Type::make_bool();
         } else if (lt.kind == TypeKind::Array && rt.kind == TypeKind::Array &&
-                   lt.equals(rt)) {
+                   lt.is_compatible(rt)) {
             result_ = Type::make_bool();
         } else {
             error(node.right().loc,
@@ -231,7 +231,7 @@ void TypeChecker::visit(FunctionCallNode &node) {
 
     for (size_t i = 0; i < args.size(); i++) {
         Type at = check_expr(*args[i]);
-        if (!at.equals((*params)[i])) {
+        if (!at.is_compatible((*params)[i])) {
             error(args[i]->loc, "Expected " + (*params)[i].to_string() +
                                     ", but found " + at.to_string());
         }
@@ -252,17 +252,18 @@ void TypeChecker::visit(FunctionCallNode &node) {
 void TypeChecker::visit(ArrayNode &node) {
     auto &elems = node.elements();
     if (elems.empty()) {
-        result_ = Type::make_array(Type::make_int());
+        result_ = Type::make_array(Type::make_any());
         node.type = &result_;
         return;
     }
     Type elem_type = check_expr(*elems[0]);
     for (size_t i = 1; i < elems.size(); i++) {
         Type t = check_expr(*elems[i]);
-        if (!t.equals(elem_type)) {
+        if (!t.is_compatible(elem_type)) {
             error(elems[i]->loc, "Expected " + elem_type.to_string() +
                                      ", but found " + t.to_string());
         }
+        elem_type = Type::resolve_compatible(elem_type, t);
     }
     result_ = Type::make_array(elem_type);
     node.type = &result_;
@@ -398,7 +399,7 @@ void TypeChecker::visit(ReturnNode &node) {
 
     for (size_t i = 0; i < vals.size(); i++) {
         Type vt = check_expr(*vals[i]);
-        if (!vt.equals(current_return_types_[i])) {
+        if (!vt.is_compatible(current_return_types_[i])) {
             error(vals[i]->loc, "Expected " +
                                     current_return_types_[i].to_string() +
                                     ", but found " + vt.to_string());
@@ -435,7 +436,7 @@ void TypeChecker::visit(AssignmentNode &node) {
             }
             for (size_t i = 0; i < args.size(); i++) {
                 Type at = check_expr(*args[i]);
-                if (!at.equals((*params)[i])) {
+                if (!at.is_compatible((*params)[i])) {
                     error(args[i]->loc, "Expected " + (*params)[i].to_string() +
                                             ", but found " + at.to_string());
                 }
@@ -453,7 +454,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                 Type expected = (*ret_elems)[i];
                 if (auto *decl = dynamic_cast<DeclNode *>(lhs[i].get())) {
                     Type dt = annotation_to_type(decl->type());
-                    if (!dt.equals(expected)) {
+                    if (!dt.is_compatible(expected)) {
                         error(decl->loc, "Expected " + expected.to_string() +
                                              ", but found " + dt.to_string());
                     }
@@ -472,7 +473,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                         error(idlv->id().loc, "Name " + idlv->id().name() +
                                                   " cannot be resolved");
                     }
-                    if (!vt->equals(expected)) {
+                    if (!vt->is_compatible(expected)) {
                         error(idlv->loc, "Expected " + expected.to_string() +
                                              ", but found " + vt->to_string());
                     }
@@ -480,7 +481,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                                lhs[i].get())) {
                     sub->accept(*this);
                     Type lval_t = result_;
-                    if (!lval_t.equals(expected)) {
+                    if (!lval_t.is_compatible(expected)) {
                         error(sub->loc, "Expected " + expected.to_string() +
                                             ", but found " +
                                             lval_t.to_string());
@@ -513,7 +514,7 @@ void TypeChecker::visit(AssignmentNode &node) {
             }
             for (size_t i = 0; i < args.size(); i++) {
                 Type at = check_expr(*args[i]);
-                if (!at.equals((*params)[i])) {
+                if (!at.is_compatible((*params)[i])) {
                     error(args[i]->loc, "Expected " + (*params)[i].to_string() +
                                             ", but found " + at.to_string());
                 }
@@ -530,7 +531,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                           "1 got " +
                               std::to_string(ret_elems->size()));
                 }
-                if (!dt.equals((*ret_elems)[0])) {
+                if (!dt.is_compatible((*ret_elems)[0])) {
                     error(decl->loc, "Cannot assign " +
                                          (*ret_elems)[0].to_string() + " to " +
                                          dt.to_string());
@@ -556,7 +557,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                           "1 got " +
                               std::to_string(ret_elems->size()));
                 }
-                if (!vt->equals((*ret_elems)[0])) {
+                if (!vt->is_compatible((*ret_elems)[0])) {
                     error(idlv->loc, "Cannot assign " +
                                          (*ret_elems)[0].to_string() + " to " +
                                          vt->to_string());
@@ -571,7 +572,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                           "1 got " +
                               std::to_string(ret_elems->size()));
                 }
-                if (!lval_t.equals((*ret_elems)[0])) {
+                if (!lval_t.is_compatible((*ret_elems)[0])) {
                     error(sub->loc, "Cannot assign " +
                                         (*ret_elems)[0].to_string() + " to " +
                                         lval_t.to_string());
@@ -589,7 +590,7 @@ void TypeChecker::visit(AssignmentNode &node) {
             }
             Type dt = annotation_to_type(decl->type());
             Type rhs_t = check_expr(*rhs[0]);
-            if (!dt.equals(rhs_t)) {
+            if (!dt.is_compatible(rhs_t)) {
                 error(rhs[0]->loc, "Cannot assign " + rhs_t.to_string() +
                                        " to " + dt.to_string());
             }
@@ -607,7 +608,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                       "Name " + idlv->id().name() + " cannot be resolved");
             }
             Type rhs_t = check_expr(*rhs[0]);
-            if (!vt->equals(rhs_t)) {
+            if (!vt->is_compatible(rhs_t)) {
                 error(rhs[0]->loc, "Cannot assign " + rhs_t.to_string() +
                                        " to " + vt->to_string());
             }
@@ -616,7 +617,7 @@ void TypeChecker::visit(AssignmentNode &node) {
             sub->accept(*this);
             Type lval_t = result_;
             Type rhs_t = check_expr(*rhs[0]);
-            if (!lval_t.equals(rhs_t)) {
+            if (!lval_t.is_compatible(rhs_t)) {
                 error(rhs[0]->loc, "Cannot assign " + rhs_t.to_string() +
                                        " to " + lval_t.to_string());
             }
@@ -641,7 +642,7 @@ void TypeChecker::visit(AssignmentNode &node) {
     for (size_t i = 0; i < lhs.size(); i++) {
         if (auto *decl = dynamic_cast<DeclNode *>(lhs[i].get())) {
             Type dt = annotation_to_type(decl->type());
-            if (!dt.equals(rhs_types[i])) {
+            if (!dt.is_compatible(rhs_types[i])) {
                 error(decl->loc, "Cannot assign " + rhs_types[i].to_string() +
                                      " to " + dt.to_string());
             }
@@ -658,7 +659,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                 error(idlv->id().loc,
                       "Name " + idlv->id().name() + " cannot be resolved");
             }
-            if (!vt->equals(rhs_types[i])) {
+            if (!vt->is_compatible(rhs_types[i])) {
                 error(lhs[i]->loc, "Cannot assign " + rhs_types[i].to_string() +
                                        " to " + vt->to_string());
             }
@@ -666,7 +667,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                        dynamic_cast<SubscriptLvalNode *>(lhs[i].get())) {
             sub->accept(*this);
             Type lval_t = result_;
-            if (!lval_t.equals(rhs_types[i])) {
+            if (!lval_t.is_compatible(rhs_types[i])) {
                 error(sub->loc, "Cannot assign " + rhs_types[i].to_string() +
                                     " to " + lval_t.to_string());
             }
@@ -702,7 +703,7 @@ void TypeChecker::visit(CallStmtNode &node) {
     }
     for (size_t i = 0; i < args.size(); i++) {
         Type at = check_expr(*args[i]);
-        if (!at.equals((*params)[i])) {
+        if (!at.is_compatible((*params)[i])) {
             error(args[i]->loc, "Expected " + (*params)[i].to_string() +
                                     ", but found " + at.to_string());
         }
@@ -731,7 +732,7 @@ void TypeChecker::visit(GlobalDeclNode &node) {
     if (node.has_init_val()) {
         auto &init = node.init_val();
         Type it = check_expr(init);
-        if (!it.equals(t)) {
+        if (!it.is_compatible(t)) {
             error(init.loc,
                   "Cannot assign " + it.to_string() + " to " + t.to_string());
         }
@@ -871,7 +872,7 @@ void TypeChecker::visit(ProgramNode &node) {
             if (gd->has_init_val()) {
                 Type gt = annotation_to_type(gd->annotation());
                 Type it = check_expr(gd->init_val());
-                if (!it.equals(gt)) {
+                if (!it.is_compatible(gt)) {
                     error(gd->init_val().loc, "Cannot assign " +
                                                   it.to_string() + " to " +
                                                   gt.to_string());

@@ -1,0 +1,4 @@
+
+sixseven(){
+    a: bool[]= {}
+}
