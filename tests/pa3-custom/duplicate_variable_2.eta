@@ -1,0 +1,4 @@
+bar(): int, int { return 1, 2 }
+foo() {
+    x:int, x:int = bar()
+}

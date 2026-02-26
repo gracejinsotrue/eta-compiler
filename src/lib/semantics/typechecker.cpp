@@ -360,16 +360,21 @@ void TypeChecker::visit(IfNode &node) {
         error(node.test().loc, "Condition must be bool");
     }
 
+    Context *outer = current_ctx;
+    current_ctx = current_ctx->make_child();
     check_stmt(node.then());
     Type then_type = stmt_result_;
+    current_ctx = outer;
 
     if (!node.has_else()) {
         stmt_result_ = Type::make_unit();
         return;
     }
 
+    current_ctx = current_ctx->make_child();
     check_stmt(node.or_else());
     Type else_type = stmt_result_;
+    current_ctx = outer;
 
     stmt_result_ = Type::resolve_statement_type(then_type, else_type);
 }
