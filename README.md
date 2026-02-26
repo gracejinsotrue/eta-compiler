@@ -43,7 +43,6 @@ If unspecified, the default path is the root directory.
 `eth -compilerpath ../shared -testpath ./tests/pa2 ./tests/pa2/ethScript`
 `eth -compilerpath ../shared -testpath ./tests/pa3 ./tests/pa3/ethScript`
 `eth -compilerpath ../shared -testpath /home/student/eth/tests/pa3 ./tests/pa3/ethScript -workpath ../shared/eta-stdlib`
-`eth -compilerpath ../shared -testpath ./tests/pa3 ./tests/pa3/ethScript`
 `eth -compilerpath ../shared -testpath ../shared/pa2_ta ../shared/test-harness/tests/pa2/ethScript`
 `eth -compilerpath ../shared -testpath ../shared/tests/pa3-custom ../shared/tests/pa3-custom/ethScript`
 

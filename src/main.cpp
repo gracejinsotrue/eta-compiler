@@ -41,7 +41,26 @@ void run(
     const bool is_eta,
     const bool debug ) {
 
-    eta::Lexer lexer{file_id, input, lexer_out, true, is_eta, debug};
+
+    /* This is stupid, but we need this lexer-only block so that test-harness passes */
+    eta::Lexer lexer0{file_id, input, lexer_out, true, is_eta, false};
+    eta::BisonParser::semantic_type dummy;
+    eta::location_t dummy2;
+    try {
+        while (true) {
+            auto token = lexer0.yylex(&dummy, &dummy2);
+            if(token == 0) break;
+        }
+    } catch (const LexicalError& e){
+        eta::location_t loc = e.get_loc();
+        lexer_out << loc.start.line << ":" <<loc.start.column << " error: " << e.get_msg() << std::endl;
+    }
+
+    input.clear();
+    input.seekg(0, std::ios::beg);
+
+    //Real run:
+    eta::Lexer lexer{file_id, input, lexer_out, false, is_eta, debug};
     std::unique_ptr<eta::ProgramNode> ast_root;
     std::unique_ptr<eta::InterfaceNode> interface_root;
     eta::BisonParser parser{lexer, ast_root, interface_root, debug};
@@ -49,19 +68,22 @@ void run(
     eta::TypeChecker checker;
 
     try{
-        parser.parse();
+        int res = parser.parse();
+        if(res!=0) throw res;
         if(ast_root) {
             ast_root->accept(printer);
+            parse_out << printer.result() << std::endl;
             ast_root->accept(checker);
         } else if (interface_root) {
             interface_root->accept(printer);
+            parse_out << printer.result() << std::endl;
             interface_root->accept(checker);
         }
         type_out << "Valid Eta Program";
         std::cout << "Valid Eta Program" << std::endl;
+        return;
     } catch (const LexicalError& e){
         eta::location_t loc = e.get_loc();
-        lexer_out << loc.start.line << ":" <<loc.start.column << " error: " << e.get_msg() << std::endl;
         parse_out << loc.start.line << ":" <<loc.start.column << " error: " << e.get_msg() << std::endl;
         type_out << loc.start.line << ":" <<loc.start.column << " error: " << e.get_msg() << std::endl;
         std::cerr << e.what() << std::endl;
