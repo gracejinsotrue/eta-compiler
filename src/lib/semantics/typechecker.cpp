@@ -558,6 +558,10 @@ void TypeChecker::visit(AssignmentNode &node) {
                 check_annotation_sizes(decl->type());
                 current_ctx_->insert(decl->id().name(), dt);
             } else if (auto *idlv = dynamic_cast<IdLvalNode *>(lhs[0].get())) {
+                if (ret_elems->size() != 1) {
+                    error(call->loc,
+                          "Mismatched number of values");
+                }
                 if (idlv->id().name() == "_") {
                     stmt_result_ = Type::make_unit();
                     return;
@@ -566,12 +570,6 @@ void TypeChecker::visit(AssignmentNode &node) {
                 if (!vt) {
                     error(idlv->id().loc,
                           "Name " + idlv->id().name() + " cannot be resolved");
-                }
-                if (ret_elems->size() != 1) {
-                    error(call->loc,
-                          " inconsistent number of values to unpack, expected "
-                          "1 got " +
-                              std::to_string(ret_elems->size()));
                 }
                 if (!vt->is_compatible((*ret_elems)[0])) {
                     error(idlv->loc, "Cannot assign " +
@@ -709,7 +707,15 @@ void TypeChecker::visit(CallStmtNode &node) {
     }
 
     auto params = ft->params();
-    assert(params);
+    auto ret = ft->return_type();
+    assert(params && ret);
+
+    auto ret_elems = ret->elements();
+    assert(ret_elems);
+    if (!ret_elems->empty()) {
+        error(call.id().loc,
+              call.id().name() + " is not a procedure");
+    }
 
     auto &args = call.args();
     if (args.size() != params->size()) {
