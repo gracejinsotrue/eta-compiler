@@ -23,6 +23,7 @@ bool Unit::equals(const IType &other) const {
     return dynamic_cast<const Unit *>(&other) != nullptr;
 }
 std::unique_ptr<Unit> Unit::make() { return std::make_unique<Unit>(); }
+std::unique_ptr<IType> Unit::clone() const { return Unit::make(); }
 
 // Void
 std::string Void::to_string() const { return "void"; }
@@ -30,6 +31,7 @@ bool Void::equals(const IType &other) const {
     return dynamic_cast<const Void *>(&other) != nullptr;
 }
 std::unique_ptr<Void> Void::make() { return std::make_unique<Void>(); }
+std::unique_ptr<IType> Void::clone() const { return Void::make(); }
 
 // Int
 std::string Int::to_string() const { return "int"; }
@@ -37,6 +39,7 @@ bool Int::equals(const IType &other) const {
     return dynamic_cast<const Int *>(&other) != nullptr;
 }
 std::unique_ptr<Int> Int::make() { return std::make_unique<Int>(); }
+std::unique_ptr<IType> Int::clone() const { return Int::make(); }
 
 // Bool
 std::string Bool::to_string() const { return "bool"; }
@@ -44,6 +47,7 @@ bool Bool::equals(const IType &other) const {
     return dynamic_cast<const Bool *>(&other) != nullptr;
 }
 std::unique_ptr<Bool> Bool::make() { return std::make_unique<Bool>(); }
+std::unique_ptr<IType> Bool::clone() const { return Bool::make(); }
 
 // Array
 Array::Array(std::unique_ptr<IType> element_type)
@@ -60,6 +64,9 @@ bool Array::equals(const IType &other) const {
 const IType *Array::element_type() const { return element_type_.get(); }
 std::unique_ptr<Array> Array::make(std::unique_ptr<IType> element_type) {
     return std::unique_ptr<Array>(new Array(std::move(element_type)));
+}
+std::unique_ptr<IType> Array::clone() const {
+    return Array::make(element_type_->clone());
 }
 
 // Tuple
@@ -86,6 +93,13 @@ const std::vector<std::unique_ptr<IType>> *Tuple::element_types() const {
 std::unique_ptr<Tuple>
 Tuple::make(std::vector<std::unique_ptr<IType>> element_types) {
     return std::unique_ptr<Tuple>(new Tuple(std::move(element_types)));
+}
+std::unique_ptr<IType> Tuple::clone() const {
+    std::vector<std::unique_ptr<IType>> cloned_elements;
+    for (const auto &ele : element_types_) {
+        cloned_elements.push_back(ele->clone());
+    }
+    return Tuple::make(std::move(cloned_elements));
 }
 
 // Function
@@ -120,6 +134,13 @@ Function::make(std::vector<std::unique_ptr<IType>> param_types,
                std::unique_ptr<IType> return_type) {
     return std::unique_ptr<Function>(
         new Function(std::move(param_types), std::move(return_type)));
+}
+std::unique_ptr<IType> Function::clone() const {
+    std::vector<std::unique_ptr<IType>> cloned_params;
+    for (const auto &param : param_types_) {
+        cloned_params.push_back(param->clone());
+    }
+    return Function::make(std::move(cloned_params), return_type_->clone());
 }
 
 } // namespace eta

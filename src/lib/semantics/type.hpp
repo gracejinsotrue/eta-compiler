@@ -13,12 +13,14 @@ class IType {
     // Convert this type to a string
     virtual std::string to_string() const = 0;
     virtual bool equals(const IType &other) const = 0;
+    virtual std::unique_ptr<IType> clone() const = 0;
 };
 
 class Unit : public IType {
   public:
     std::string to_string() const override;
     bool equals(const IType &other) const override;
+    std::unique_ptr<IType> clone() const override;
 
     static std::unique_ptr<Unit> make();
 };
@@ -27,6 +29,7 @@ class Void : public IType {
   public:
     std::string to_string() const override;
     bool equals(const IType &other) const override;
+    std::unique_ptr<IType> clone() const override;
 
     static std::unique_ptr<Void> make();
 };
@@ -35,6 +38,7 @@ class Int : public IType {
   public:
     std::string to_string() const override;
     bool equals(const IType &other) const override;
+    std::unique_ptr<IType> clone() const override;
 
     static std::unique_ptr<Int> make();
 };
@@ -43,6 +47,7 @@ class Bool : public IType {
   public:
     std::string to_string() const override;
     bool equals(const IType &other) const override;
+    std::unique_ptr<IType> clone() const override;
 
     static std::unique_ptr<Bool> make();
 };
@@ -55,6 +60,7 @@ class Array : public IType {
   public:
     std::string to_string() const override;
     bool equals(const IType &other) const override;
+    std::unique_ptr<IType> clone() const override;
 
     const IType *element_type() const;
 
@@ -69,6 +75,7 @@ class Tuple : public IType {
   public:
     std::string to_string() const override;
     bool equals(const IType &other) const override;
+    std::unique_ptr<IType> clone() const override;
 
     const std::vector<std::unique_ptr<IType>> *element_types() const;
 
@@ -86,6 +93,7 @@ class Function : public IType {
   public:
     std::string to_string() const override;
     bool equals(const IType &other) const override;
+    std::unique_ptr<IType> clone() const override;
 
     const std::vector<std::unique_ptr<IType>> *param_types() const;
     const IType *return_type() const;
