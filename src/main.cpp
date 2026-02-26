@@ -57,6 +57,7 @@ void run(
             interface_root->accept(printer);
             interface_root->accept(checker);
         }
+        type_out << "Valid Eta Program";
         std::cout << "Valid Eta Program" << std::endl;
     } catch (const LexicalError& e){
         eta::location_t loc = e.get_loc();
@@ -75,80 +76,6 @@ void run(
         std::cerr << e.what() << std::endl;
     }
 }
-
-/**
- * Runs the lexer on the given input stream and writes to
- * the given output stream until it generates an error token
- */
-void generate_lexer_output(uint16_t file_id, std::istream& is, std::ostream& os, const bool is_eta) {
-    eta::Lexer lexer{file_id, is, os, true, is_eta, false};
-    eta::BisonParser::semantic_type dummy;
-    eta::location_t dummy2{file_id, 0,0,0,0};
-
-    try {
-        while (true) {
-            auto token = lexer.yylex(&dummy, &dummy2);
-            if(token == 0) return;
-        }
-    } catch (const LexicalError& e){
-        eta::location_t loc = e.get_loc();
-        os << loc.start.line << ":" <<loc.start.column << " error: " << e.get_msg() << std::endl;
-        std::cerr << e.what() << std::endl;
-    }
-    
-}
-
-void generate_parser_output(uint16_t file_id, std::istream& is, std::ostream& os, const bool is_eta){
-    NullStream nullstream;
-    eta::Lexer lexer{file_id, is, nullstream, false, is_eta, false};
-    std::unique_ptr<eta::ProgramNode> ast_root;
-    std::unique_ptr<eta::InterfaceNode> interface_root;
-    eta::BisonParser parser(lexer, ast_root, interface_root, false);
-    try{
-        int result = parser.parse();
-
-        if (result == 0 && ast_root) {
-            eta::ASTPrinter printer;
-            ast_root->accept(printer);
-            os << printer.result() << std::endl;
-        }
-        if (result == 0 && interface_root) {
-            eta::ASTPrinter printer;
-            interface_root->accept(printer);
-            os << printer.result() << std::endl;
-        }
-
-    } catch (const CompileError& e){
-        eta::location_t loc = e.get_loc();
-        os << loc.start.line << ":" <<loc.start.column << " error: " << e.get_msg() << std::endl;
-        std::cerr << e.what() << std::endl;
-    }
-}
-
-
-void generate_typechecker_output(uint16_t file_id, std::istream& is, std::ostream& os, const bool is_eta){
-    NullStream nullstream;
-    eta::Lexer lexer{file_id, is, nullstream, false, is_eta, false};
-    std::unique_ptr<eta::ProgramNode> ast_root;
-    std::unique_ptr<eta::InterfaceNode> interface_root;
-    eta::BisonParser parser(lexer, ast_root, interface_root, false);
-    eta::TypeChecker checker;
-
-    try{
-        parser.parse();
-        if(ast_root) {
-            ast_root->accept(checker);
-        } else if (interface_root) {
-            interface_root->accept(checker);
-        }
-        os << "Valid Eta Program" << std::endl;
-    } catch (const CompileError& e){
-        eta::location_t loc = e.get_loc();
-        os << loc.start.line << ":" <<loc.start.column << " error: " << e.get_msg() << std::endl;
-        std::cerr << e.what() << std::endl;
-    }
-}
-
 
 
 /**
