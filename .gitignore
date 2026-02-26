@@ -41,3 +41,4 @@ make_tests_p1.py
 # other
 *grading.md
 *ethScript.results
+*.results

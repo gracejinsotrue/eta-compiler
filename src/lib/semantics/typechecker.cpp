@@ -7,22 +7,30 @@
 
 namespace eta {
 
+// =====================================================================
+// Helpers
+// =====================================================================
+
 void TypeChecker::error(const location_t &loc, const std::string &msg) {
     throw SemanticError(loc, msg);
 }
 
 [[nodiscard]] Context *TypeChecker::context() { return root_ctx_.get(); }
 
+// Visit an expression node and return its type via result_.
 Type TypeChecker::check_expr(ASTNode &node) {
     node.accept(*this);
     return result_;
 }
 
+// Visit a statement node and return its statement-result type (unit or void)
+// via stmt_result_.
 Type TypeChecker::check_stmt(StmtNode &node) {
     node.accept(*this);
     return stmt_result_;
 }
 
+// Convert a type annotation AST node (int, bool, t[]) into a Type value.
 static inline Type annotation_to_type(AnnotationNode &ann) {
     if (dynamic_cast<IntAnnotationNode *>(&ann)) {
         return Type::make_int();
@@ -34,12 +42,12 @@ static inline Type annotation_to_type(AnnotationNode &ann) {
         Type inner = annotation_to_type(arr->inner_type());
         return Type::make_array(inner);
     }
-    // This should never happen if no
-    // new annotation types are added without updating this function
     assert(false && "Unknown annotation type");
     return Type::make_int();
 }
 
+// Recursively walk array annotations and type-check any dimension-size
+// expressions (e.g. the `n` in `int[n][]`), ensuring they are int.
 void TypeChecker::check_annotation_sizes(AnnotationNode &ann) {
     if (auto *arr = dynamic_cast<ArrayAnnotationNode *>(&ann)) {
         if (arr->has_size()) {
@@ -52,8 +60,15 @@ void TypeChecker::check_annotation_sizes(AnnotationNode &ann) {
     }
 }
 
-// =========== Expression visitors ===========
+// =====================================================================
+// Expression visitors
+//
+// Each expression visitor sets result_ to the type of the expression.
+// =====================================================================
 
+// Bare integer literal: valid only if it fits in a signed 64-bit int
+// (i.e. <= INT64_MAX). The negated case (-literal) is handled specially
+// in visit(UnaryExprNode) to allow -2^63.
 void TypeChecker::visit(NumNode &node) {
     if (node.value() > static_cast<uint64_t>(INT64_MAX)) {
         error(node.loc, "Integer literal out of bounds");
@@ -180,6 +195,11 @@ void TypeChecker::visit(BinaryExprNode &node) {
     node.type = &result_;
 }
 
+// Special-case: when the operand of UMINUS is a NumNode, we bypass the
+// normal NumNode visitor (which rejects values > INT64_MAX) and instead
+// allow values up to 2^63 (the absolute value of INT64_MIN). This lets
+// -9223372036854775808 parse correctly as INT64_MIN while still rejecting
+// bare 9223372036854775808 and -9223372036854775809.
 void TypeChecker::visit(UnaryExprNode &node) {
     if (node.op() == UnOp::UMINUS) {
         if (auto *num = dynamic_cast<NumNode *>(&node.operand())) {
@@ -219,6 +239,10 @@ void TypeChecker::visit(UnaryExprNode &node) {
     node.type = &result_;
 }
 
+// Type-check a function call used as an *expression* (i.e. its return value
+// is consumed). Resolves the callee from context or interface, verifies
+// argument count and types, then sets result_ to the return type. For
+// single-return functions the result is unwrapped from the tuple.
 void TypeChecker::visit(FunctionCallNode &node) {
     Type *ft = current_ctx_->lookup(node.id().name());
     if (!ft) {
@@ -265,6 +289,11 @@ void TypeChecker::visit(FunctionCallNode &node) {
     node.type = &result_;
 }
 
+// Array literal {e1, ..., en}. Empty literals get type any[] (compatible
+// with any array type). Non-empty literals infer the element type from the
+// first element and require all others to be compatible; the resolved type
+// is the most concrete common type across elements (e.g. mixing any[] and
+// int[] yields int[]).
 void TypeChecker::visit(ArrayNode &node) {
     auto &elems = node.elements();
     if (elems.empty()) {
@@ -347,8 +376,16 @@ void TypeChecker::visit(SubscriptLvalNode &node) {
     result_ = *arr_t.element_type();
 }
 
-// =========== Statement visitors ===========
+// =====================================================================
+// Statement visitors
+//
+// Each statement visitor sets stmt_result_ to either unit (normal
+// completion) or void (control never falls through, e.g. return).
 
+// =====================================================================
+
+// SEQ / EMPTY rules: open a child scope, check statements sequentially,
+// error if a void-typed statement is followed by another (unreachable).
 void TypeChecker::visit(BlockNode &node) {
     Context *outer = current_ctx_;
     current_ctx_ = current_ctx_->make_child();
@@ -370,6 +407,8 @@ void TypeChecker::visit(BlockNode &node) {
     current_ctx_ = outer;
 }
 
+// IF / IFELSE rules: guard must be bool. Without else → unit.
+// With else → lub(then_type, else_type): void only if both branches void.
 void TypeChecker::visit(IfNode &node) {
     Type cond = check_expr(node.test());
     if (!cond.equals(Type::make_bool())) {
@@ -395,6 +434,7 @@ void TypeChecker::visit(IfNode &node) {
     stmt_result_ = Type::resolve_statement_type(then_type, else_type);
 }
 
+// WHILE rule: guard must be bool, always produces unit (loop may not run).
 void TypeChecker::visit(WhileNode &node) {
     Type cond = check_expr(node.test());
     if (!cond.equals(Type::make_bool())) {
@@ -404,6 +444,8 @@ void TypeChecker::visit(WhileNode &node) {
     stmt_result_ = Type::make_unit();
 }
 
+// RETURN rule: number and types of returned expressions must match the
+// enclosing function's declared return types. Always produces void.
 void TypeChecker::visit(ReturnNode &node) {
     auto &vals = node.values();
 
@@ -424,12 +466,55 @@ void TypeChecker::visit(ReturnNode &node) {
     stmt_result_ = Type::make_void();
 }
 
+// =====================================================================
+// AssignmentNode
+//
+// Handles all forms of assignment and variable initialization in Eta.
+// The LHS is a vector of destinations (DeclNode, IdLvalNode, or
+// SubscriptLvalNode) and the RHS is a vector of expressions.
+//
+// There are four cases, tried in order:
+//
+//   Case 1 (MULTIASSIGNCALL): single RHS that is a function call, 2+ LHS
+//       e.g.  x:int, y:int = f(a, b)
+//       Spec rule: MULTIASSIGNCALL — return arity must match LHS count.
+//
+//   Case 2 (single-assign from call): single RHS that is a function call,
+//       exactly 1 LHS
+//       e.g.  x:int = f()   or   _ = f()
+//       The function must return exactly 1 value. Also covers discarding
+//       a single return value with _.
+//
+//   Case 3 (simple single-assign): 1 LHS, 1 RHS (not a function call)
+//       e.g.  x:int = 3+4   or   a[i] = 0   or   _ = expr
+//       Spec rules: VARINIT, ASSIGN, ARRASSIGN (all subsumed by
+//       MULTIASSIGN with n=1).
+//
+//   Case 4 (MULTIASSIGN): n LHS, n RHS expressions
+//       e.g.  x, y = y, x   or   a:int, b:int = 1, 2
+//       Spec rule: MULTIASSIGN — counts must match, types pairwise
+//       compatible.
+//
+// Each destination (d) is one of:
+//   - DeclNode   (x:t)       → new variable, insert into context
+//   - IdLvalNode (x or _)    → existing variable or wildcard discard
+//   - SubscriptLvalNode (a[i]) → array element assignment
+// =====================================================================
 void TypeChecker::visit(AssignmentNode &node) {
     auto &lhs = node.lhs();
     auto &rhs = node.init_vals();
 
+    // -----------------------------------------------------------------
+    // When the RHS is a single expression, check if it's a function call
+    // so we can apply MULTIASSIGNCALL or single-assign-from-call rules.
+    // -----------------------------------------------------------------
     if (rhs.size() == 1) {
         auto *call = dynamic_cast<FunctionCallNode *>(rhs[0].get());
+
+        // =============================================================
+        // Case 1: MULTIASSIGNCALL — multiple LHS, single function call
+        //   e.g.  x:int, y:bool = f(args)
+        // =============================================================
         if (call && lhs.size() > 1) {
             Type *ft = current_ctx_->lookup(call->id().name());
             if (!ft) {
@@ -444,6 +529,7 @@ void TypeChecker::visit(AssignmentNode &node) {
             auto ret = ft->return_type();
             assert(params && ret);
 
+            // Check argument count and types
             auto &args = call->args();
             if (args.size() != params->size()) {
                 error(call->loc, "Expected " + std::to_string(params->size()) +
@@ -458,6 +544,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                 }
             }
 
+            // Return arity must match number of LHS destinations
             auto ret_elems = ret->elements();
             assert(ret_elems);
 
@@ -465,6 +552,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                 error(lhs[0]->loc, "Mismatched number of values");
             }
 
+            // Check each (destination, return-type) pair
             Context *orig = current_ctx_;
             for (size_t i = 0; i < lhs.size(); i++) {
                 Type expected = (*ret_elems)[i];
@@ -508,6 +596,11 @@ void TypeChecker::visit(AssignmentNode &node) {
             return;
         }
 
+        // =============================================================
+        // Case 2: single LHS, single function call
+        //   e.g.  x:int = f()   or   x = f()   or   _ = f()
+        //   Function must return exactly 1 value.
+        // =============================================================
         if (lhs.size() == 1 && call) {
             Type *ft = current_ctx_->lookup(call->id().name());
             if (!ft) {
@@ -522,6 +615,7 @@ void TypeChecker::visit(AssignmentNode &node) {
             auto ret = ft->return_type();
             assert(params && ret);
 
+            // Check argument count and types
             auto &args = call->args();
             if (args.size() != params->size()) {
                 error(call->loc, "Expected " + std::to_string(params->size()) +
@@ -539,7 +633,9 @@ void TypeChecker::visit(AssignmentNode &node) {
             auto ret_elems = ret->elements();
             assert(ret_elems);
 
+            // Dispatch on destination kind
             if (auto *decl = dynamic_cast<DeclNode *>(lhs[0].get())) {
+                // x:t = f()
                 Type dt = annotation_to_type(decl->type());
                 if (ret_elems->size() != 1) {
                     error(call->loc,
@@ -558,6 +654,10 @@ void TypeChecker::visit(AssignmentNode &node) {
                 check_annotation_sizes(decl->type());
                 current_ctx_->insert(decl->id().name(), dt);
             } else if (auto *idlv = dynamic_cast<IdLvalNode *>(lhs[0].get())) {
+                // x = f()  or  _ = f()
+                // Arity check must happen before the _ early-return so that
+                // `_ = proc()` (0 returns) and `_ = multi()` (2+ returns)
+                // are correctly rejected.
                 if (ret_elems->size() != 1) {
                     error(call->loc,
                           "Mismatched number of values");
@@ -578,6 +678,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                 }
             } else if (auto *sub =
                            dynamic_cast<SubscriptLvalNode *>(lhs[0].get())) {
+                // a[i] = f()
                 sub->accept(*this);
                 Type lval_t = result_;
                 if (ret_elems->size() != 1) {
@@ -597,8 +698,14 @@ void TypeChecker::visit(AssignmentNode &node) {
         }
     }
 
+    // =================================================================
+    // Case 3: simple single assignment (1 LHS, 1 RHS, RHS not a call)
+    //   e.g.  x:int = 3+4   or   x = expr   or   a[i] = 0
+    //   Covers VARINIT, ASSIGN, ARRASSIGN from the spec.
+    // =================================================================
     if (rhs.size() == 1 && lhs.size() == 1) {
         if (auto *decl = dynamic_cast<DeclNode *>(lhs[0].get())) {
+            // x:t = expr
             if (current_ctx_->contains_local(decl->id().name())) {
                 error(decl->loc, "Duplicate variable " + decl->id().name());
             }
@@ -611,6 +718,7 @@ void TypeChecker::visit(AssignmentNode &node) {
             check_annotation_sizes(decl->type());
             current_ctx_->insert(decl->id().name(), dt);
         } else if (auto *idlv = dynamic_cast<IdLvalNode *>(lhs[0].get())) {
+            // x = expr  or  _ = expr
             if (idlv->id().name() == "_") {
                 check_expr(*rhs[0]);
                 stmt_result_ = Type::make_unit();
@@ -628,6 +736,7 @@ void TypeChecker::visit(AssignmentNode &node) {
             }
         } else if (auto *sub =
                        dynamic_cast<SubscriptLvalNode *>(lhs[0].get())) {
+            // a[i] = expr
             sub->accept(*this);
             Type lval_t = result_;
             Type rhs_t = check_expr(*rhs[0]);
@@ -640,6 +749,12 @@ void TypeChecker::visit(AssignmentNode &node) {
         return;
     }
 
+    // =================================================================
+    // Case 4: MULTIASSIGN — n LHS, n RHS expressions
+    //   e.g.  x, y = y, x   or   a:int, b:int = 1, 2
+    //   All RHS expressions are evaluated first, then each (dest, type)
+    //   pair is checked.
+    // =================================================================
     if (rhs.size() != lhs.size()) {
         location_t err_loc = rhs.empty() ? lhs[0]->loc : rhs[0]->loc;
         error(err_loc, " inconsistent number of values to unpack, expected " +
@@ -647,6 +762,8 @@ void TypeChecker::visit(AssignmentNode &node) {
                            std::to_string(rhs.size()));
     }
 
+    // Evaluate all RHS types upfront (spec: "all evaluated before any
+    // assignments", important for swaps like x, y = y, x)
     std::vector<Type> rhs_types;
     for (size_t i = 0; i < rhs.size(); i++) {
         rhs_types.push_back(check_expr(*rhs[i]));
@@ -690,6 +807,9 @@ void TypeChecker::visit(AssignmentNode &node) {
     stmt_result_ = Type::make_unit();
 }
 
+// PRCALL rule: a standalone call statement. Only procedures (functions
+// with empty return type) are allowed here; calling a function that
+// returns values as a bare statement is an error
 void TypeChecker::visit(CallStmtNode &node) {
     auto &call = node.call();
     Type *ft = current_ctx_->lookup(call.id().name());
@@ -733,6 +853,8 @@ void TypeChecker::visit(CallStmtNode &node) {
     stmt_result_ = Type::make_unit();
 }
 
+// VARDECL / ARRAYDECL rule: bare declaration without initialization
+// (e.g. `x:int` or `a:int[n][]`). Inserts the variable into the context.
 void TypeChecker::visit(DeclNode &node) {
     if (current_ctx_->contains_local(node.id().name())) {
         error(node.loc, "Duplicate variable " + node.id().name());
@@ -743,6 +865,8 @@ void TypeChecker::visit(DeclNode &node) {
     stmt_result_ = Type::make_unit();
 }
 
+// Global variable declaration (at top level, outside any function).
+// May optionally have an initializer (restricted to literals by the spec).
 void TypeChecker::visit(GlobalDeclNode &node) {
     const bool dup_symbol = current_ctx_->contains_local(node.id().name());
     const std::string name = node.id().name();
@@ -775,6 +899,10 @@ void TypeChecker::visit(UseNode &node) {
     current_ctx_ = interface_ctx_->make_child();
 }
 
+// Type-check a function/procedure definition (second pass). Opens a child
+// scope, adds parameters, then checks the body. For functions (non-empty
+// return types) the body must have type void (every path must return).
+// For procedures, the body may have any statement type.
 void TypeChecker::visit(FunctionDefNode &node) {
     Context *outer = current_ctx_;
     current_ctx_ = current_ctx_->make_child();
@@ -805,6 +933,8 @@ void TypeChecker::visit(FunctionDefNode &node) {
     current_ctx_ = outer;
 }
 
+// Build a Type::Function from a FunctionDefNode or MethodDeclNode by
+// extracting parameter and return type annotations.
 // clang-format off
 template <typename T>
 requires requires(T t) {
@@ -848,13 +978,21 @@ void TypeChecker::visit(InterfaceNode &node) {
     }
 }
 
+// =====================================================================
+// Program-level checking 
+//
+// Three phases:
+//   1. Process `use` declarations to load interface (.eti) signatures.
+//   2. First pass: collect all top-level names (functions + globals) into
+//      the context so that mutual recursion and forward references work.
+//   3. Second pass: type-check each function body and global initializer.
+// =====================================================================
 void TypeChecker::visit(ProgramNode &node) {
-    // First thing we need to do is load the uses
     for (auto &use : node.uses()) {
         use->accept(*this);
     }
 
-    // First Pass
+    // First pass: register all top-level names
     for (auto &decl : node.decls()) {
         if (auto *fn = dynamic_cast<FunctionDefNode *>(decl.get())) {
             if (current_ctx_->contains_local(fn->id().name())) {
@@ -879,7 +1017,7 @@ void TypeChecker::visit(ProgramNode &node) {
         }
     }
 
-    // Second Pass
+    // Second pass: type-check bodies and initializers
     for (auto &decl : node.decls()) {
         if (auto *fn = dynamic_cast<FunctionDefNode *>(decl.get())) {
             fn->accept(*this);
