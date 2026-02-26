@@ -1,9 +1,8 @@
 #include "typechecker.hpp"
 #include "ast.hpp"
-#include <algorithm>
 #include <cassert>
+#include <cstdint>
 #include <format>
-#include <iostream>
 #include <variant>
 
 namespace eta {
@@ -56,6 +55,9 @@ void TypeChecker::check_annotation_sizes(AnnotationNode &ann) {
 // =========== Expression visitors ===========
 
 void TypeChecker::visit(NumNode &node) {
+    if (node.value() > static_cast<uint64_t>(INT64_MAX)) {
+        error(node.loc, "Integer literal out of bounds");
+    }
     result_ = Type::make_int();
     node.type = &result_;
 }
@@ -179,6 +181,20 @@ void TypeChecker::visit(BinaryExprNode &node) {
 }
 
 void TypeChecker::visit(UnaryExprNode &node) {
+    if (node.op() == UnOp::UMINUS) {
+        if (auto *num = dynamic_cast<NumNode *>(&node.operand())) {
+            constexpr uint64_t abs_int64_min =
+                static_cast<uint64_t>(INT64_MAX) + 1;
+            if (num->value() > abs_int64_min) {
+                error(num->loc, "Integer literal out of bounds");
+            }
+            result_ = Type::make_int();
+            num->type = &result_;
+            node.type = &result_;
+            return;
+        }
+    }
+
     Type t = check_expr(node.operand());
     switch (node.op()) {
     case UnOp::UMINUS:

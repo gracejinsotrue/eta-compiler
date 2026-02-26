@@ -15,6 +15,7 @@ test-build
 test-folder
 pa2
 lex.yy.cc
+ethScript.results
 
 # eta ignores
 *.eta

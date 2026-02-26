@@ -39,16 +39,37 @@ etac ("Test --help") "--help" {
 }
 
 etac ("Test --typecheck") "-libpath $(testpath) --typecheck" { 
+    add-chars.eta;
     array-mixed-types.eta;
+    bool1.eta;
+    bool2.eta;
+    bool3.eta;
+    duplicate_variable.eta;
+    duplicate_variable_2.eta;
+    empty-array-2d-adding-lit.eta;
+    empty-array-2d-literal-error.eta;
+    empty-array-2d-literal.eta;
+    empty-array-3d-error.eta;
+    empty-array-function.eta;
+    empty_arr.eta;
+    empty_arr_3d.eta;
     function-wrong-parameter.eta;
     if-guard-bool.eta;
+    int-max-one-over.eta;
+    int-max.eta;
+    int-min-one-over.eta;
+    int-min.eta;
+    invalid_global_init.eta;
     length-non-array.eta;
     operand-not-bool.eta;
     proc-ret-value.eta;
     return-value-proc.eta;
+    same_param.eta;
+    single_body_scope.eta;
+    single_body_scope_2.eta;
+    sixseven.eta;
     subscript-non-array.eta;
     valid-simple.eta;
     while-guard-bool.eta;
     wrong-args-count.eta;
-    add-chars.eta;
 }

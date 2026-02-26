@@ -1,0 +1,6 @@
+sixseven() {
+    a:bool[][][] = {{{}}}
+    b:bool[][][] = {{{}}, {{}}}
+}
+
+//empty array literal {{{}}} has type any[][][]

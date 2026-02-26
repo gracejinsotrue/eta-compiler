@@ -1,0 +1,5 @@
+sixseven() {
+    a:bool[][][] = {}
+}
+
+//empty array literal {} only has type any[]
