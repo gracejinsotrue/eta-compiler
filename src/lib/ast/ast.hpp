@@ -261,7 +261,7 @@ class IdLvalNode : public LvalNode {
 
 class SubscriptLvalNode : public LvalNode {
   private:
-    // This is an ASTNode instead 
+    // This is an ASTNode instead
     // of LvalNode because g1()[0] = RHS is legal
     std::unique_ptr<ASTNode> arr_;
     std::unique_ptr<ExprNode> index_;
@@ -383,6 +383,26 @@ class CallStmtNode : public StmtNode {
         : call_(std::move(call)) {}
 
     FunctionCallNode &call() { return *call_; }
+    WITH_ACCEPT()
+};
+
+// after crashing out, this is my current solution.
+// i make a exprstatement class to let some edge case expressions "be" a
+// statement node but hold expression node
+//  whatever some stmt produces, it is a unique_ptr<StmtNode>
+// so sometjing like length(a) is an unary expression (or that is how OUR
+//  compiler treats it). so we declare a new class to inherit from stmt node,
+//  but it holds a pointer to expression node (the unary expr node)
+//
+class ExprStmtNode : public StmtNode {
+  private:
+    std::unique_ptr<ExprNode> expr_;
+
+  public:
+    explicit ExprStmtNode(std::unique_ptr<ExprNode> expr)
+        : expr_(std::move(expr)) {}
+
+    ExprNode &expr() { return *expr_; }
     WITH_ACCEPT()
 };
 

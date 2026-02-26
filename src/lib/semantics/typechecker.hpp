@@ -4,9 +4,9 @@
 #include "ast.hpp"
 #include "ast_visitor.hpp"
 #include "context.hpp"
-#include "location_t.hpp"
 #include "exceptions.hpp"
 #include "libcache.hpp"
+#include "location_t.hpp"
 #include <functional>
 #include <memory>
 #include <stdexcept>
@@ -74,6 +74,8 @@ class TypeChecker : public ASTVisitor {
     void visit(MethodDeclNode &node) override;
     void visit(InterfaceNode &node) override;
     void visit(ProgramNode &node) override;
+
+    void visit(ExprStmtNode &node) override;
 };
 
 } // namespace eta

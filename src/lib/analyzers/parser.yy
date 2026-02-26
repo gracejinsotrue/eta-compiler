@@ -357,6 +357,12 @@ stmt : assignment_or_decl   { $$ = std::move($1); }
         $$ = std::make_unique<CallStmtNode>(std::move($1));
         $$->loc = @$;
     }
+    | LENGTH LPAREN expr RPAREN opt_semicolon {
+        auto inner = std::make_unique<UnaryExprNode>(UnOp::LENGTH, std::move($3));
+        inner->loc = @$;
+        $$ = std::make_unique<ExprStmtNode>(std::move(inner));
+        $$->loc = @$;
+    }
     | block { $$ = std::move($1); }
     ;
 
@@ -535,6 +541,8 @@ function_call : IDENTIFIER LPAREN expr_args RPAREN {
         $$->loc = @$;
     }
     ;
+
+    
 
 expr_list : expr { 
         $$ = std::vector<std::unique_ptr<ExprNode>>();

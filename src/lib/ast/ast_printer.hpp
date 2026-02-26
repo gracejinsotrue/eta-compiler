@@ -284,6 +284,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     // Procedure call as statement: print("hi") -> (print "hi"), not (= _ (print
     // "hi"))
     void visit(CallStmtNode &node) override { node.call().accept(*this); }
+    void visit(ExprStmtNode &node) override { node.expr().accept(*this); }
     // c3po: int = 'x' + 47;
     //  -> (= (c3po int) (+ 'x' 47))
     // z:int -> (z int)

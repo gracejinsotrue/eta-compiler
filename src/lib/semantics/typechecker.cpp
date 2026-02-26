@@ -676,6 +676,11 @@ void TypeChecker::visit(AssignmentNode &node) {
     stmt_result_ = Type::make_unit();
 }
 
+void TypeChecker::visit(ExprStmtNode &node) {
+    check_expr(node.expr());
+    error(node.loc, "Expression cannot be used as a statement");
+}
+
 void TypeChecker::visit(CallStmtNode &node) {
     auto &call = node.call();
     Type *ft = current_ctx_->lookup(call.id().name());
@@ -743,7 +748,8 @@ void TypeChecker::visit(GlobalDeclNode &node) {
 void TypeChecker::visit(UseNode &node) {
     auto eti_name = node.id().name();
 
-    eta::InterfaceNode* inode = eta::LibCache::get_instance().load(eti_name + ".eti");
+    eta::InterfaceNode *inode =
+        eta::LibCache::get_instance().load(eti_name + ".eti");
     in_interface_ = true;
     current_eti_ = eti_name;
     inode->accept(*this);
@@ -812,8 +818,9 @@ void TypeChecker::visit(MethodDeclNode &node) {
     // in another eti file with a different signature), then throw an error
     if (exists && !fn_type.equals(*interface_ctx_->lookup(name))) [[unlikely]] {
         error(node.loc,
-              std::format("Redeclaration of {} in {}.eti with different function type",
-                          node.id().name(), current_eti_));
+              std::format(
+                  "Redeclaration of {} in {}.eti with different function type",
+                  node.id().name(), current_eti_));
     }
 
     // otherwise, we add it to the interface context if its not there

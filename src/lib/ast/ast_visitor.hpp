@@ -41,6 +41,8 @@ class MethodDeclNode;
 class InterfaceNode;
 class ProgramNode;
 
+class ExprStmtNode;
+
 class ASTVisitor {
   public:
     virtual ~ASTVisitor() = default;
@@ -73,6 +75,7 @@ class ASTVisitor {
     virtual void visit(MethodDeclNode &node) = 0;
     virtual void visit(InterfaceNode &node) = 0;
     virtual void visit(ProgramNode &node) = 0;
+    virtual void visit(ExprStmtNode &node) = 0;
 };
 } // namespace eta
 
