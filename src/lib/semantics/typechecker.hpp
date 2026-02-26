@@ -4,9 +4,9 @@
 #include "ast.hpp"
 #include "ast_visitor.hpp"
 #include "context.hpp"
-#include "location_t.hpp"
 #include "exceptions.hpp"
 #include "libcache.hpp"
+#include "location_t.hpp"
 #include <functional>
 #include <memory>
 #include <stdexcept>
@@ -22,26 +22,25 @@ class TypeChecker : public ASTVisitor {
     std::unique_ptr<Context> interface_ctx_;
     Context *current_ctx_;
 
-    Type result_;
-    Type stmt_result_;
+    // Type result_;
+    // Type stmt_result_;
 
-    std::vector<Type> current_return_types_;
+    std::vector<IType *> current_return_types_;
     bool in_function_ = false;
     bool in_interface_ = false;
     std::string current_eti_ = "";
 
-    Type check_expr(ASTNode &node);
-    Type check_stmt(StmtNode &node);
-    void check_annotation_sizes(AnnotationNode &ann);
+    // Type check_expr(ASTNode &node);
+    // Type check_stmt(StmtNode &node);
+    Function *check_fn_call(FunctionCallNode *call_node);
     [[noreturn]] void error(const location_t &loc, const std::string &msg);
-    [[nodiscard]] Context *context();
+    // [[nodiscard]] Context *context();
 
   public:
     TypeChecker()
         : root_ctx_(std::make_unique<Context>(nullptr)),
           interface_ctx_(std::make_unique<Context>(nullptr)),
-          current_ctx_(root_ctx_.get()), result_(Type::make_unit()),
-          stmt_result_(Type::make_unit()) {}
+          current_ctx_(root_ctx_.get()) {}
 
     void build(InterfaceNode &interface);
     void check(ProgramNode &program);

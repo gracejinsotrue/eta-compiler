@@ -128,7 +128,9 @@ bool Function::equals(const IType &other) const {
 const std::vector<std::unique_ptr<IType>> *Function::param_types() const {
     return &param_types_;
 }
-const IType *Function::return_type() const { return return_type_.get(); }
+const Tuple *Function::return_type() const {
+    return reinterpret_cast<Tuple *>(return_type_.get());
+}
 std::unique_ptr<Function>
 Function::make(std::vector<std::unique_ptr<IType>> param_types,
                std::unique_ptr<IType> return_type) {

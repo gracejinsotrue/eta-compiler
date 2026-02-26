@@ -96,7 +96,7 @@ class Function : public IType {
     std::unique_ptr<IType> clone() const override;
 
     const std::vector<std::unique_ptr<IType>> *param_types() const;
-    const IType *return_type() const;
+    const Tuple *return_type() const;
 
     static std::unique_ptr<Function>
     make(std::vector<std::unique_ptr<IType>> param_types,
