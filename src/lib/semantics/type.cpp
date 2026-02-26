@@ -17,6 +17,7 @@ Type Type::make_unit() { return Type(TypeKind::Unit, {}); };
 Type Type::make_void() { return Type(TypeKind::Void, {}); };
 Type Type::make_int() { return Type(TypeKind::Int, {}); };
 Type Type::make_bool() { return Type(TypeKind::Bool, {}); }
+Type Type::make_any() { return Type(TypeKind::Any, {}); }
 Type Type::make_array(Type element_type) {
     return Type(TypeKind::Array, {element_type});
 }
@@ -67,6 +68,33 @@ bool Type::equals(const Type &other) const {
     return true;
 }
 
+// This function is for Arrays/Anys
+bool Type::is_compatible(const Type &other) const {
+    if (equals(other))
+        return true;
+    if (kind == TypeKind::Array && other.kind == TypeKind::Array) {
+        return children[0].is_compatible(other.children[0]);
+    }
+    if ((kind == TypeKind::Any || other.kind == TypeKind::Any) &&
+        kind != TypeKind::Array && other.kind != TypeKind::Array) {
+        return true;
+    }
+    return false;
+}
+
+// Prioritize concrete type over Any, and resolve array element types recursively
+Type Type::resolve_compatible(const Type &t1, const Type &t2) {
+    if (t1.kind == TypeKind::Any)
+        return t2;
+    if (t2.kind == TypeKind::Any)
+        return t1;
+    if (t1.kind == TypeKind::Array && t2.kind == TypeKind::Array) {
+        Type resolved_elem = resolve_compatible(t1.children[0], t2.children[0]);
+        return Type::make_array(resolved_elem);
+    }
+    return t1;
+}
+
 Type Type::resolve_statement_type(const Type &t1, const Type &t2) {
     if (t1.kind == TypeKind::Void && t2.kind == TypeKind::Void) {
         return Type::make_void();
@@ -80,6 +108,8 @@ std::string Type::to_string() const {
         return "int";
     case TypeKind::Bool:
         return "bool";
+    case TypeKind::Any:
+        return "any";
     case TypeKind::Array:
         return children.at(0).to_string() + "[]";
     case TypeKind::Unit:

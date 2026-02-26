@@ -1,6 +1,0 @@
-foo(): int, int { return 1, 2 }
-bar() {
-    _ = foo()
-}
-//same thing as first one, reminds me of ex10.Eta
-// like what happens if we have 1 LHS target but 2 return values?

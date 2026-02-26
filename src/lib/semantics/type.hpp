@@ -7,7 +7,7 @@
 #include <vector>
 
 namespace eta {
-enum class TypeKind { Int, Bool, Array, Tuple, Function, Unit, Void };
+enum class TypeKind { Int, Bool, Array, Tuple, Function, Unit, Void, Any };
 
 class Type {
   private:
@@ -24,6 +24,7 @@ class Type {
     static Type make_void();
     static Type make_int();
     static Type make_bool();
+    static Type make_any();
     static Type make_array(Type element_type);
     static Type make_tuple(std::vector<Type> elements);
     static Type make_function(std::vector<Type> params, Type return_type);
@@ -34,6 +35,8 @@ class Type {
     const std::optional<Type> return_type() const;
 
     bool equals(const Type &other) const;
+    bool is_compatible(const Type &other) const;
+    static Type resolve_compatible(const Type &t1, const Type &t2);
 
     static Type resolve_statement_type(const Type &t1, const Type &t2);
 

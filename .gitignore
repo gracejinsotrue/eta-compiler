@@ -16,6 +16,7 @@ test-folder
 pa2
 pa3
 lex.yy.cc
+ethScript.results
 
 # eta ignores
 *.eta
@@ -39,4 +40,4 @@ make_tests_p1.py
 
 # other
 *grading.md
-
+*ethScript.results
