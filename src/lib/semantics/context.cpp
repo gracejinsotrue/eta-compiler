@@ -4,7 +4,7 @@
 namespace eta {
 
 Context::Context(Context *parent)
-    : table(std::unordered_map<std::string, Type>()),
+    : table(std::unordered_map<std::string, IType *>()),
       parent_(std::move(parent)) {};
 
 Context *Context::make_child() {
@@ -13,10 +13,10 @@ Context *Context::make_child() {
     return children.at(children.size() - 1).get();
 }
 
-Type *Context::lookup(const std::string &symbol) {
+IType *Context::lookup(const std::string &symbol) {
     auto iter = table.find(symbol);
     if (iter != table.end()) {
-        return &iter->second;
+        return iter->second;
     }
     if (parent_ == nullptr) {
         return nullptr;
@@ -28,7 +28,7 @@ bool Context::contains_local(const std::string &symbol) const {
     return table.find(symbol) != table.end();
 }
 
-void Context::insert(const std::string &symbol, Type type) {
+void Context::insert(const std::string &symbol, IType *type) {
     table.insert_or_assign(symbol, type);
 }
 
