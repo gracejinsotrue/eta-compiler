@@ -737,29 +737,15 @@ void TypeChecker::visit(GlobalDeclNode &node) {
 
 void TypeChecker::visit(UseNode &node) {
     auto eti_name = node.id().name();
-    // if (!eti_map.contains(eti_name)) {
-    //     error(node.loc, std::format("Cannot resolve use of {}.eti", eti_name));
-    // };
-    // // evaluate the eti lazy loader to get its root InterfaceNode
-    // auto loader_out = eti_map[eti_name]();
-    // if (std::holds_alternative<std::string>(loader_out)) {
-    //     error(node.loc, std::format("Error parsing {}.eti: {}", eti_name,
-    //                                 std::get<std::string>(loader_out)));
-    // }
-    // std::unique_ptr<InterfaceNode> inode =
-    //     std::move(std::get<std::unique_ptr<InterfaceNode>>(loader_out));
-    // in_interface_ = true;
-    // current_eti_ = eti_name;
-    // inode->accept(*this);
-    // current_eti_ = current_eti_.empty();
-    // in_interface_ = false;
 
     eta::InterfaceNode* inode = eta::LibCache::get_instance().load(eti_name + ".eti");
     in_interface_ = true;
     current_eti_ = eti_name;
     inode->accept(*this);
-    current_eti_ = current_eti_.empty();
+
+    current_eti_.clear();
     in_interface_ = false;
+    current_ctx_ = interface_ctx_->make_child();
 }
 
 void TypeChecker::visit(FunctionDefNode &node) {

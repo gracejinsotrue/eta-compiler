@@ -17,6 +17,7 @@
     #define YY_USER_INIT do { \
         yylval_ = lval; \
         yylloc_ = lloc; \
+        yylloc_->file_id = file_id_; \
         if (first_token_) { \
             first_token_ = false; \
             BEGIN(FIRST_TOKEN); \
