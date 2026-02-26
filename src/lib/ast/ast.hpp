@@ -20,7 +20,7 @@ namespace eta {
 
 class ASTNode {
   public:
-    Type *type = nullptr;
+    std::unique_ptr<IType> type = nullptr;
     location_t loc;
 
     virtual ~ASTNode() = default;
@@ -228,16 +228,17 @@ class BoolAnnotationNode : public AnnotationNode {
 
 class ArrayAnnotationNode : public AnnotationNode {
   private:
-    std::unique_ptr<AnnotationNode> inner_type_;
+    std::unique_ptr<AnnotationNode> inner_annotation_;
     std::optional<std::unique_ptr<ExprNode>> size_;
 
   public:
     ArrayAnnotationNode(
-        std::unique_ptr<AnnotationNode> inner_type,
+        std::unique_ptr<AnnotationNode> inner_annotation,
         std::optional<std::unique_ptr<ExprNode>> size = std::nullopt)
-        : inner_type_(std::move(inner_type)), size_(std::move(size)) {}
+        : inner_annotation_(std::move(inner_annotation)),
+          size_(std::move(size)) {}
 
-    AnnotationNode &inner_type() { return *inner_type_; }
+    AnnotationNode &inner_annotation() { return *inner_annotation_; }
     bool has_size() { return size_.has_value(); }
     ExprNode &size() { return **size_; }
     WITH_ACCEPT()
@@ -261,7 +262,7 @@ class IdLvalNode : public LvalNode {
 
 class SubscriptLvalNode : public LvalNode {
   private:
-    // This is an ASTNode instead 
+    // This is an ASTNode instead
     // of LvalNode because g1()[0] = RHS is legal
     std::unique_ptr<ASTNode> arr_;
     std::unique_ptr<ExprNode> index_;
@@ -346,8 +347,6 @@ class ReturnNode : public StmtNode {
     std::vector<std::unique_ptr<ExprNode>> values_;
 
   public:
-    std::shared_ptr<Type> type = nullptr;
-
     ReturnNode(std::vector<std::unique_ptr<ExprNode>> values)
         : values_(std::move(values)) {}
 
@@ -427,14 +426,15 @@ class UseNode : public ASTNode {
 class DeclNode : public StmtNode {
   private:
     std::unique_ptr<IdNode> id_;
-    std::unique_ptr<AnnotationNode> type_;
+    std::unique_ptr<AnnotationNode> annotation_;
 
   public:
-    DeclNode(std::unique_ptr<IdNode> id, std::unique_ptr<AnnotationNode> type)
-        : id_(std::move(id)), type_(std::move(type)) {}
+    DeclNode(std::unique_ptr<IdNode> id,
+             std::unique_ptr<AnnotationNode> annotation)
+        : id_(std::move(id)), annotation_(std::move(annotation)) {}
 
     IdNode &id() { return *id_; }
-    AnnotationNode &type() { return *type_; }
+    AnnotationNode &annotation() { return *annotation_; }
     WITH_ACCEPT()
 };
 
@@ -446,20 +446,22 @@ class FunctionDefNode : public ASTNode {
   private:
     std::unique_ptr<IdNode> id_;
     std::vector<std::unique_ptr<DeclNode>> params_;
-    std::vector<std::unique_ptr<AnnotationNode>> ret_types_;
+    std::vector<std::unique_ptr<AnnotationNode>> ret_annotations_;
     std::unique_ptr<BlockNode> body_;
 
   public:
-    FunctionDefNode(std::unique_ptr<IdNode> id,
-                    std::vector<std::unique_ptr<DeclNode>> params,
-                    std::vector<std::unique_ptr<AnnotationNode>> ret_types,
-                    std::unique_ptr<BlockNode> body)
+    FunctionDefNode(
+        std::unique_ptr<IdNode> id,
+        std::vector<std::unique_ptr<DeclNode>> params,
+        std::vector<std::unique_ptr<AnnotationNode>> ret_annotations,
+        std::unique_ptr<BlockNode> body)
         : id_(std::move(id)), params_(std::move(params)),
-          ret_types_(std::move(ret_types)), body_(std::move(body)) {}
+          ret_annotations_(std::move(ret_annotations)), body_(std::move(body)) {
+    }
 
     IdNode &id() { return *id_; }
     decltype(params_) &params() { return params_; }
-    decltype(ret_types_) &ret_types() { return ret_types_; }
+    decltype(ret_annotations_) &ret_annotations() { return ret_annotations_; }
     BlockNode &body() { return *body_; }
     WITH_ACCEPT()
 };
@@ -469,18 +471,18 @@ class MethodDeclNode : public ASTNode {
   private:
     std::unique_ptr<IdNode> id_;
     std::vector<std::unique_ptr<DeclNode>> params_;
-    std::vector<std::unique_ptr<AnnotationNode>> ret_types_;
+    std::vector<std::unique_ptr<AnnotationNode>> ret_annotations_;
 
   public:
     MethodDeclNode(std::unique_ptr<IdNode> id,
                    std::vector<std::unique_ptr<DeclNode>> params,
-                   std::vector<std::unique_ptr<AnnotationNode>> ret_types)
+                   std::vector<std::unique_ptr<AnnotationNode>> ret_annotations)
         : id_(std::move(id)), params_(std::move(params)),
-          ret_types_(std::move(ret_types)) {}
+          ret_annotations_(std::move(ret_annotations)) {}
 
     IdNode &id() { return *id_; }
     decltype(params_) &params() { return params_; }
-    decltype(ret_types_) &ret_types() { return ret_types_; }
+    decltype(ret_annotations_) &ret_annotations() { return ret_annotations_; }
     WITH_ACCEPT()
 };
 

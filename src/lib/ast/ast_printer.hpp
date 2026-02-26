@@ -246,7 +246,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     void visit(BoolAnnotationNode &node) override { out_ << "bool"; }
     void visit(ArrayAnnotationNode &node) override {
         out_ << "([] ";
-        node.inner_type().accept(*this);
+        node.inner_annotation().accept(*this);
         if (node.has_size()) {
             out_ << " ";
             node.size().accept(*this);
@@ -350,7 +350,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         out_ << "(";
         node.id().accept(*this);
         out_ << " ";
-        node.type().accept(*this);
+        node.annotation().accept(*this);
         out_ << ")";
     }
     // method ::= (⟨id⟩ (decl*) (type*) block)
@@ -368,10 +368,10 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
             node.params()[i]->accept(*this);
         }
         out_ << ") (";
-        for (size_t i = 0; i < node.ret_types().size(); i++) {
+        for (size_t i = 0; i < node.ret_annotations().size(); i++) {
             if (i != 0)
                 out_ << " ";
-            node.ret_types()[i]->accept(*this);
+            node.ret_annotations()[i]->accept(*this);
         }
         out_ << ")";
         indent_ += 2; // block at +2 from method (3 spaces in reference)
@@ -394,10 +394,10 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
             node.params()[i]->accept(*this);
         }
         out_ << ") (";
-        for (size_t i = 0; i < node.ret_types().size(); i++) {
+        for (size_t i = 0; i < node.ret_annotations().size(); i++) {
             if (i != 0)
                 out_ << " ";
-            node.ret_types()[i]->accept(*this);
+            node.ret_annotations()[i]->accept(*this);
         }
         out_ << "))";
     }

@@ -1,118 +1,101 @@
 #include "type.hpp"
 #include <cassert>
-#include <optional>
-#include <span>
+#include <format>
+#include <memory>
+#include <sstream>
 
+std::string join(const std::vector<std::unique_ptr<eta::IType>> *types,
+                 std::string delim = ", ") {
+    std::ostringstream os;
+    for (size_t i = 0; i < types->size(); i++) {
+        eta::IType *t = types->at(i).get();
+        if (i > 0)
+            os << delim;
+        os << t->to_string();
+    }
+    return os.str();
+}
 namespace eta {
 
-Type::Type(TypeKind kind, std::vector<Type> children)
-    : children(children), kind(kind) {};
-
-bool Type::is_primitive() const {
-    return kind == TypeKind::Unit || kind == TypeKind::Void ||
-           kind == TypeKind::Int || kind == TypeKind::Bool;
+std::string Unit::to_string() const { return "unit"; }
+bool Unit::equals(const IType *other) const {
+    return dynamic_cast<const Unit *>(other) != nullptr;
 }
 
-Type Type::make_unit() { return Type(TypeKind::Unit, {}); };
-Type Type::make_void() { return Type(TypeKind::Void, {}); };
-Type Type::make_int() { return Type(TypeKind::Int, {}); };
-Type Type::make_bool() { return Type(TypeKind::Bool, {}); }
-Type Type::make_array(Type element_type) {
-    return Type(TypeKind::Array, {element_type});
-}
-Type Type::make_tuple(std::vector<Type> elements) {
-    return Type(TypeKind::Tuple, elements);
-}
-Type Type::make_function(std::vector<Type> params, Type return_type) {
-    assert(return_type.kind == TypeKind::Tuple);
-    params.push_back(return_type);
-    return Type(TypeKind::Function, params);
+std::string Void::to_string() const { return "void"; }
+bool Void::equals(const IType *other) const {
+    return dynamic_cast<const Void *>(other) != nullptr;
 }
 
-const std::optional<Type> Type::element_type() const {
-    return kind == TypeKind::Array ? std::make_optional(children.at(0))
-                                   : std::nullopt;
+std::string Int::to_string() const { return "int"; }
+bool Int::equals(const IType *other) const {
+    return dynamic_cast<const Int *>(other) != nullptr;
 }
 
-const std::optional<std::span<const Type>> Type::elements() const {
-    return kind == TypeKind::Tuple ? std::make_optional(std::span{children})
-                                   : std::nullopt;
+std::string Bool::to_string() const { return "bool"; }
+bool Bool::equals(const IType *other) const {
+    return dynamic_cast<const Bool *>(other) != nullptr;
 }
 
-const std::optional<std::span<const Type>> Type::params() const {
-    return kind == TypeKind::Function
-               ? std::make_optional(
-                     std::span{children}.first(children.size() - 1))
-               : std::nullopt;
+Array::Array(std::unique_ptr<IType> element_type)
+    : element_type_(std::move(element_type)) {};
+std::string Array::to_string() const {
+    return std::format("{}[]", element_type_->to_string());
 }
-
-const std::optional<Type> Type::return_type() const {
-    return kind == TypeKind::Function
-               ? std::make_optional(children.at(children.size() - 1))
-               : std::nullopt;
-}
-
-bool Type::equals(const Type &other) const {
-    if (is_primitive() && other.is_primitive()) {
-        return this->kind == other.kind;
+bool Array::equals(const IType *other) const {
+    if (const Array *rhs = dynamic_cast<const Array *>(other)) {
+        return element_type_->equals(rhs->element_type_.get());
     }
-    if (kind != other.kind || children.size() != other.children.size()) {
-        return false;
-    }
-    for (size_t i = 0; i < children.size(); i++) {
-        if (!children[i].equals(other.children[i])) {
+    return false;
+};
+const IType *Array::element_type() const { return element_type_.get(); }
+
+Tuple::Tuple(std::vector<std::unique_ptr<IType>> element_types)
+    : element_types_(std::move(element_types)) {};
+std::string Tuple::to_string() const {
+    return std::format("({})", ::join(element_types()));
+}
+bool Tuple::equals(const IType *other) const {
+    if (const Tuple *rhs = dynamic_cast<const Tuple *>(other)) {
+        if (element_types_.size() != rhs->element_types_.size())
             return false;
+        for (size_t i = 0; i < element_types_.size(); i++) {
+            if (!element_types_[i]->equals(rhs->element_types_.at(i).get()))
+                return false;
         }
+        return true;
     }
-    return true;
+    return false;
+}
+const std::vector<std::unique_ptr<IType>> *Tuple::element_types() const {
+    return &element_types_;
 }
 
-Type Type::resolve_statement_type(const Type &t1, const Type &t2) {
-    if (t1.kind == TypeKind::Void && t2.kind == TypeKind::Void) {
-        return Type::make_void();
-    }
-    return Type::make_unit();
+Function::Function(std::vector<std::unique_ptr<IType>> param_types,
+                   std::unique_ptr<IType> return_type)
+    : param_types_(std::move(param_types)),
+      return_type_(std::move(return_type)) {
+    assert(dynamic_cast<const Tuple *>(return_type_.get()) != nullptr);
+};
+std::string Function::to_string() const {
+    return std::format("fn({}) -> {}", ::join(param_types()),
+                       return_type_->to_string());
 }
-
-std::string Type::to_string() const {
-    switch (kind) {
-    case TypeKind::Int:
-        return "int";
-    case TypeKind::Bool:
-        return "bool";
-    case TypeKind::Array:
-        return children.at(0).to_string() + "[]";
-    case TypeKind::Unit:
-        return "unit";
-    case TypeKind::Void:
-        return "void";
-    case TypeKind::Tuple: {
-        std::string s = "(";
-        for (size_t i = 0; i < children.size(); i++) {
-            if (i > 0) s += ", ";
-            s += children[i].to_string();
+bool Function::equals(const IType *other) const {
+    if (const Function *rhs = dynamic_cast<const Function *>(other)) {
+        if (param_types_.size() != rhs->param_types_.size())
+            return false;
+        for (size_t i = 0; i < param_types_.size(); i++) {
+            if (!param_types_[i]->equals(rhs->param_types_.at(i).get()))
+                return false;
         }
-        s += ")";
-        return s;
+        return return_type_->equals(rhs->return_type_.get());
     }
-    case TypeKind::Function: {
-        auto p = params();
-        auto r = return_type();
-        std::string s = "fn(";
-        if (p) {
-            bool first = true;
-            for (const auto &t : *p) {
-                if (!first) s += ", ";
-                s += t.to_string();
-                first = false;
-            }
-        }
-        s += ") -> ";
-        if (r) s += r->to_string();
-        return s;
-    }
-    }
-    return "?";
+    return false;
 }
+const std::vector<std::unique_ptr<IType>> *Function::param_types() const {
+    return &param_types_;
+}
+const IType *Function::return_type() const { return return_type_.get(); }
 
 } // namespace eta
