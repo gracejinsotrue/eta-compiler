@@ -1,0 +1,5 @@
+
+func() {
+    x:int, x = 3, 5
+    // This should fail because the second LHS expression, x, should still be using the original context to typecheck
+}

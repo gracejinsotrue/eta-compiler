@@ -1,0 +1,5 @@
+
+func() {
+    a:int[]
+    z:int, x :int[], a[z] = 3, {}, 5
+}

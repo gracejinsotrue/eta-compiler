@@ -23,6 +23,8 @@ class Context {
     IType *lookup(const std::string &symbol);
     // Checks whether the current Context contains a symbol
     bool contains_local(const std::string &symbol) const;
+    // Checks whether the symbol exists in this scope or any ancestor scope
+    bool contains(const std::string &symbol) const;
     // Add a new symbol->type mapping
     void insert(const std::string &symbol, IType *type);
     void merge(std::unique_ptr<Context> other);

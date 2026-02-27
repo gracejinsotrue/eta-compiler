@@ -517,6 +517,9 @@ void TypeChecker::visit(AssignmentNode &node) {
     }
     current_ctx_->merge(std::move(write_ctx_));
     write_ctx_ = nullptr;
+//     current_ctx_ = decl_ctx;
+//     stmt_result_ = Type::make_unit();
+// >>>>>>> feat/fix-multi-assign
 }
 
 // PRCALL rule: a standalone call statement. Only procedures (functions
@@ -565,7 +568,7 @@ void TypeChecker::visit(CallStmtNode &node) {
 // VARDECL / ARRAYDECL rule: bare declaration without initialization
 // (e.g. `x:int` or `a:int[n][]`). Inserts the variable into the context.
 void TypeChecker::visit(DeclNode &node) {
-    if (current_ctx_->contains_local(node.id().name())) {
+    if (current_ctx_->contains(node.id().name())) {
         error(node.loc, "Duplicate variable " + node.id().name());
     }
     node.annotation().accept(*this);

@@ -1,0 +1,9 @@
+func() {
+    x:int
+    if (true) {
+
+    }
+    else {
+        x:int
+    }
+}

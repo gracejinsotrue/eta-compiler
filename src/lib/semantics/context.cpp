@@ -28,6 +28,16 @@ bool Context::contains_local(const std::string &symbol) const {
     return table.find(symbol) != table.end();
 }
 
+bool Context::contains(const std::string &symbol) const {
+    if (table.find(symbol) != table.end()) {
+        return true;
+    }
+    if (parent_ == nullptr) {
+        return false;
+    }
+    return parent_->contains(symbol);
+}
+
 void Context::insert(const std::string &symbol, IType *type) {
     table.insert_or_assign(symbol, type);
 }
