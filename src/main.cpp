@@ -163,6 +163,7 @@ int main(int argc, char **argv) {
     }
 
     eta::LibCache::get_instance().set_libpath(lib_path);
+    eta::LibCache::get_instance().set_stdlibpath(ETA_STDLIB_DIR);
 
     // Process source files next.
     for (const auto& src_file : src_files) {
