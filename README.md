@@ -50,7 +50,3 @@ If unspecified, the default path is the root directory.
     - `eth -compilerpath ../shared -testpath ./tests/pa3 ./tests/pa3/ethScript`
     - `eth -compilerpath ../shared -testpath ../shared/tests/pa2_ta ../shared/tests/pa2_ta/ethScript`
     - `eth -compilerpath ../shared -testpath ../shared/tests/pa3-custom ../shared/tests/pa3-custom/ethScript`
-
-### Executing Custom Unit Tests
-1. Go the the project directory (/home/student/shared)
-2. Execute this command: `./run-tests`
