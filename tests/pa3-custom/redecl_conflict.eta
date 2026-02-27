@@ -1,0 +1,6 @@
+use redecl_conflict_lib
+use redecl_conflict_lib2
+
+foo(){
+    add(1);
+}

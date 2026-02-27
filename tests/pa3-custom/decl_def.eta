@@ -1,0 +1,5 @@
+add(x:int):int
+
+add(x:int) : int {
+    return 100;
+}

@@ -1,0 +1,6 @@
+use multiple_decl_lib
+use multiple_decl_lib2
+
+foo(){
+    add("x");
+}
