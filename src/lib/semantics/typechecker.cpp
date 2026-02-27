@@ -552,8 +552,12 @@ void TypeChecker::visit(AssignmentNode &node) {
                 error(lhs[0]->loc, "Mismatched number of values");
             }
 
-            // Check each (destination, return-type) pair
+            // New declarations go into a child scope so that IdLvalNode
+            // and SubscriptLvalNode lookups resolve against the original
+            // context (before this statement), not against freshly declared
+            // names from earlier LHS positions in the same multi-assign.
             Context *orig = current_ctx_;
+            Context *decl_ctx = current_ctx_->make_child();
             for (size_t i = 0; i < lhs.size(); i++) {
                 Type expected = (*ret_elems)[i];
                 if (auto *decl = dynamic_cast<DeclNode *>(lhs[i].get())) {
@@ -562,12 +566,13 @@ void TypeChecker::visit(AssignmentNode &node) {
                         error(decl->loc, "Expected " + expected.to_string() +
                                              ", but found " + dt.to_string());
                     }
-                    if (current_ctx_->contains_local(decl->id().name())) {
+                    if (orig->contains_local(decl->id().name()) ||
+                        decl_ctx->contains_local(decl->id().name())) {
                         error(decl->loc,
                               "Duplicate variable " + decl->id().name());
                     }
                     check_annotation_sizes(decl->type());
-                    current_ctx_->insert(decl->id().name(), dt);
+                    decl_ctx->insert(decl->id().name(), dt);
                 } else if (auto *idlv =
                                dynamic_cast<IdLvalNode *>(lhs[i].get())) {
                     if (idlv->id().name() == "_")
@@ -592,6 +597,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                     }
                 }
             }
+            current_ctx_ = decl_ctx;
             stmt_result_ = Type::make_unit();
             return;
         }
@@ -768,7 +774,12 @@ void TypeChecker::visit(AssignmentNode &node) {
         rhs_types.push_back(check_expr(*rhs[i]));
     }
 
+    // New declarations go into a child scope so that IdLvalNode and
+    // SubscriptLvalNode lookups resolve against the original context
+    // (before this statement), not against freshly declared names from
+    // earlier LHS positions in the same multi-assign.
     Context *orig = current_ctx_;
+    Context *decl_ctx = current_ctx_->make_child();
     for (size_t i = 0; i < lhs.size(); i++) {
         if (auto *decl = dynamic_cast<DeclNode *>(lhs[i].get())) {
             Type dt = annotation_to_type(decl->type());
@@ -776,11 +787,12 @@ void TypeChecker::visit(AssignmentNode &node) {
                 error(decl->loc, "Cannot assign " + rhs_types[i].to_string() +
                                      " to " + dt.to_string());
             }
-            if (current_ctx_->contains_local(decl->id().name())) {
+            if (orig->contains_local(decl->id().name()) ||
+                decl_ctx->contains_local(decl->id().name())) {
                 error(decl->loc, "Duplicate variable " + decl->id().name());
             }
             check_annotation_sizes(decl->type());
-            current_ctx_->insert(decl->id().name(), dt);
+            decl_ctx->insert(decl->id().name(), dt);
         } else if (auto *idlv = dynamic_cast<IdLvalNode *>(lhs[i].get())) {
             if (idlv->id().name() == "_")
                 continue;
@@ -803,6 +815,7 @@ void TypeChecker::visit(AssignmentNode &node) {
             }
         }
     }
+    current_ctx_ = decl_ctx;
     stmt_result_ = Type::make_unit();
 }
 
