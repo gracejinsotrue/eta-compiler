@@ -1,1 +1,1 @@
-2:1 error: Could not find interface file testlib.eti
+3:3 error: Parameter libfn shadows existing name

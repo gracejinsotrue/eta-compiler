@@ -1,0 +1,10 @@
+
+pair() :int, int {
+    return 4, 4
+}
+
+func() {
+    a:int[]
+    x:int[]
+    num :int, num = pair()
+}

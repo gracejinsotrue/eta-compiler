@@ -44,6 +44,7 @@ etac ("Test --typecheck") "-libpath $(testpath) --typecheck" {
     an_empty.eta;
     array-access-2.eta;
     array-access-3.eta;
+    array-access-4.eta;
     array-access.eta;
     array-mixed-types.eta;
     bad_body.eta;
@@ -54,6 +55,7 @@ etac ("Test --typecheck") "-libpath $(testpath) --typecheck" {
     bool1.eta;
     bool2.eta;
     bool3.eta;
+    c.eta;
     decl_def.eta;
     double-x-two.eta;
     double-x.eta;
@@ -97,6 +99,7 @@ etac ("Test --typecheck") "-libpath $(testpath) --typecheck" {
     kitchen_sink.eta;
     length-non-array.eta;
     multi-assign.eta;
+    multi-assign-illegal.eta;
     multidimensional-array.eta;
     multiple_decl_src.eta;
     nested_func.eta;

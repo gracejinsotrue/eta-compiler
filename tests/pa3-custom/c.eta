@@ -1,0 +1,6 @@
+use C
+use C2
+
+c() {
+    // c has been declared multiple trailing_comma_test
+}
