@@ -1,9 +1,0 @@
-foo() :int{
-    foo()
-    
-    {
-        x : int = 3;
-    }
-
-    return 3;
-}

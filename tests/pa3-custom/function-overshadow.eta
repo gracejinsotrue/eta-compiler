@@ -1,0 +1,5 @@
+x:int
+
+f(x:int) {
+    y:int = 3
+}

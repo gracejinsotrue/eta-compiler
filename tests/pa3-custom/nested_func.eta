@@ -1,0 +1,7 @@
+foo(){
+    foo() { // Procedure call, then block lol
+        x : int = 3;
+    }
+
+    return;
+}

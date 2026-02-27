@@ -1,0 +1,4 @@
+foo() {
+    x:int
+    if (true) { x:int = 0 }
+}

@@ -1,0 +1,9 @@
+
+
+f () : int {
+    return 4;
+}
+
+func() {
+    x:int, y:int, z:int = 3, f(), 5;
+}

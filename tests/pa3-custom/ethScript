@@ -39,13 +39,27 @@ etac ("Test --help") "--help" {
 }
 
 etac ("Test --typecheck") "-libpath $(testpath) --typecheck" { 
+    ack.eta;
     add-chars.eta;
+    an_empty.eta;
+    array-access-2.eta;
+    array-access-3.eta;
+    array-access.eta;
     array-mixed-types.eta;
+    bad_body.eta;
+    bad_vardecl.eta;
+    bad_vardef.eta;
+    block-inner-block-error.eta;
+    block-inner-inner-block-error.eta;
     bool1.eta;
     bool2.eta;
     bool3.eta;
+    decl_def.eta;
+    double-x-two.eta;
+    double-x.eta;
     duplicate_variable.eta;
     duplicate_variable_2.eta;
+    else-duplicate.eta;
     empty-array-2d-adding-lit.eta;
     empty-array-2d-literal-error.eta;
     empty-array-2d-literal.eta;
@@ -53,7 +67,13 @@ etac ("Test --typecheck") "-libpath $(testpath) --typecheck" {
     empty-array-function.eta;
     empty_arr.eta;
     empty_arr_3d.eta;
+    ex01.eta;
+    function-call-premature.eta;
+    function-overshadow.eta;
     function-wrong-parameter.eta;
+    function-wrong-return.eta;
+    global-re-declare.eta;
+    if-duplicate.eta;
     if-guard-bool.eta;
     int-max-one-over.eta;
     int-max.eta;
@@ -61,15 +81,35 @@ etac ("Test --typecheck") "-libpath $(testpath) --typecheck" {
     int-min.eta;
     invalid_global_init.eta;
     length-non-array.eta;
+    multi-assign.eta;
+    multidimensional-array.eta;
+    multiple_decl_src.eta;
+    nested_func.eta;
+    nonexistent_eti.eta;
     operand-not-bool.eta;
+    premature-var.eta;
+    primes.eta;
+    print.eta;
     proc-ret-value.eta;
+    procedure-no-return.eta;
+    procedure-return.eta;
+    procedure-wrong-return.eta;
+    procedure1.eta;
+    procedure2.eta;
+    procedure3.eta;
+    re-assign.eta;
+    re-declare.eta;
+    redecl_conflict.eta;
+    redefine-length.eta;
     return-value-proc.eta;
     same_param.eta;
+    sig_mismatch.eta;
     single_body_scope.eta;
     single_body_scope_2.eta;
     sixseven.eta;
     subscript-non-array.eta;
     valid-simple.eta;
+    while-duplicate.eta;
     while-guard-bool.eta;
     wrong-args-count.eta;
 }
