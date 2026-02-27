@@ -659,8 +659,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                 // `_ = proc()` (0 returns) and `_ = multi()` (2+ returns)
                 // are correctly rejected.
                 if (ret_elems->size() != 1) {
-                    error(call->loc,
-                          "Mismatched number of values");
+                    error(call->loc, "Mismatched number of values");
                 }
                 if (idlv->id().name() == "_") {
                     stmt_result_ = Type::make_unit();
@@ -833,8 +832,7 @@ void TypeChecker::visit(CallStmtNode &node) {
     auto ret_elems = ret->elements();
     assert(ret_elems);
     if (!ret_elems->empty()) {
-        error(call.id().loc,
-              call.id().name() + " is not a procedure");
+        error(call.id().loc, call.id().name() + " is not a procedure");
     }
 
     auto &args = call.args();
@@ -888,18 +886,17 @@ void TypeChecker::visit(GlobalDeclNode &node) {
 
 void TypeChecker::visit(UseNode &node) {
     auto eti_name = node.id().name();
-
-    try{
-        eta::InterfaceNode* inode = eta::LibCache::get_instance().load(eti_name + ".eti");
+    try {
+        eta::InterfaceNode *inode =
+            eta::LibCache::get_instance().load(eti_name + ".eti");
         in_interface_ = true;
         current_eti_ = eti_name;
         inode->accept(*this);
-
         current_eti_.clear();
         in_interface_ = false;
         current_ctx_ = interface_ctx_->make_child();
-    } catch (const FileNotFoundError& e){
-        throw FileNotFoundError("Importing failed in " + node.loc.to_string() + ": "+ e.what());
+    } catch (const FileNotFoundError &e) {
+        error(node.loc, "Could not find interface file " + eti_name + ".eti");
     }
 }
 
@@ -968,8 +965,9 @@ void TypeChecker::visit(MethodDeclNode &node) {
     // in another eti file with a different signature), then throw an error
     if (exists && !fn_type.equals(*interface_ctx_->lookup(name))) [[unlikely]] {
         error(node.loc,
-              std::format("Redeclaration of {} in {}.eti with different function type",
-                          node.id().name(), current_eti_));
+              std::format(
+                  "Redeclaration of {} in {}.eti with different function type",
+                  node.id().name(), current_eti_));
     }
 
     // otherwise, we add it to the interface context if its not there
@@ -983,7 +981,7 @@ void TypeChecker::visit(InterfaceNode &node) {
 }
 
 // =====================================================================
-// Program-level checking 
+// Program-level checking
 //
 // Three phases:
 //   1. Process `use` declarations to load interface (.eti) signatures.
