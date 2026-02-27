@@ -1,0 +1,22 @@
+hello() : int[] {
+    x : int = bye(hello()) + hello()[bye(hello())];
+    y : int[] = {x}
+    return y;
+}
+
+bye(x:int[]) : int{
+    x = hello();
+    return x[hello()[1]];
+}
+
+a(){
+    b()
+}
+
+b(){
+    c()
+}
+
+c(){
+    a()
+}
