@@ -691,6 +691,7 @@ void TypeChecker::visit(MethodDeclNode &node) {
     node.type = std::move(fn_type);
     // otherwise, we add it to the interface context if its not there
     interface_ctx_->insert(name, node.type.get());
+    interface_origins_[name] = current_eti_;
 }
 
 void TypeChecker::visit(InterfaceNode &node) {
@@ -725,7 +726,7 @@ void TypeChecker::visit(ProgramNode &node) {
                 error(fn->id().loc,
                       std::format("Function does not match definition defined "
                                   "in {}",
-                                  fn->id().loc.get_filename()));
+                                  interface_origins_[fn->id().name()]));
             }
             fn->type = std::move(fn_type);
             current_ctx_->insert(fn->id().name(), fn->type.get());

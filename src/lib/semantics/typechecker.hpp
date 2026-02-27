@@ -26,6 +26,7 @@ class TypeChecker : public ASTVisitor {
     std::unique_ptr<Context> write_ctx_ = nullptr;
     Context *current_ctx_;
 
+    std::unordered_map<std::string, std::string> interface_origins_;
     std::vector<IType *> current_return_types_;
     bool in_function_ = false;
     bool in_interface_ = false;
