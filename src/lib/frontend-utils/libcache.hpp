@@ -40,7 +40,10 @@ class LibCache {
         /**
          * Returns a pointer to the root of AST of the [filename] interface.
          * As a side-effect, dynamically allocates an AST at the heap and
-         * moves its ownership to this->cache_. 
+         * moves its ownership to this->cache_.
+         * 
+         * Throws FileNotFoundError when requested library file is not found.
+         * Throws std::runtime_error when input stream cannot be opened.
          */
         eta::InterfaceNode* load(const std::string& filename) {
             if (auto it = cache_.find(filename); it != cache_.end()) {
@@ -50,7 +53,7 @@ class LibCache {
             std::filesystem::path full_path = libpath_ / filename;
             
             if (!std::filesystem::exists(full_path) || !std::filesystem::is_regular_file(full_path)) {
-                throw std::runtime_error("Could not find file: " + filename);
+                throw FileNotFoundError("Could not find file " + full_path.string());
             }
 
             std::ifstream ifs{ full_path };

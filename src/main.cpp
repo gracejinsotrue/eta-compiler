@@ -82,6 +82,8 @@ void run(
         type_out << "Valid Eta Program";
         std::cout << "Valid Eta Program" << std::endl;
         return;
+    } catch (const FileNotFoundError& e) {
+        std::cerr << e.what() << std::endl;
     } catch (const LexicalError& e){
         eta::location_t loc = e.get_loc();
         parse_out << loc.start.line << ":" <<loc.start.column << " error: " << e.get_msg() << std::endl;

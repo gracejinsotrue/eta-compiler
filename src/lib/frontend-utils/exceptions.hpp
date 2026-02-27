@@ -64,3 +64,9 @@ private:
         return oss.str();
     }
 };
+
+class FileNotFoundError : public std::runtime_error { //Todo: won't need other than for test harness
+public:
+    FileNotFoundError(const std::string& msg)
+        : std::runtime_error(msg) {}
+};

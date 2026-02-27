@@ -889,14 +889,18 @@ void TypeChecker::visit(GlobalDeclNode &node) {
 void TypeChecker::visit(UseNode &node) {
     auto eti_name = node.id().name();
 
-    eta::InterfaceNode* inode = eta::LibCache::get_instance().load(eti_name + ".eti");
-    in_interface_ = true;
-    current_eti_ = eti_name;
-    inode->accept(*this);
+    try{
+        eta::InterfaceNode* inode = eta::LibCache::get_instance().load(eti_name + ".eti");
+        in_interface_ = true;
+        current_eti_ = eti_name;
+        inode->accept(*this);
 
-    current_eti_.clear();
-    in_interface_ = false;
-    current_ctx_ = interface_ctx_->make_child();
+        current_eti_.clear();
+        in_interface_ = false;
+        current_ctx_ = interface_ctx_->make_child();
+    } catch (const FileNotFoundError& e){
+        throw FileNotFoundError("Importing failed in " + node.loc.to_string() + ": "+ e.what());
+    }
 }
 
 // Type-check a function/procedure definition (second pass). Opens a child
