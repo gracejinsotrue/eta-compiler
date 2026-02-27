@@ -1,0 +1,2 @@
+use bad_body
+main(args: int[][]) {}

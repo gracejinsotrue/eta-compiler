@@ -1,0 +1,2 @@
+use bad_vardecl
+main(args: int[][]) {}

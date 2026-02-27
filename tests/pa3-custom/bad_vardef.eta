@@ -1,0 +1,2 @@
+use bad_vardef
+main(args: int[][]) {}
