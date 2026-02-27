@@ -25,6 +25,7 @@ class Context {
     bool contains_local(const std::string &symbol) const;
     // Add a new symbol->type mapping
     void insert(const std::string &symbol, IType *type);
+    void merge(std::unique_ptr<Context> other);
 
     // Adds a child to this Context
     Context *make_child();

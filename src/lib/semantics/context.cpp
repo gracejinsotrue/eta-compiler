@@ -32,4 +32,10 @@ void Context::insert(const std::string &symbol, IType *type) {
     table.insert_or_assign(symbol, type);
 }
 
+void Context::merge(std::unique_ptr<Context> other) {
+    for (auto &pair : other->table) {
+        insert(pair.first, pair.second);
+    }
+}
+
 } // namespace eta

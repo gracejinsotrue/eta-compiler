@@ -16,10 +16,19 @@
 
 namespace eta {
 
+// clang-format off
+template <typename T>
+concept FunctionalNode = requires(T t) {
+    { t.params() } -> std::same_as<std::vector<std::unique_ptr<DeclNode>> &>;
+    { t.ret_annotations() } -> std::same_as<std::vector<std::unique_ptr<AnnotationNode>> &>;
+};
+// clang-format on
+
 class TypeChecker : public ASTVisitor {
   private:
     std::unique_ptr<Context> root_ctx_;
     std::unique_ptr<Context> interface_ctx_;
+    std::unique_ptr<Context> write_ctx_ = nullptr;
     Context *current_ctx_;
 
     // Type result_;
@@ -35,6 +44,9 @@ class TypeChecker : public ASTVisitor {
     Function *check_fn_call(FunctionCallNode *call_node);
     [[noreturn]] void error(const location_t &loc, const std::string &msg);
     // [[nodiscard]] Context *context();
+    template <FunctionalNode T>
+    inline std::unique_ptr<Function> build_fn_type(T &fnode);
+    bool check_assignment(ASTNode *node, IType *expect_t);
 
   public:
     TypeChecker()
