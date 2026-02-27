@@ -1,6 +1,7 @@
 #include "type.hpp"
 #include <cassert>
 #include <format>
+#include <iostream>
 #include <memory>
 #include <sstream>
 
@@ -16,6 +17,11 @@ std::string join(const std::vector<std::unique_ptr<eta::IType>> *types,
     return os.str();
 }
 namespace eta {
+
+#define ANY_OR(expr) dynamic_cast<const Any *>(&other) != nullptr || expr
+
+// default IType implementations
+std::unique_ptr<IType> IType::unify(const IType &other) const { return clone(); }
 
 // Unit
 std::string Unit::to_string() const { return "unit"; }
@@ -36,7 +42,7 @@ std::unique_ptr<IType> Void::clone() const { return Void::make(); }
 // Int
 std::string Int::to_string() const { return "int"; }
 bool Int::equals(const IType &other) const {
-    return dynamic_cast<const Int *>(&other) != nullptr;
+    return ANY_OR(dynamic_cast<const Int *>(&other) != nullptr);
 }
 std::unique_ptr<Int> Int::make() { return std::make_unique<Int>(); }
 std::unique_ptr<IType> Int::clone() const { return Int::make(); }
@@ -44,7 +50,7 @@ std::unique_ptr<IType> Int::clone() const { return Int::make(); }
 // Bool
 std::string Bool::to_string() const { return "bool"; }
 bool Bool::equals(const IType &other) const {
-    return dynamic_cast<const Bool *>(&other) != nullptr;
+    return ANY_OR(dynamic_cast<const Bool *>(&other) != nullptr);
 }
 std::unique_ptr<Bool> Bool::make() { return std::make_unique<Bool>(); }
 std::unique_ptr<IType> Bool::clone() const { return Bool::make(); }
@@ -68,6 +74,24 @@ std::unique_ptr<Array> Array::make(std::unique_ptr<IType> element_type) {
 std::unique_ptr<IType> Array::clone() const {
     return Array::make(element_type_->clone());
 }
+std::unique_ptr<IType> Array::unify(const IType &other) const {
+    if (const Array *rhs = dynamic_cast<const Array *>(&other)) {
+        return Array::make(element_type_->unify(*rhs->element_type_));
+    }
+    return clone();
+}
+
+// Any (special, not a "real" type)
+std::string Any::to_string() const { return "any"; }
+bool Any::equals(const IType &other) const {
+    if (dynamic_cast<const Array *>(&other) == nullptr) {
+        return true;
+    }
+    return false;
+}
+std::unique_ptr<Any> Any::make() { return std::make_unique<Any>(); }
+std::unique_ptr<IType> Any::clone() const { return Any::make(); }
+std::unique_ptr<IType> Any::unify(const IType &other) const { return other.clone(); }
 
 // Tuple
 Tuple::Tuple(std::vector<std::unique_ptr<IType>> element_types)
@@ -116,15 +140,15 @@ std::unique_ptr<IType> Tuple::clone() const {
 //     return false;
 // }
 
-// // Prioritize concrete type over Any, and resolve array element types recursively
-// Type Type::resolve_compatible(const Type &t1, const Type &t2) {
+// // Prioritize concrete type over Any, and resolve array element types
+// recursively Type Type::resolve_compatible(const Type &t1, const Type &t2) {
 //     if (t1.kind == TypeKind::Any)
 //         return t2;
 //     if (t2.kind == TypeKind::Any)
 //         return t1;
 //     if (t1.kind == TypeKind::Array && t2.kind == TypeKind::Array) {
-//         Type resolved_elem = resolve_compatible(t1.children[0], t2.children[0]);
-//         return Type::make_array(resolved_elem);
+//         Type resolved_elem = resolve_compatible(t1.children[0],
+//         t2.children[0]); return Type::make_array(resolved_elem);
 //     }
 //     return t1;
 // }
@@ -155,8 +179,12 @@ bool Function::equals(const IType &other) const {
 const std::vector<std::unique_ptr<IType>> *Function::param_types() const {
     return &param_types_;
 }
-const Tuple *Function::return_type() const {
-    return reinterpret_cast<Tuple *>(return_type_.get());
+const IType *Function::return_type() const {
+    Tuple *raw_retval = reinterpret_cast<Tuple *>(return_type_.get());
+    if (raw_retval->element_types()->size() == 1) {
+        return raw_retval->element_types()->at(0).get();
+    }
+    return raw_retval;
 }
 std::unique_ptr<Function>
 Function::make(std::vector<std::unique_ptr<IType>> param_types,

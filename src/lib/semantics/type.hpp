@@ -14,6 +14,7 @@ class IType {
     virtual std::string to_string() const = 0;
     virtual bool equals(const IType &other) const = 0;
     virtual std::unique_ptr<IType> clone() const = 0;
+    virtual std::unique_ptr<IType> unify(const IType &other) const;
 };
 
 class Unit : public IType {
@@ -61,6 +62,7 @@ class Array : public IType {
     std::string to_string() const override;
     bool equals(const IType &other) const override;
     std::unique_ptr<IType> clone() const override;
+    std::unique_ptr<IType> unify(const IType &other) const override;
 
     const IType *element_type() const;
 
@@ -68,6 +70,16 @@ class Array : public IType {
     // static Type resolve_compatible(const Type &t1, const Type &t2);
 
     static std::unique_ptr<Array> make(std::unique_ptr<IType> element_type);
+};
+
+class Any : public IType {
+  public:
+    std::string to_string() const override;
+    bool equals(const IType &other) const override;
+    std::unique_ptr<IType> clone() const override;
+    std::unique_ptr<IType> unify(const IType &other) const override;
+
+    static std::unique_ptr<Any> make();
 };
 
 class Tuple : public IType {
@@ -99,7 +111,7 @@ class Function : public IType {
     std::unique_ptr<IType> clone() const override;
 
     const std::vector<std::unique_ptr<IType>> *param_types() const;
-    const Tuple *return_type() const;
+    const IType *return_type() const;
 
     static std::unique_ptr<Function>
     make(std::vector<std::unique_ptr<IType>> param_types,

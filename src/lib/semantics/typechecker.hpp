@@ -46,7 +46,7 @@ class TypeChecker : public ASTVisitor {
     // [[nodiscard]] Context *context();
     template <FunctionalNode T>
     inline std::unique_ptr<Function> build_fn_type(T &fnode);
-    bool check_assignment(ASTNode *node, IType *expect_t);
+    bool check_assignment(ASTNode *node, const IType *expect_t);
 
   public:
     TypeChecker()
