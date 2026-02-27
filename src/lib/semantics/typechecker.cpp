@@ -1,5 +1,7 @@
 #include "typechecker.hpp"
 #include "ast.hpp"
+#include "exceptions.hpp"
+#include "libcache.hpp"
 #include <cassert>
 #include <cstdint>
 #include <format>

@@ -1,5 +1,6 @@
 #ifndef __SEMA_TYPE_HPP__
 #define __SEMA_TYPE_HPP__
+
 #include <memory>
 #include <string>
 #include <vector>

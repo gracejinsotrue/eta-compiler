@@ -4,14 +4,9 @@
 #include "ast.hpp"
 #include "ast_visitor.hpp"
 #include "context.hpp"
-#include "exceptions.hpp"
-#include "libcache.hpp"
 #include "location_t.hpp"
-#include <functional>
 #include <memory>
-#include <stdexcept>
 #include <string>
-#include <variant>
 #include <vector>
 
 namespace eta {
