@@ -110,9 +110,8 @@ void TypeChecker::visit(BinaryExprNode &node) {
         } else {
             error(node.right().loc,
                   std::format("Operands of {} must be the same type (int, "
-                              "bool, or array) (got {}, {})",
-                              binop_tostring(node.op()), lt->to_string(),
-                              rt->to_string()));
+                              "bool, or array)",
+                              binop_tostring(node.op())));
         }
         return;
     }
