@@ -1,4 +1,6 @@
 use A
-use B
+use A
 
-func();
+a() {
+    
+}
