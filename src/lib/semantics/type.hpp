@@ -12,8 +12,12 @@ class IType {
 
     // Convert this type to a string
     virtual std::string to_string() const = 0;
+    // Check that this type is equivalent to type `other`
     virtual bool equals(const IType &other) const = 0;
+    // Clone this type, creating a new `unique_ptr` to it
     virtual std::unique_ptr<IType> clone() const = 0;
+    // Unify this type with another type, resolving `Any` to the first non-`Any`
+    // it encounters
     virtual std::unique_ptr<IType> unify(const IType &other) const;
 };
 
@@ -23,6 +27,7 @@ class Unit : public IType {
     bool equals(const IType &other) const override;
     std::unique_ptr<IType> clone() const override;
 
+    // Factory method for creating a new `unique_ptr` of a `Unit`
     static std::unique_ptr<Unit> make();
 };
 
@@ -32,6 +37,7 @@ class Void : public IType {
     bool equals(const IType &other) const override;
     std::unique_ptr<IType> clone() const override;
 
+    // Factory method for creating a new `unique_ptr` of a `Void`
     static std::unique_ptr<Void> make();
 };
 
@@ -41,6 +47,7 @@ class Int : public IType {
     bool equals(const IType &other) const override;
     std::unique_ptr<IType> clone() const override;
 
+    // Factory method for creating a new `unique_ptr` of an `Int`
     static std::unique_ptr<Int> make();
 };
 
@@ -50,6 +57,7 @@ class Bool : public IType {
     bool equals(const IType &other) const override;
     std::unique_ptr<IType> clone() const override;
 
+    // Factory method for creating a new `unique_ptr` of a `Bool`
     static std::unique_ptr<Bool> make();
 };
 
@@ -66,9 +74,7 @@ class Array : public IType {
 
     const IType *element_type() const;
 
-    // bool is_compatible(const Type &other) const;
-    // static Type resolve_compatible(const Type &t1, const Type &t2);
-
+    // Factory method for creating a new `unique_ptr` of an `Array`
     static std::unique_ptr<Array> make(std::unique_ptr<IType> element_type);
 };
 
@@ -79,6 +85,7 @@ class Any : public IType {
     std::unique_ptr<IType> clone() const override;
     std::unique_ptr<IType> unify(const IType &other) const override;
 
+    // Factory method for creating a new `unique_ptr` of an `Any`
     static std::unique_ptr<Any> make();
 };
 
@@ -94,6 +101,7 @@ class Tuple : public IType {
 
     const std::vector<std::unique_ptr<IType>> *element_types() const;
 
+    // Factory method for creating a new `unique_ptr` of a `Tuple`
     static std::unique_ptr<Tuple>
     make(std::vector<std::unique_ptr<IType>> element_types);
 };
@@ -113,6 +121,7 @@ class Function : public IType {
     const std::vector<std::unique_ptr<IType>> *param_types() const;
     const IType *return_type() const;
 
+    // Factory method for creating a new `unique_ptr` of a `Function`
     static std::unique_ptr<Function>
     make(std::vector<std::unique_ptr<IType>> param_types,
          std::unique_ptr<IType> return_type);
