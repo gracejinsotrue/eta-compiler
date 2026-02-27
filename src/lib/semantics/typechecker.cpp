@@ -724,7 +724,7 @@ void TypeChecker::visit(ProgramNode &node) {
             if (itype != nullptr && !fn_type->equals(*itype)) {
                 error(fn->id().loc,
                       std::format("Function does not match definition defined "
-                                  "in {}.eti",
+                                  "in {}",
                                   fn->id().loc.get_filename()));
             }
             fn->type = std::move(fn_type);
