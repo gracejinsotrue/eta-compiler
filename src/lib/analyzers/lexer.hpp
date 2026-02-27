@@ -37,13 +37,12 @@ private:
     int start_column_ = 1;
     int end_line_ = 1;
     int end_column_ = 1;
-    bool dump = false;
+    const bool dump;
 
     /** If true, next yylex() returns ETA_START or ETI_START as the first token. */
     bool first_token_ = true;
-    FileKind file_kind_;
-    uint16_t file_id_;
-    bool is_eta_;
+    const FileKind file_kind_;
+    const uint16_t file_id_;
 
     std::string display_text_; //used for test cases
 
@@ -59,8 +58,7 @@ public:
         : yy_eta_FlexLexer(&in, &out),
           dump(dump),
           file_kind_((is_eta) ? FileKind::ETA_FILE : FileKind::ETI_FILE),
-          file_id_(file_id),
-          is_eta_(is_eta)
+          file_id_(file_id)
     {
         yy_eta_FlexLexer::set_debug(debug);
     }

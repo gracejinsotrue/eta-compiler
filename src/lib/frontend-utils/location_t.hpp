@@ -31,23 +31,21 @@ namespace eta {
      */
     class location_t {
     private:
-        inline static std::unordered_map<uint16_t, std::string> source_files;
-        inline static std::unordered_map<uint16_t, std::string> lib_files;
-        inline static uint16_t next_file_id = 0;
+        inline static std::unordered_map<uint16_t, std::string> filemap;
+        inline static uint16_t next_file_id = 1;
 
     public:
-        bool is_eta = true;
         uint16_t file_id = 0;
         position_t start;
         position_t end;
 
         location_t () = default;
 
-        location_t(bool is_eta, uint16_t file_id, position_t start, position_t end):
-            is_eta(is_eta), file_id(file_id), start(start), end(end) {}
+        location_t(uint16_t file_id, position_t start, position_t end):
+            file_id(file_id), start(start), end(end) {}
 
-        location_t(bool is_eta, uint16_t file_id, int a, int b, int c, int d):
-            is_eta(is_eta), file_id(file_id), start({a,b}), end({c,d}) {}
+        location_t(uint16_t file_id, int a, int b, int c, int d):
+            file_id(file_id), start({a,b}), end({c,d}) {}
 
 
         bool equals(const location_t& other) const {
@@ -67,26 +65,18 @@ namespace eta {
         }
 
         std::string get_filename() const {
+            if(file_id == 0) throw std::runtime_error("A location object had file_id of 0");
             try {
-                if(is_eta){
-                    if(source_files.empty()) throw std::runtime_error{"File map is empty"};
-                    return source_files.at(file_id);
-                } else {
-                    if(lib_files.empty()) throw std::runtime_error{"No library files found"};
-                    return lib_files.at(file_id);
-                }
+                return filemap.at(file_id);
             } catch (const std::out_of_range& e) {
-                // This will print the exact ID that broke your code to the terminal
-                std::cerr << "CRASH: Tried to look up missing file_id: " << file_id 
-                          << " (is_eta: " << is_eta << ")\n";
-                throw; // Rethrow to let it crash as it normally would
-            }
+                std::cerr << "CRASH: Tried to look up missing file_id: " << file_id;
+                throw;
+            };
         }
 
-        static uint16_t register_file(std::string name, bool is_eta){
+        static uint16_t register_file(std::string name){
             uint16_t id = next_file_id;
-            if(is_eta) { source_files.emplace(id, name); }
-            else { lib_files.emplace(id, name); }
+            filemap.emplace(id, name);
             next_file_id++;
             return id;
         }
