@@ -30,8 +30,7 @@ The project is built with CMake.
 `cmake -B build`
 `cmake --build build`
 3. Change the execution permission for scripts
-`chmod +x ./etac-build`
-`chmod +x ./run-tests`
+    - `chmod +x ./etac-build`
 4. To run lexer on .eta files, execute the following
 `./build/etac --lex <source_files>`
 This generates output files `.lexed` with the same name as input files, under the root directory.
