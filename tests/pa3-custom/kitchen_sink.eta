@@ -4,6 +4,8 @@
 
 use io
 use conv
+use AB
+use BC
 
 // ----- Half of the lobal declarations with various initializers (others defined at very bottom) -----
 g_int: int = 42
@@ -47,20 +49,7 @@ triple(x: int): int, int, int { return x, x, x }
 // Return 4 values
 quadruple(x: int): int, int, int, int { return x, x, x, x}
 
-// Boolean function
-negate(b: bool): bool { return !b }
 
-// Array-returning function
-make_array(): int[] { return {1, 2, 3} }
-
-// Multi-dimensional array return
-make_2d(): int[][] { return {{1, 2}, {3, 4}} }
-
-// Function returning empty array (typed as any[], compatible with int[])
-make_empty_int(): int[] { return {} }
-
-// Function returning empty 2d array
-make_empty_2d(): int[][] { return {{}} }
 
 // ----- Recursive and mutually recursive functions -----
 
@@ -227,6 +216,8 @@ assignment_stress() {
     // Simple variable init
     x: int = 1
 
+    ab()
+
     // Re-assignment to existing variable
     x = 2
     x = x + 1
@@ -297,7 +288,7 @@ scoping_stress() {
     }
 
     // Deeply nested blocks
-    {{{{{ d: int = 42 }}}}}
+    {{{{{ d: int = 42;  ab() }}}}}
 
     // Variable declared in block is gone after block
     {
@@ -311,8 +302,10 @@ scoping_stress() {
 // Function where every path returns
 all_paths_return(x: int): int {
     if (x > 0) {
+        ab()
         return 1
     } else {
+        ab()
         return -1
     }
 }
@@ -323,6 +316,7 @@ nested_returns(a: bool, b: bool): int {
         if (b) {
             return 1
         } else {
+            ab()
             return 2
         }
     } else {
@@ -337,8 +331,10 @@ nested_returns(a: bool, b: bool): int {
 // Return from a while body (void propagation)
 return_in_while(): int {
     while (true) {
+        ab()
         return 42
     }
+    ab()
     return 4
 }
 
@@ -487,6 +483,33 @@ classify(x: int): int {
         h: int, _, x, arr[x]  = quadruple(10)
         return 3
     }
+}
+
+// This tests that an interface function declaration is available in different scopes
+using_interface() {
+    // ab() and bc() are declared from interface files
+
+    if true ab()
+    else ab()
+    
+    if true bc()
+    else bc()
+
+    if true {
+        bc()
+        ab()
+    }
+    else {
+        bc()
+        ab()
+    }
+
+    while true ab()
+    while true {
+        bc()
+        ab()
+    }
+    while true bc()
 }
 
 // ----- Trailing commas in array literals -----
@@ -640,3 +663,20 @@ g_unicode: int = '\x{41}'            // 'A' via unicode escape
 g_arr: int[]
 g_arr2: int[][]
 g_bool_arr: bool[]
+
+
+// ------ Some more functions! ------ //
+// Boolean function
+negate(b: bool): bool { return !b }
+
+// Array-returning function
+make_array(): int[] { return {1, 2, 3} }
+
+// Multi-dimensional array return
+make_2d(): int[][] { return {{1, 2}, {3, 4}} }
+
+// Function returning empty array (typed as any[], compatible with int[])
+make_empty_int(): int[] { return {} }
+
+// Function returning empty 2d array
+make_empty_2d(): int[][] { return {{}} }
