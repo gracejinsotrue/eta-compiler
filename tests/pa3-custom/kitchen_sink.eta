@@ -1,0 +1,642 @@
+// =====================================================================
+// kitchen_sink.eta — A valid Eta program exercising every edge case
+// =====================================================================
+
+use io
+use conv
+
+// ----- Half of the lobal declarations with various initializers (others defined at very bottom) -----
+g_int: int = 42
+g_neg: int = -9223372036854775808     // INT64_MIN: extreme negative bound
+g_max: int = 9223372036854775807      // INT64_MAX: extreme positive bound
+g_zero: int = 0
+g_bool_t: bool = true
+g_bool_f: bool = false
+g_char: int = 'A'
+
+
+// ----- Procedures (no return type) -----
+
+// Empty procedure — simplest possible function
+noop() {}
+
+// Procedure with a single param
+consume_int(x: int) {}
+
+// Procedure with many params
+consume_many(a: int, b: bool, c: int[], d: bool[], e: int[][]) {}
+
+// Procedure that calls other procedures
+chain() {
+    noop()
+    consume_int(42)
+    consume_many(1, true, {}, {}, {{}})
+}
+
+// ----- Functions (with return types) -----
+
+// Single return
+identity(x: int): int { return x }
+
+// Multiple return values
+swap(a: int, b: int): int, int { return b, a }
+
+// Return 3 values
+triple(x: int): int, int, int { return x, x, x }
+
+// Return 4 values
+quadruple(x: int): int, int, int, int { return x, x, x, x}
+
+// Boolean function
+negate(b: bool): bool { return !b }
+
+// Array-returning function
+make_array(): int[] { return {1, 2, 3} }
+
+// Multi-dimensional array return
+make_2d(): int[][] { return {{1, 2}, {3, 4}} }
+
+// Function returning empty array (typed as any[], compatible with int[])
+make_empty_int(): int[] { return {} }
+
+// Function returning empty 2d array
+make_empty_2d(): int[][] { return {{}} }
+
+// ----- Recursive and mutually recursive functions -----
+
+// Forward reference: even calls odd, which is defined later
+even(n: int): bool {
+    if (n == 0) {return true}
+    return odd(n - 1)
+}
+
+odd(n: int): bool {
+    if (n == 0) {return false}
+    return even(n - 1)
+}
+
+// Classic recursive function
+factorial(n: int): int {
+    if (n <= 1) {return 1}
+    return n * factorial(n - 1)
+}
+
+// ----- Arithmetic edge cases -----
+arithmetic_stress() {
+    // Basic arithmetic
+    a: int = 1 + 2
+    b: int = 10 - 3
+    c: int = 4 * 5
+    d: int = 20 / 4
+    e: int = 17 % 5
+
+    // High multiply
+    f: int = 100 *>> 200
+
+    // Unary minus on expressions
+    g: int = -(1 + 2)
+    h: int = -a
+    i: int = -(-a)
+
+    // Nested arithmetic
+    j: int = (1 + 2) * (3 - 4) / (5 % 3)
+
+    // INT64_MIN as expression: -(max+1) but via literal
+    k: int = -9223372036854775808
+
+    // INT64_MAX
+    l: int = 9223372036854775807
+
+    // Zero in all positions
+    m: int = 0 + 0
+    n: int = 0 * 999
+    o: int = 0 / 1
+    p: int = 0 % 7
+}
+
+// ----- Boolean expression edge cases -----
+boolean_stress() {
+    a: bool = true & false
+    b: bool = true | false
+    c: bool = !true
+    d: bool = !!true
+    e: bool = !!!false
+    f: bool = (true & false) | (true & true)
+    g: bool = !(true | false) & !(false & true)
+
+    // Comparisons produce bools
+    h: bool = 1 < 2
+    i: bool = 2 <= 2
+    j: bool = 3 > 2
+    k: bool = 3 >= 3
+    l: bool = 1 == 1
+    m: bool = 1 != 2
+
+    // Bool equality
+    n: bool = true == false
+    o: bool = true != false
+
+    // Nested comparisons in boolean context
+    p: bool = (1 < 2) & (3 > 1) | (5 == 5)
+}
+
+// ----- Array edge cases -----
+array_stress() {
+    // Empty arrays with various declared types
+    a: int[] = {}
+    b: bool[] = {}
+    c: int[][] = {{}}
+    d: bool[][] = {{}}
+    e: int[][][] = {{{}}}
+
+    // Empty nested arrays
+    f: int[][] = {{}}
+    g: int[][] = {{}, {}}
+    h: int[][] = {{}, {}, {}}
+    i: int[][][] = {{{}}}
+    j: int[][][] = {{{}}, {{}}}
+    k: int[][][] = {{{}, {}}, {{}}}
+
+    // Non-empty arrays
+    l: int[] = {1, 2, 3, 4, 5}
+    m: bool[] = {true, false, true}
+
+    // Array concatenation
+    n: int[] = {1, 2} + {3, 4}
+    o: int[] = {} + {1}
+    p: int[] = {1} + {}
+    q: int[] = {} + {}
+
+    // Multi-dim concatenation with empties
+    r: int[][] = {{1}} + {{}}
+    s: int[][] = {{}} + {{2}}
+    t: int[][] = {{}} + {{}}
+
+    // Array equality
+    u: bool = {1, 2} == {1, 2}
+    v: bool = {1} != {2}
+    w: bool = {} == {}
+    x: bool = {true} == {true}
+    y: bool = ({1} + {2}) == {1, 2}
+
+    // Length
+    z: int = length({1, 2, 3})
+    len2: int = length({})
+    len3: int = length("hello")
+    len4: int = length({{}, {}})
+
+    // Subscript
+    elem: int = {10, 20, 30}[0]
+    elem2: int = {10, 20, 30}[1 + 1]
+    row: int[] = {{1, 2}, {3, 4}}[0]
+    cell: int = {{1, 2}, {3, 4}}[0][1]
+}
+
+// ----- String and character edge cases -----
+string_stress() {
+    // Strings are int[]
+    s: int[] = "hello"
+    t: int[] = ""
+    u: int[] = "hello" + " " + "world"
+
+    // String concatenation with array literal
+    v: int[] = "ab" + {99}
+
+    // Characters are int
+    c: int = 'a'
+    d: int = '\n'
+    e: int = '\t'
+    f: int = '\\'
+    g: int = '\''
+    h: int = '\"'
+    i: int = '\0'
+    j: int = '\x{0}'
+    k: int = '\x{41}'
+    l: int = '\x{10FFFF}'  // max valid Unicode scalar
+
+    // Character arithmetic (chars are ints)
+    m: int = 'a' + 1
+    n: int = 'z' - 'a'
+    o: bool = 'a' < 'b'
+    p: bool = 'A' == 'A'
+    q: bool = 'a' != 'A'
+}
+
+// ----- Assignment edge cases -----
+assignment_stress() {
+    // Simple variable init
+    x: int = 1
+
+    // Re-assignment to existing variable
+    x = 2
+    x = x + 1
+
+    // Multi-assignment: swap
+    a: int = 10
+    b: int = 20
+    a, b = b, a
+
+    // Multi-assignment with function call
+    c: int, d: int = swap(1, 2)
+
+    // Multi-assign from triple
+    e: int, f: int, g: int = triple(7)
+
+    // Discard with _
+    _ = identity(5)
+
+    // Discard one of multi-return
+    h: int, _ = swap(1, 2)
+    _, i: int = swap(3, 4)
+
+    // Array element assignment
+    arr: int[] = {1, 2, 3}
+    arr[0] = 99
+    arr[length(arr) - 1] = 0
+
+    // Multi-dim array element assignment
+    mat: int[][] = {{1, 2}, {3, 4}}
+    mat[0] = {10, 20}
+    mat[0][1] = 42
+
+    // Assign from function call to array element
+    arr[0] = identity(7)
+
+    // Mixed declarations and assignments in multi-assign
+    j: int, k: int = 100, 200
+}
+
+// ----- Scoping edge cases -----
+scoping_stress() {
+    // Block scoping: inner block can see outer variables
+    x: int = 1
+    {
+        y: int = x + 1
+        {
+            z: int = y + x
+        }
+    }
+
+    // After block, outer variables still visible
+    a: int = x
+
+    // if-else branches get their own scopes
+    if (true) {
+        b: int = 1
+    } else {
+        b: int = 2   // same name OK — different branch scopes
+    }
+
+    // Nested if-else
+    if (true) {
+        if (false) {
+            c: int = 1
+        } else {
+            c: int = 2
+        }
+    }
+
+    // Deeply nested blocks
+    {{{{{ d: int = 42 }}}}}
+
+    // Variable declared in block is gone after block
+    {
+        e: int = 10
+    }
+    e: int = 20   // OK: previous 'e' is out of scope
+}
+
+// ----- Control flow edge cases -----
+
+// Function where every path returns
+all_paths_return(x: int): int {
+    if (x > 0) {
+        return 1
+    } else {
+        return -1
+    }
+}
+
+// Nested if-else all returning
+nested_returns(a: bool, b: bool): int {
+    if (a) {
+        if (b) {
+            return 1
+        } else {
+            return 2
+        }
+    } else {
+        if (b) {
+            return 3
+        } else {
+            return 4
+        }
+    }
+}
+
+// Return from a while body (void propagation)
+return_in_while(): int {
+    while (true) {
+        return 42
+    }
+    return 4
+}
+
+// If-else where both branches are void → whole if is void
+guaranteed_return(x: int): int {
+    y: int = x * 2
+    if (y > 0) {
+        return y
+    } else {
+        return -y
+    }
+    // return 4 would be illegal
+}
+
+// Procedure with explicit empty return
+explicit_return_proc() {
+    return
+}
+
+// Procedure with no return (implicit)
+implicit_return_proc() {
+    x: int = 42
+}
+
+// ----- While loops -----
+while_stress() {
+    i: int = 0
+    while (i < 10) {
+        i = i + 1
+    }
+
+    // While with complex condition
+    a: int = 100
+    b: int = 200
+    while (a > 0 & b > 0) {
+        a = a - 1
+        b = b - 2
+    }
+
+    // Nested while
+    x: int = 0
+    while (x < 5) {
+        y: int = 0
+        while (y < 5) {
+            y = y + 1
+        }
+        x = x + 1
+    }
+}
+
+// ----- Function call as expression in various positions -----
+call_expression_stress() {
+    // In arithmetic
+    a: int = identity(1) + identity(2)
+    b: int = identity(3) * identity(4)
+    c: int = -identity(5)
+
+    // In comparison
+    d: bool = identity(1) < identity(2)
+    e: bool = identity(1) == identity(1)
+
+    // In array literal
+    f: int[] = {identity(1), identity(2), identity(3)}
+
+    // In array subscript index
+    g: int[] = {10, 20, 30}
+    h: int = g[identity(0)]
+
+    // As function argument
+    i: int = identity(identity(identity(42)))
+
+    // In boolean expression
+    j: bool = negate(true) & negate(false)
+    k: bool = negate(negate(true))
+
+    // Function call result used in concatenation
+    l: int[] = make_array() + make_array()
+    m: int[] = make_empty_int() + {1, 2, 3}
+    n: int[] = {1, 2, 3} + make_empty_int()
+
+    // Length of function call result
+    o: int = length(make_array())
+    p: int = length("test")
+    q: int = length(make_empty_int())
+
+    // Subscript on function call result
+    r: int = make_array()[0]
+    s: int[] = make_2d()[0]
+    t: int = make_2d()[0][0]
+}
+
+// ----- Semicolons are optional -----
+semicolon_stress() {
+    x: int = 1;
+    y: int = 2
+    z: int = x + y;
+    noop();
+    noop()
+    consume_int(z);
+    consume_int(z)
+    return;
+}
+
+// ----- Mixed global/function ordering -----
+g_between: int = 99
+
+another_func(): int { return g_between }
+
+g_after: int = -1
+
+// ----- Functions using globals -----
+use_globals(): int {
+    a: int = g_int + g_neg + g_max + g_zero
+    b: bool = g_bool_t & g_bool_f
+    c: int = g_char
+    return a + c
+}
+
+// ----- Stress: deeply nested expressions -----
+deep_expr(): int {
+    return ((((((((1 + 2) * 3) - 4) / 1) % 100) + 50) * 2) - 1)
+}
+
+// ----- Stress: long chain of if-else -----
+classify(x: int): int {
+    arr :int[]
+    if (x < -100) {
+        h: int, _, x, arr[x]  = quadruple(10)
+        return -3
+    } else if (x < -10) {
+        h: int, _, x, arr[x]  = quadruple(10)
+        return -2
+    } else if (x < 0) {
+        h: int, _, x, arr[x]  = quadruple(10)
+        return -1
+    } else if (x == 0) {
+        h: int, _, x, arr[x]  = quadruple(10)
+        return 0
+    } else if (x < 10) {
+        h: int, _, x, arr[x]  = quadruple(10)
+        return 1
+    } else if (x < 100) {
+        h: int, _, x, arr[x]  = quadruple(10)
+        return 2
+    } else {
+        h: int, _, x, arr[x]  = quadruple(10)
+        return 3
+    }
+}
+
+// ----- Trailing commas in array literals -----
+trailing_comma_test() {
+    a: int[] = {1, 2, 3,}
+    b: int[][] = {{1,}, {2,},}
+}
+
+// ----- Block as statement -----
+block_as_statement() {
+    x: int = 1
+    {
+        y: int = 2
+    }
+    {
+        y: int = 3   // OK: previous y out of scope
+    }
+    {}                // empty block
+    {{}}              // nested empty blocks
+    {{{}}}
+}
+
+// ----- Reuse names across sibling scopes -----
+sibling_scopes() {
+    y : int;
+    {
+        y = 3
+        x: int = 1
+    }
+    {
+        y = 3
+        x: bool = true    // OK: different scope, different type even
+    }
+    {
+        y = 3
+        x: int[] = {1, 2}
+    }
+    {
+        y = 3
+        x: int[][] = {{}}
+    }
+}
+
+// ----- Array init with sized dimensions -----
+sized_arrays() {
+    a: int[10]
+    b: int[5][]
+    c: int[3][4]
+    d: bool[2]
+    e: bool[1][]
+    n: int = 7
+    f: int[n]
+    g: int[n + 1][]
+    h: int[identity(3)]
+}
+
+// ----- Multi-return used in all valid positions -----
+multi_return_stress() {
+    // Both captured
+    a: int, b: int = swap(1, 2)
+
+    // One discarded
+    c: int, _ = swap(3, 4)
+    _, d: int = swap(5, 6)
+
+    // All three captured from triple
+    e: int, f: int, g: int = triple(9)
+
+    // Two discarded from triple
+    h: int, _, _ = triple(10)
+    _, i: int, _ = triple(11)
+    _, _, j: int = triple(12)
+
+    // Existing variables in multi-assign with call
+    x: int = 0
+    y: int = 0
+    x, y = swap(100, 200)
+}
+
+// ----- Eta program entry point -----
+main(args: int[][]) {
+    // Use io library
+    print("Kitchen sink test: ")
+
+    // Use conv library
+    n: int, ok: bool = parseInt("42")
+    if (ok) {
+        s: int[] = unparseInt(n)
+        println(s)
+    }
+
+    // Call everything to make sure it all typechecks
+    noop()
+    consume_int(1)
+    consume_many(1, true, {}, {}, {{}})
+    chain()
+
+    r: int = identity(42)
+    a: int, b: int = swap(1, 2)
+    x: int, y: int, z: int = triple(7)
+    bl: bool = negate(false)
+    arr: int[] = make_array()
+    mat: int[][] = make_2d()
+    empty: int[] = make_empty_int()
+    empty2: int[][] = make_empty_2d()
+
+    ev: bool = even(4)
+    od: bool = odd(3)
+    fac: int = factorial(10)
+
+    arithmetic_stress()
+    boolean_stress()
+    array_stress()
+    string_stress()
+    assignment_stress()
+    scoping_stress()
+    while_stress()
+    call_expression_stress()
+    semicolon_stress()
+
+    rv: int = all_paths_return(1)
+    nr: int = nested_returns(true, false)
+    rw: int = return_in_while()
+    gr: int = guaranteed_return(5)
+    explicit_return_proc()
+    implicit_return_proc()
+
+    ug: int = use_globals()
+    de: int = deep_expr()
+    cl: int = classify(42)
+
+    trailing_comma_test()
+    block_as_statement()
+    sibling_scopes()
+    sized_arrays()
+    multi_return_stress()
+
+    af: int = another_func()
+
+    println("All edge cases passed type checking!")
+}
+
+
+
+// ----- Second half of the lobal declarations with various initializers (others defined at very top) -----
+g_newline: int = '\n'
+g_tab: int = '\t'
+g_backslash: int = '\\'
+g_null_char: int = '\0'
+g_unicode: int = '\x{41}'            // 'A' via unicode escape
+g_arr: int[]
+g_arr2: int[][]
+g_bool_arr: bool[]

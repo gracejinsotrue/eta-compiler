@@ -1,0 +1,6 @@
+use A
+
+
+main() {
+    if true {a:int;}
+}

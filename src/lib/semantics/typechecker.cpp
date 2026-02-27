@@ -927,8 +927,9 @@ void TypeChecker::visit(FunctionDefNode &node) {
     current_ctx_ = current_ctx_->make_child();
 
     for (auto &param : node.params()) {
-        if (outer->contains_local(param->id().name()) ||
-            current_ctx_->contains_local(param->id().name())) {
+        // Should be "contains" to check interface file
+        if (outer->contains(param->id().name()) ||
+            current_ctx_->contains(param->id().name())) {
             error(param->loc,
                   "Parameter " + param->id().name() + " shadows existing name");
         }
@@ -1031,7 +1032,9 @@ void TypeChecker::visit(ProgramNode &node) {
             }
             current_ctx_->insert(fn->id().name(), fn_type);
         } else if (auto *gd = dynamic_cast<GlobalDeclNode *>(decl.get())) {
-            if (current_ctx_->contains_local(gd->id().name())) {
+            // "contains" instead of "contains_local" to check against 
+            // interface file global function declarations
+            if (current_ctx_->contains(gd->id().name())) {
                 error(gd->id().loc, "Duplicate global " + gd->id().name());
             }
             Type gt = annotation_to_type(gd->annotation());

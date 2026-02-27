@@ -1,0 +1,5 @@
+use testeti
+
+//f : int // Invalid, function f already is declared in testeti
+f : int
+
