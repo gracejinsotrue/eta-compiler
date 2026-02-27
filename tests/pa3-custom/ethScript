@@ -60,6 +60,7 @@ etac ("Test --typecheck") "-libpath $(testpath) --typecheck" {
     duplicate_variable.eta;
     duplicate_variable_2.eta;
     else-duplicate.eta;
+    else-leak-scope.eta;
     empty-array-2d-adding-lit.eta;
     empty-array-2d-literal-error.eta;
     empty-array-2d-literal.eta;
@@ -70,16 +71,30 @@ etac ("Test --typecheck") "-libpath $(testpath) --typecheck" {
     ex01.eta;
     function-call-premature.eta;
     function-overshadow.eta;
+    function-param-use.eta;
     function-wrong-parameter.eta;
     function-wrong-return.eta;
     global-re-declare.eta;
+    global-variable-interface-conflict.eta;
     if-duplicate.eta;
+    if-else-scopes.eta;
     if-guard-bool.eta;
+    if-leak-scope.eta;
+    if-no-braces.eta;
+    if-return-illegal.eta;
     int-max-one-over.eta;
     int-max.eta;
     int-min-one-over.eta;
     int-min.eta;
+    interface-else-block-invalid.eta;
+    interface-else-invalid.eta;
+    interface-if-block-invalid.eta;
+    interface-if-invalid.eta;
+    interface-while-block-invalid.eta;
+    interface-while-invalid.eta;
+    interfaces.eta;
     invalid_global_init.eta;
+    kitchen_sink.eta;
     length-non-array.eta;
     multi-assign.eta;
     multidimensional-array.eta;
@@ -111,5 +126,6 @@ etac ("Test --typecheck") "-libpath $(testpath) --typecheck" {
     valid-simple.eta;
     while-duplicate.eta;
     while-guard-bool.eta;
+    while-no-braces.eta;
     wrong-args-count.eta;
 }

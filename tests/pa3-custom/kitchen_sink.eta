@@ -240,6 +240,10 @@ assignment_stress() {
     h: int, _ = swap(1, 2)
     _, i: int = swap(3, 4)
 
+    // Double discard — both sides are _
+    _, _ = swap(1, 2)
+    _, _ = 1, 2
+
     // Array element assignment
     arr: int[] = {1, 2, 3}
     arr[0] = 99
@@ -255,6 +259,187 @@ assignment_stress() {
 
     // Mixed declarations and assignments in multi-assign
     j: int, k: int = 100, 200
+
+    // f("hello")[0] used as lvalue (function call result subscripted then assigned)
+    make_2d()[0][0] = 42
+
+    // Subscript on array literal as expression (not lvalue)
+    sub1: int = {10, 20, 30}[0]
+    sub2: int = {}[0]
+}
+
+// ----- All permutations of LHS destination kinds in multi-assign -----
+// d ::= x:t (DeclNode) | x (IdLvalNode) | e1[e2] (SubscriptLvalNode) | _ (wildcard)
+lhs_permutation_stress() {
+    arr: int[] = {1, 2, 3}
+    v: int = 0
+
+    // Permutations of 2 LHS targets with expressions (not function calls)
+    // decl, decl
+    a: int, b: int = 1, 2
+    // decl, existing var
+    c: int, v = 3, 4
+    // decl, array subscript
+    d: int, arr[0] = 5, 6
+    // decl, wildcard
+    e: int, _ = 7, 8
+
+    // existing var, decl
+    v, f: int = 9, 10
+    // existing var, existing var
+    v, v = 11, 12
+    // existing var, array subscript
+    v, arr[0] = 13, 14
+    // existing var, wildcard
+    v, _ = 15, 16
+
+    // array subscript, decl
+    arr[0], g: int = 17, 18
+    // array subscript, existing var
+    arr[0], v = 19, 20
+    // array subscript, array subscript
+    arr[0], arr[1] = 21, 22
+    // array subscript, wildcard
+    arr[0], _ = 23, 24
+
+    // wildcard, decl
+    _, h: int = 25, 26
+    // wildcard, existing var
+    _, v = 27, 28
+    // wildcard, array subscript
+    _, arr[0] = 29, 30
+    // wildcard, wildcard
+    _, _ = 31, 32
+
+    // Same permutations but with MULTIASSIGNCALL (single function call RHS)
+    // decl, decl
+    i1: int, i2: int = swap(1, 2)
+    // decl, existing var
+    i3: int, v = swap(3, 4)
+    // decl, array subscript
+    i4: int, arr[0] = swap(5, 6)
+    // decl, wildcard
+    i5: int, _ = swap(7, 8)
+
+    // existing var, decl
+    v, i6: int = swap(9, 10)
+    // existing var, existing var
+    v, v = swap(11, 12)
+    // existing var, array subscript
+    v, arr[0] = swap(13, 14)
+    // existing var, wildcard
+    v, _ = swap(15, 16)
+
+    // array subscript, decl
+    arr[0], i7: int = swap(17, 18)
+    // array subscript, existing var
+    arr[0], v = swap(19, 20)
+    // array subscript, array subscript
+    arr[0], arr[1] = swap(21, 22)
+    // array subscript, wildcard
+    arr[0], _ = swap(23, 24)
+
+    // wildcard, decl
+    _, i8: int = swap(25, 26)
+    // wildcard, existing var
+    _, v = swap(27, 28)
+    // wildcard, array subscript
+    _, arr[0] = swap(29, 30)
+    // wildcard, wildcard
+    _, _ = swap(31, 32)
+
+    // 3-wide multi-assign mixing all destination kinds
+    j1: int, v, arr[0] = triple(1)
+    _, j2: int, arr[1] = triple(2)
+    arr[0], _, j3: int = triple(3)
+    v, arr[0], _ = triple(4)
+    _, _, _ = triple(5)
+
+    // 4-wide multi-assign
+    j4: int, v, arr[0], _ = quadruple(6)
+    _, _, _, j5: int = quadruple(7)
+}
+
+// ----- Procedure if/else return edge cases -----
+proc_if_return() {
+    if (true) {
+        return
+    } else {
+        return
+    }
+}
+
+proc_nested_if_return() {
+    if (true) {
+        if (false) {
+            return
+        } else {
+            return
+        }
+    } else {
+        return
+    }
+}
+
+// ----- Declarations in various statement contexts -----
+decl_in_contexts() {
+    // Declaration in if block
+    if (true) {
+        x: int = 1
+    }
+
+    // Declaration in else block
+    if (false) {
+        y: int = 1
+    } else {
+        z: int = 2
+    }
+
+    // Declaration in while block
+    while (false) {
+        w: int = 3
+    }
+
+    // Multi-assign in if block
+    if (true) {
+        a: int, b: int = 1, 2
+    }
+
+    // Multi-assign in else block
+    if (false) {
+        c: int = 0
+    } else {
+        d: int, e: int = swap(1, 2)
+    }
+
+    // Multi-assign in while block
+    while (false) {
+        f: int, g: int = 3, 4
+    }
+
+    // Sequence of statements after declarations in blocks
+    if (true) {
+        x: int = 1
+        y: int = x + 1
+        z: int = y + x
+    }
+
+    while (false) {
+        a: int = 10
+        b: int = a * 2
+        c: int = a + b
+    }
+
+    // Nested if inside while with declarations
+    while (false) {
+        if (true) {
+            p: int = 1
+            q: int = p
+        } else {
+            r: int = 2
+            s: int = r
+        }
+    }
 }
 
 // ----- Scoping edge cases -----
