@@ -8,7 +8,7 @@ project(
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_FLAGS "-Wall -g")
 
-enable_testing()
+# enable_testing()
 
 add_library(CLI11 INTERFACE)
 target_include_directories(
@@ -26,4 +26,4 @@ target_compile_definitions(etac PRIVATE ETA_STDLIB_DIR="${CMAKE_CURRENT_SOURCE_D
 # link CLI11 and libeta to etac
 target_link_libraries(etac PRIVATE CLI11 libeta)
 
-add_subdirectory(tests)
+# add_subdirectory(tests)

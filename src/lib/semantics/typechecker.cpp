@@ -141,9 +141,9 @@ void TypeChecker::visit(UnaryExprNode &node) {
                 static_cast<uint64_t>(INT64_MAX) + 1;
             if (num->value() > abs_int64_min)
                 error(num->loc, "Integer literal out of bounds");
-            node.type = Int::make();
-            return;
         }
+        node.type = Int::make();
+        return;
     }
 
     node.operand().accept(*this);
@@ -576,11 +576,11 @@ void TypeChecker::visit(GlobalDeclNode &node) {
     const bool dup_symbol = current_ctx_->contains_local(node.id().name());
     const std::string name = node.id().name();
 
-    node.annotation().accept(*this);
-    IType *t = node.annotation().type.get();
     if (dup_symbol) {
         error(node.loc, "Duplicate variable " + name);
     }
+    node.annotation().accept(*this);
+    IType *t = node.annotation().type.get();
     if (node.has_init_val()) {
         auto &init = node.init_val();
         init.accept(*this);
@@ -678,7 +678,7 @@ template <FunctionalNode T>
 void TypeChecker::visit(MethodDeclNode &node) {
     auto name = node.id().name();
     std::unique_ptr<Function> fn_type = build_fn_type(node);
-    const bool exists = interface_ctx_->contains_local(name);
+    const bool exists = interface_ctx_->contains(name);
     // if this is a non-matching redefinition of name (e.g. it was defined
     // in another eti file with a different signature), then throw an error
     if (exists && !fn_type->equals(*interface_ctx_->lookup(name)))
@@ -690,9 +690,7 @@ void TypeChecker::visit(MethodDeclNode &node) {
     }
     node.type = std::move(fn_type);
     // otherwise, we add it to the interface context if its not there
-    if (!exists) {
-        interface_ctx_->insert(name, node.type.get());
-    }
+    interface_ctx_->insert(name, node.type.get());
 }
 
 void TypeChecker::visit(InterfaceNode &node) {
@@ -724,11 +722,10 @@ void TypeChecker::visit(ProgramNode &node) {
             std::unique_ptr<Function> fn_type = build_fn_type(*fn);
             const auto itype = interface_ctx_->lookup(fn->id().name());
             if (itype != nullptr && !fn_type->equals(*itype)) {
-                error(
-                    fn->id().loc,
-                    std::format(
-                        "Function does not match definition defined in {}.eti",
-                        fn->id().loc.get_filename()));
+                error(fn->id().loc,
+                      std::format("Function does not match definition defined "
+                                  "in {}.eti",
+                                  fn->id().loc.get_filename()));
             }
             fn->type = std::move(fn_type);
             current_ctx_->insert(fn->id().name(), fn->type.get());
@@ -739,7 +736,6 @@ void TypeChecker::visit(ProgramNode &node) {
                 error(gd->id().loc, "Duplicate global " + gd->id().name());
             }
             gd->accept(*this);
-            current_ctx_->insert(gd->id().name(), gd->annotation().type.get());
         }
     }
 
@@ -748,7 +744,6 @@ void TypeChecker::visit(ProgramNode &node) {
         if (auto *fn = dynamic_cast<FunctionDefNode *>(decl.get())) {
             fn->accept(*this);
         } else if (auto *gd = dynamic_cast<GlobalDeclNode *>(decl.get())) {
-            gd->accept(*this);
             if (gd->has_init_val()) {
                 IType *g_t = gd->annotation().type.get();
                 IType *i_t = gd->init_val().type.get();
