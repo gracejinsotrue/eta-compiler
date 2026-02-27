@@ -31,6 +31,7 @@ test-harness
 !eta-stdlib/*.eti
 !tests/**/*.eti
 !tests/**/*.eta
+!tests/pa3
 
 # scripts
 main.py
