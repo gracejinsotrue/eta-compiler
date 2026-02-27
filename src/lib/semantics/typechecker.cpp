@@ -3,7 +3,7 @@
 #include <cassert>
 #include <cstdint>
 #include <format>
-#include <variant>
+#include <memory>
 
 namespace eta {
 
@@ -15,184 +15,117 @@ void TypeChecker::error(const location_t &loc, const std::string &msg) {
     throw SemanticError(loc, msg);
 }
 
-[[nodiscard]] Context *TypeChecker::context() { return root_ctx_.get(); }
+// =========== Expression visitors ===========
 
-// Visit an expression node and return its type via result_.
-Type TypeChecker::check_expr(ASTNode &node) {
-    node.accept(*this);
-    return result_;
-}
-
-// Visit a statement node and return its statement-result type (unit or void)
-// via stmt_result_.
-Type TypeChecker::check_stmt(StmtNode &node) {
-    node.accept(*this);
-    return stmt_result_;
-}
-
-// Convert a type annotation AST node (int, bool, t[]) into a Type value.
-static inline Type annotation_to_type(AnnotationNode &ann) {
-    if (dynamic_cast<IntAnnotationNode *>(&ann)) {
-        return Type::make_int();
-    }
-    if (dynamic_cast<BoolAnnotationNode *>(&ann)) {
-        return Type::make_bool();
-    }
-    if (auto *arr = dynamic_cast<ArrayAnnotationNode *>(&ann)) {
-        Type inner = annotation_to_type(arr->inner_type());
-        return Type::make_array(inner);
-    }
-    assert(false && "Unknown annotation type");
-    return Type::make_int();
-}
-
-// Recursively walk array annotations and type-check any dimension-size
-// expressions (e.g. the `n` in `int[n][]`), ensuring they are int.
-void TypeChecker::check_annotation_sizes(AnnotationNode &ann) {
-    if (auto *arr = dynamic_cast<ArrayAnnotationNode *>(&ann)) {
-        if (arr->has_size()) {
-            Type sz = check_expr(arr->size());
-            if (!sz.equals(Type::make_int())) {
-                error(arr->size().loc, "Array size must be int");
-            }
-        }
-        check_annotation_sizes(arr->inner_type());
-    }
-}
-
-// =====================================================================
-// Expression visitors
-//
-// Each expression visitor sets result_ to the type of the expression.
-// =====================================================================
-
-// Bare integer literal: valid only if it fits in a signed 64-bit int
-// (i.e. <= INT64_MAX). The negated case (-literal) is handled specially
-// in visit(UnaryExprNode) to allow -2^63.
-void TypeChecker::visit(NumNode &node) {
-    if (node.value() > static_cast<uint64_t>(INT64_MAX)) {
-        error(node.loc, "Integer literal out of bounds");
-    }
-    result_ = Type::make_int();
-    node.type = &result_;
-}
-
-void TypeChecker::visit(BoolNode &node) {
-    result_ = Type::make_bool();
-    node.type = &result_;
-}
-
-void TypeChecker::visit(CharNode &node) {
-    result_ = Type::make_int();
-    node.type = &result_;
-}
-
-void TypeChecker::visit(StrNode &node) {
-    result_ = Type::make_array(Type::make_int());
-    node.type = &result_;
-}
+void TypeChecker::visit(NumNode &node) { node.type = Int::make(); }
+void TypeChecker::visit(BoolNode &node) { node.type = Bool::make(); }
+void TypeChecker::visit(CharNode &node) { node.type = Int::make(); }
+void TypeChecker::visit(StrNode &node) { node.type = Array::make(Int::make()); }
 
 void TypeChecker::visit(IdNode &node) {
     if (node.name() == "_") {
-        result_ = Type::make_unit();
+        node.type = Unit::make();
         return;
     }
-    Type *t = current_ctx_->lookup(node.name());
+    IType *t = current_ctx_->lookup(node.name());
     if (!t) {
         error(node.loc, "Name " + node.name() + " cannot be resolved");
     }
-    if (t->kind == TypeKind::Function) {
+    if (dynamic_cast<Function *>(t)) {
         error(node.loc, node.name() + " is not a variable");
     }
-    result_ = *t;
-    node.type = &result_;
+    node.type = t->clone();
 }
 
 void TypeChecker::visit(BinaryExprNode &node) {
-    Type lt = check_expr(node.left());
-    Type rt = check_expr(node.right());
+    node.left().accept(*this);
+    node.right().accept(*this);
+    IType *lt = node.left().type.get();
+    IType *rt = node.right().type.get();
 
+
+        //     } else if (lt.kind == TypeKind::Array && rt.kind == TypeKind::Array &&
+        //            lt.is_compatible(rt)) {
+        //     result_ = Type::resolve_compatible(lt, rt);
+        // } else {
     switch (node.op()) {
     case BinOp::PLUS: {
-        if (lt.equals(Type::make_int()) && rt.equals(Type::make_int())) {
-            result_ = Type::make_int();
-        } else if (lt.kind == TypeKind::Array && rt.kind == TypeKind::Array &&
-                   lt.is_compatible(rt)) {
-            result_ = Type::resolve_compatible(lt, rt);
+        if (lt->equals(*Int::make()) && rt->equals(*Int::make())) {
+            node.type = Int::make();
+        } else if (const auto *l = dynamic_cast<Array *>(lt);
+                   l && l->equals(*rt)) {
+            node.type = l->clone();
         } else {
-            if (lt.kind == TypeKind::Array || rt.kind == TypeKind::Array) {
-                if (!lt.is_compatible(rt)) {
-                    error(node.loc, "Cannot concatenate " + lt.to_string() +
-                                        " and " + rt.to_string());
+            if (dynamic_cast<Array *>(lt) || dynamic_cast<Array *>(rt)) {
+                if (!lt->equals(*rt)) {
+                    error(node.loc, "Cannot concatenate " + lt->to_string() +
+                                        " and " + rt->to_string());
                 }
             }
             error(node.loc, "Operands of + must be int or matching arrays");
         }
-        break;
+        return;
     }
     case BinOp::MINUS:
     case BinOp::TIMES:
     case BinOp::HIGH_MULT:
     case BinOp::DIV:
     case BinOp::MOD: {
-        if (!lt.equals(Type::make_int())) {
-            error(node.left().loc,
-                  "Operands of " + binop_tostring(node.op()) + " must be int");
-        }
-        if (!rt.equals(Type::make_int())) {
-            error(node.right().loc,
-                  "Operands of " + binop_tostring(node.op()) + " must be int");
-        }
-        result_ = Type::make_int();
-        break;
+        const std::string fail_with =
+            "Operands of " + binop_tostring(node.op()) + " must be int";
+        if (!lt->equals(*Int::make()))
+            error(node.left().loc, fail_with);
+        if (!rt->equals(*Int::make()))
+            error(node.right().loc, fail_with);
+        node.type = Int::make();
+        return;
     }
     case BinOp::LT:
     case BinOp::LEQ:
     case BinOp::GT:
     case BinOp::GEQ: {
-        if (!lt.equals(Type::make_int())) {
+        if (!lt->equals(*Int::make())) {
             error(node.left().loc,
                   "Operands of " + binop_tostring(node.op()) + " must be int");
         }
-        if (!rt.equals(Type::make_int())) {
+        if (!rt->equals(*Int::make())) {
             error(node.right().loc,
                   "Operands of " + binop_tostring(node.op()) + " must be int");
         }
-        result_ = Type::make_bool();
-        break;
+        node.type = Bool::make();
+        return;
     }
     case BinOp::EQ:
     case BinOp::NEQ: {
-        if (lt.equals(Type::make_int()) && rt.equals(Type::make_int())) {
-            result_ = Type::make_bool();
-        } else if (lt.equals(Type::make_bool()) &&
-                   rt.equals(Type::make_bool())) {
-            result_ = Type::make_bool();
-        } else if (lt.kind == TypeKind::Array && rt.kind == TypeKind::Array &&
-                   lt.is_compatible(rt)) {
-            result_ = Type::make_bool();
+            //     } else if (lt.kind == TypeKind::Array && rt.kind == TypeKind::Array &&
+            //        lt.is_compatible(rt)) {
+            // result_ = Type::make_bool();
+        if (lt->equals(*Int::make()) && rt->equals(*Int::make())) {
+            node.type = Bool::make();
+        } else if (lt->equals(*Bool::make()) && rt->equals(*Bool::make())) {
+            node.type = Bool::make();
+        } else if (const auto *l = dynamic_cast<Array *>(lt);
+                   l && lt->equals(*rt)) {
+            node.type = Bool::make();
         } else {
             error(node.right().loc,
                   "Operands of " + binop_tostring(node.op()) +
                       " must be the same type (int, bool, or array)");
         }
-        break;
+        return;
     }
     case BinOp::AND:
     case BinOp::OR: {
-        if (!lt.equals(Type::make_bool())) {
-            error(node.left().loc,
-                  "Operands of " + binop_tostring(node.op()) + " must be bool");
-        }
-        if (!rt.equals(Type::make_bool())) {
-            error(node.right().loc,
-                  "Operands of " + binop_tostring(node.op()) + " must be bool");
-        }
-        result_ = Type::make_bool();
-        break;
+        const std::string fail_with =
+            "Operands of " + binop_tostring(node.op()) + " must be bool";
+        if (!lt->equals(*Bool::make()))
+            error(node.left().loc, fail_with);
+        if (!rt->equals(*Bool::make()))
+            error(node.right().loc, fail_with);
+        node.type = Bool::make();
+        return;
     }
     }
-    node.type = &result_;
 }
 
 // Special-case: when the operand of UMINUS is a NumNode, we bypass the
@@ -201,42 +134,41 @@ void TypeChecker::visit(BinaryExprNode &node) {
 // -9223372036854775808 parse correctly as INT64_MIN while still rejecting
 // bare 9223372036854775808 and -9223372036854775809.
 void TypeChecker::visit(UnaryExprNode &node) {
-    if (node.op() == UnOp::UMINUS) {
-        if (auto *num = dynamic_cast<NumNode *>(&node.operand())) {
-            constexpr uint64_t abs_int64_min =
-                static_cast<uint64_t>(INT64_MAX) + 1;
-            if (num->value() > abs_int64_min) {
-                error(num->loc, "Integer literal out of bounds");
-            }
-            result_ = Type::make_int();
-            num->type = &result_;
-            node.type = &result_;
-            return;
-        }
-    }
-
-    Type t = check_expr(node.operand());
+    node.operand().accept(*this);
+    IType *t = node.operand().type.get();
+    //     if (node.op() == UnOp::UMINUS) {
+    //     if (auto *num = dynamic_cast<NumNode *>(&node.operand())) {
+    //         constexpr uint64_t abs_int64_min =
+    //             static_cast<uint64_t>(INT64_MAX) + 1;
+    //         if (num->value() > abs_int64_min) {
+    //             error(num->loc, "Integer literal out of bounds");
+    //         }
+    //         result_ = Type::make_int();
+    //         num->type = &result_;
+    //         node.type = &result_;
+    //         return;
+    //     }
+    // }
     switch (node.op()) {
     case UnOp::UMINUS:
-        if (!t.equals(Type::make_int())) {
+        if (!t->equals(*Int::make())) {
             error(node.operand().loc, "Operand of - must be int");
         }
-        result_ = Type::make_int();
-        break;
+        node.type = Int::make();
+        return;
     case UnOp::NOT:
-        if (!t.equals(Type::make_bool())) {
+        if (!t->equals(*Bool::make())) {
             error(node.operand().loc, "Operand of ! must be bool");
         }
-        result_ = Type::make_bool();
-        break;
+        node.type = Bool::make();
+        return;
     case UnOp::LENGTH:
-        if (t.kind != TypeKind::Array) {
+        if (dynamic_cast<Array *>(t) == nullptr) {
             error(node.operand().loc, "Operand of length must be an array");
         }
-        result_ = Type::make_int();
-        break;
+        node.type = Int::make();
+        return;
     }
-    node.type = &result_;
 }
 
 // Type-check a function call used as an *expression* (i.e. its return value
@@ -244,24 +176,15 @@ void TypeChecker::visit(UnaryExprNode &node) {
 // argument count and types, then sets result_ to the return type. For
 // single-return functions the result is unwrapped from the tuple.
 void TypeChecker::visit(FunctionCallNode &node) {
-    Type *ft = current_ctx_->lookup(node.id().name());
-    if (!ft) {
-        Type *it = interface_ctx_->lookup(node.id().name());
-        if (it != nullptr) {
-            ft = it;
-        } else {
-            error(node.id().loc,
-                  "Name " + node.id().name() + " cannot be resolved");
-        }
-    }
-    if (ft->kind != TypeKind::Function) {
+    IType *ft = current_ctx_->lookup(node.id().name());
+    if (!ft)
+        error(node.id().loc,
+              "Name " + node.id().name() + " cannot be resolved");
+    Function *f = dynamic_cast<Function *>(ft);
+    if (f == nullptr)
         error(node.id().loc, node.id().name() + " is not a function");
-    }
 
-    auto params = ft->params();
-    auto ret = ft->return_type();
-    assert(params && ret);
-
+    auto params = f->param_types();
     auto &args = node.args();
     if (args.size() != params->size()) {
         error(node.loc, "Expected " + std::to_string(params->size()) +
@@ -269,24 +192,21 @@ void TypeChecker::visit(FunctionCallNode &node) {
                             std::to_string(args.size()));
     }
 
+        //     Type at = check_expr(*args[i]);
+        // if (!at.is_compatible((*params)[i])) {
+        //     error(args[i]->loc, "Expected " + (*params)[i].to_string() +
+        //                             ", but found " + at.to_string());
+        // }
     for (size_t i = 0; i < args.size(); i++) {
-        Type at = check_expr(*args[i]);
-        if (!at.is_compatible((*params)[i])) {
-            error(args[i]->loc, "Expected " + (*params)[i].to_string() +
-                                    ", but found " + at.to_string());
-        }
+        ExprNode *a_node = args[i].get();
+        a_node->accept(*this);
+        IType *a_type = a_node->type.get();
+        if (!a_type->equals(*params->at(i)))
+            error(args[i]->loc, "Expected " + params->at(i)->to_string() +
+                                    ", but found " + a_type->to_string());
     }
 
-    auto ret_elements = ret->elements();
-    assert(ret_elements);
-    if (ret_elements->size() == 1) {
-        result_ = (*ret_elements)[0];
-    } else if (ret_elements->size() == 0) {
-        result_ = Type::make_tuple({});
-    } else {
-        result_ = *ret;
-    }
-    node.type = &result_;
+    node.type = f->return_type()->clone();
 }
 
 // Array literal {e1, ..., en}. Empty literals get type any[] (compatible
@@ -297,83 +217,81 @@ void TypeChecker::visit(FunctionCallNode &node) {
 void TypeChecker::visit(ArrayNode &node) {
     auto &elems = node.elements();
     if (elems.empty()) {
-        result_ = Type::make_array(Type::make_any());
-        node.type = &result_;
+        node.type = Array::make(
+            Int::make()); // TODO: this should be the Any type eventually
         return;
     }
-    Type elem_type = check_expr(*elems[0]);
+    elems[0]->accept(*this);
+    IType *init_t = elems[0]->type.get();
     for (size_t i = 1; i < elems.size(); i++) {
-        Type t = check_expr(*elems[i]);
-        if (!t.is_compatible(elem_type)) {
-            error(elems[i]->loc, "Expected " + elem_type.to_string() +
-                                     ", but found " + t.to_string());
-        }
-        elem_type = Type::resolve_compatible(elem_type, t);
+        //         Type t = check_expr(*elems[i]);
+        // if (!t.is_compatible(elem_type)) {
+        //     error(elems[i]->loc, "Expected " + elem_type.to_string() +
+        //                              ", but found " + t.to_string());
+        // }
+        // elem_type = Type::resolve_compatible(elem_type, t);
+        elems[i]->accept(*this);
+        if (!elems[i]->type.get()->equals(*init_t))
+            error(elems[i]->loc, "Expected " + init_t->to_string() +
+                                     ", but found " +
+                                     elems[i]->type.get()->to_string());
     }
-    result_ = Type::make_array(elem_type);
-    node.type = &result_;
+    node.type = Array::make(init_t->clone());
 }
 
 void TypeChecker::visit(SubscriptExprNode &node) {
-    Type arr_t = check_expr(node.arr());
-    if (arr_t.kind != TypeKind::Array) {
+    node.arr().accept(*this);
+    node.index().accept(*this);
+    Array *arr_t = dynamic_cast<Array *>(node.arr().type.get());
+    if (arr_t == nullptr)
         error(node.arr().loc,
-              "Expected an array type, but found " + arr_t.to_string());
-    }
-    Type idx_t = check_expr(node.index());
-    if (!idx_t.equals(Type::make_int())) {
+              "Expected an array type, but found " + arr_t->to_string());
+    if (!node.index().type.get()->equals(*Int::make()))
         error(node.index().loc, "Array index must be int");
-    }
-    result_ = *arr_t.element_type();
-    node.type = &result_;
+    node.type = arr_t->element_type()->clone();
 }
 
 // =========== Annotation visitors (set result_) ===========
 
-void TypeChecker::visit(IntAnnotationNode &) { result_ = Type::make_int(); }
-
-void TypeChecker::visit(BoolAnnotationNode &) { result_ = Type::make_bool(); }
-
+void TypeChecker::visit(IntAnnotationNode &node) { node.type = Int::make(); }
+void TypeChecker::visit(BoolAnnotationNode &node) { node.type = Bool::make(); }
 void TypeChecker::visit(ArrayAnnotationNode &node) {
-    Type inner = annotation_to_type(node.inner_type());
+    node.inner_annotation().accept(*this);
     if (node.has_size()) {
-        Type sz = check_expr(node.size());
-        if (!sz.equals(Type::make_int())) {
+        node.size().accept(*this);
+        if (!node.size().type->equals(*Int::make()))
             error(node.size().loc, "Array size must be int");
-        }
     }
-    result_ = Type::make_array(inner);
+    node.type = Array::make(node.inner_annotation().type->clone());
 }
 
 // =========== Lvalue visitors ===========
 
 void TypeChecker::visit(IdLvalNode &node) {
     if (node.id().name() == "_") {
-        result_ = Type::make_unit();
+        node.type = Unit::make();
         return;
     }
-    Type *t = current_ctx_->lookup(node.id().name());
-    if (!t) {
+    IType *t = current_ctx_->lookup(node.id().name());
+    if (!t)
         error(node.id().loc,
               "Name " + node.id().name() + " cannot be resolved");
-    }
-    if (t->kind == TypeKind::Function) {
+    if (dynamic_cast<Function *>(t))
         error(node.id().loc, node.id().name() + " is not a variable");
-    }
-    result_ = *t;
+    node.type = t->clone();
 }
 
 void TypeChecker::visit(SubscriptLvalNode &node) {
-    Type arr_t = check_expr(node.arr());
-    if (arr_t.kind != TypeKind::Array) {
+    node.arr().accept(*this);
+    node.index().accept(*this);
+    Array *arr_t = dynamic_cast<Array *>(node.arr().type.get());
+    if (arr_t == nullptr)
         error(node.arr().loc,
-              "Expected an array type, but found " + arr_t.to_string());
-    }
-    Type idx_t = check_expr(node.index());
-    if (!idx_t.equals(Type::make_int())) {
+              "Expected an array type, but found " + arr_t->to_string());
+    IType *idx_t = node.index().type.get();
+    if (!idx_t->equals(*Int::make()))
         error(node.index().loc, "Array index must be int");
-    }
-    result_ = *arr_t.element_type();
+    node.type = arr_t->element_type()->clone();
 }
 
 // =====================================================================
@@ -392,56 +310,62 @@ void TypeChecker::visit(BlockNode &node) {
 
     auto &stmts = node.body();
     if (stmts.empty()) {
-        stmt_result_ = Type::make_unit();
+        node.type = Unit::make();
         current_ctx_ = outer;
         return;
     }
 
     for (size_t i = 0; i < stmts.size() - 1; i++) {
-        Type st = check_stmt(*stmts[i]);
-        if (st.kind == TypeKind::Void) {
+        stmts[i]->accept(*this);
+        if (stmts[i]->type->equals(*Void::make()))
             error(stmts[i + 1]->loc, "Unreachable statement");
-        }
     }
-    stmt_result_ = check_stmt(*stmts.back());
+
+    stmts.back()->accept(*this);
+    node.type = stmts.back()->type->clone();
     current_ctx_ = outer;
 }
 
 // IF / IFELSE rules: guard must be bool. Without else → unit.
 // With else → lub(then_type, else_type): void only if both branches void.
 void TypeChecker::visit(IfNode &node) {
-    Type cond = check_expr(node.test());
-    if (!cond.equals(Type::make_bool())) {
+    node.test().accept(*this);
+    node.then().accept(*this);
+    if (!node.test().type->equals(*Bool::make()))
         error(node.test().loc, "Condition must be bool");
-    }
 
-    Context *outer = current_ctx_;
-    current_ctx_ = current_ctx_->make_child();
-    check_stmt(node.then());
-    Type then_type = stmt_result_;
-    current_ctx_ = outer;
+    //         }
 
+    // Context *outer = current_ctx_;
+    // current_ctx_ = current_ctx_->make_child();
+    // check_stmt(node.then());
+    // Type then_type = stmt_result_;
+    // current_ctx_ = outer;
     if (!node.has_else()) {
-        stmt_result_ = Type::make_unit();
+        node.type = Unit::make();
         return;
     }
 
-    current_ctx_ = current_ctx_->make_child();
-    check_stmt(node.or_else());
-    Type else_type = stmt_result_;
-    current_ctx_ = outer;
-
-    stmt_result_ = Type::resolve_statement_type(then_type, else_type);
+    node.or_else().accept(*this);
+    //     current_ctx_ = current_ctx_->make_child();
+    // check_stmt(node.or_else());
+    // Type else_type = stmt_result_;
+    // current_ctx_ = outer;
+    IType *then_t = node.then().type.get(), *else_t = node.then().type.get();
+    if (then_t->equals(*Void::make()) && else_t->equals(*Void::make())) {
+        node.type = Void::make();
+    } else {
+        node.type = Unit::make();
+    }
 }
 
 // WHILE rule: guard must be bool, always produces unit (loop may not run).
 void TypeChecker::visit(WhileNode &node) {
-    Type cond = check_expr(node.test());
-    if (!cond.equals(Type::make_bool())) {
+    node.test().accept(*this);
+    if (!node.test().type->equals(*Bool::make()))
         error(node.test().loc, "Condition must be bool");
-    }
-    check_stmt(node.body());
-    stmt_result_ = Type::make_unit();
+    node.body().accept(*this);
+    node.type = Unit::make();
 }
 
 // RETURN rule: number and types of returned expressions must match the
@@ -449,21 +373,73 @@ void TypeChecker::visit(WhileNode &node) {
 void TypeChecker::visit(ReturnNode &node) {
     auto &vals = node.values();
 
-    if (vals.size() != current_return_types_.size()) {
+    if (vals.size() != current_return_types_.size())
         error(node.loc,
               "Expected " + std::to_string(current_return_types_.size()) +
                   " return values, but found " + std::to_string(vals.size()));
-    }
 
     for (size_t i = 0; i < vals.size(); i++) {
-        Type vt = check_expr(*vals[i]);
-        if (!vt.is_compatible(current_return_types_[i])) {
+        //         Type vt = check_expr(*vals[i]);
+        // if (!vt.is_compatible(current_return_types_[i])) {
+        vals[i]->accept(*this);
+        IType *val_t = vals[i]->type.get();
+        if (!val_t->equals(*current_return_types_[i]))
             error(vals[i]->loc, "Expected " +
-                                    current_return_types_[i].to_string() +
-                                    ", but found " + vt.to_string());
-        }
+                                    current_return_types_[i]->to_string() +
+                                    ", but found " + val_t->to_string());
     }
-    stmt_result_ = Type::make_void();
+    node.type = Void::make();
+}
+
+Function *TypeChecker::check_fn_call(FunctionCallNode *call) {
+    IType *ft_raw = current_ctx_->lookup(call->id().name());
+    if (!ft_raw)
+        error(call->id().loc,
+              "Name " + call->id().name() + " cannot be resolved");
+    Function *ft = dynamic_cast<Function *>(ft_raw);
+    if (!ft)
+        error(call->id().loc, call->id().name() + " is not a function");
+
+    auto params = ft->param_types();
+    auto &args = call->args();
+    if (args.size() != params->size())
+        error(call->loc, "Expected " + std::to_string(params->size()) +
+                             " arguments, but found " +
+                             std::to_string(args.size()));
+    for (size_t i = 0; i < args.size(); i++) {
+        args[i]->accept(*this);
+        if (!args[i]->type->equals(*params->at(i)))
+            error(args[i]->loc, "Expected " + params->at(i)->to_string() +
+                                    ", but found " +
+                                    args[i]->type->to_string());
+    }
+    return ft;
+}
+
+// TODO: equals should implement is_compatible
+bool TypeChecker::check_assignment(ASTNode *node, IType *expect_t) {
+    if (auto *decl = dynamic_cast<DeclNode *>(node)) {
+        IType *dt = decl->annotation().type.get();
+        if (!dt->equals(*expect_t))
+            error(decl->loc, "Expected " + expect_t->to_string() +
+                                 ", but found " + dt->to_string());
+    } else if (auto *idlv = dynamic_cast<IdLvalNode *>(node)) {
+        if (idlv->id().name() == "_")
+            return false;
+        IType *vt = current_ctx_->lookup(idlv->id().name());
+        if (!vt)
+            error(idlv->id().loc,
+                  "Name " + idlv->id().name() + " cannot be resolved");
+        if (!vt->equals(*expect_t))
+            error(idlv->loc, "Expected " + expect_t->to_string() +
+                                 ", but found " + vt->to_string());
+    } else if (auto *sub = dynamic_cast<SubscriptLvalNode *>(node)) {
+        IType *lval_t = sub->type.get();
+        if (!lval_t->equals(*expect_t))
+            error(sub->loc, "Expected " + expect_t->to_string() +
+                                ", but found " + lval_t->to_string());
+    }
+    return true;
 }
 
 // =====================================================================
@@ -479,18 +455,7 @@ void TypeChecker::visit(ReturnNode &node) {
 //       e.g.  x:int, y:int = f(a, b)
 //       Spec rule: MULTIASSIGNCALL — return arity must match LHS count.
 //
-//   Case 2 (single-assign from call): single RHS that is a function call,
-//       exactly 1 LHS
-//       e.g.  x:int = f()   or   _ = f()
-//       The function must return exactly 1 value. Also covers discarding
-//       a single return value with _.
-//
-//   Case 3 (simple single-assign): 1 LHS, 1 RHS (not a function call)
-//       e.g.  x:int = 3+4   or   a[i] = 0   or   _ = expr
-//       Spec rules: VARINIT, ASSIGN, ARRASSIGN (all subsumed by
-//       MULTIASSIGN with n=1).
-//
-//   Case 4 (MULTIASSIGN): n LHS, n RHS expressions
+//   Case 2 (MULTIASSIGN): n LHS, n RHS expressions
 //       e.g.  x, y = y, x   or   a:int, b:int = 1, 2
 //       Spec rule: MULTIASSIGN — counts must match, types pairwise
 //       compatible.
@@ -504,306 +469,54 @@ void TypeChecker::visit(AssignmentNode &node) {
     auto &lhs = node.lhs();
     auto &rhs = node.init_vals();
 
-    // -----------------------------------------------------------------
-    // When the RHS is a single expression, check if it's a function call
-    // so we can apply MULTIASSIGNCALL or single-assign-from-call rules.
-    // -----------------------------------------------------------------
-    if (rhs.size() == 1) {
-        auto *call = dynamic_cast<FunctionCallNode *>(rhs[0].get());
+    write_ctx_ = std::make_unique<Context>(nullptr);
+    if (auto *call = dynamic_cast<FunctionCallNode *>(rhs[0].get());
+        rhs.size() == 1 && call != nullptr) {
+        // MultiAssignCall inference rule
+        Function *ft = check_fn_call(call);
+        auto ret = ft->return_type();
+        auto ret_elems = ret->element_types();
 
-        // =============================================================
-        // Case 1: MULTIASSIGNCALL — multiple LHS, single function call
-        //   e.g.  x:int, y:bool = f(args)
-        // =============================================================
-        if (call && lhs.size() > 1) {
-            Type *ft = current_ctx_->lookup(call->id().name());
-            if (!ft) {
-                error(call->id().loc,
-                      "Name " + call->id().name() + " cannot be resolved");
-            }
-            if (ft->kind != TypeKind::Function) {
-                error(call->id().loc, call->id().name() + " is not a function");
-            }
+        if (ret_elems->size() != lhs.size())
+            error(lhs[0]->loc, std::format("Inconsistent number of values to "
+                                           "unpack, expected {}, got {}",
+                                           lhs.size(), ret_elems->size()));
 
-            auto params = ft->params();
-            auto ret = ft->return_type();
-            assert(params && ret);
+        // so far: we know gamma |- e_i : t_i forall i in 1..m
+        // now: we have to check that every lhs matches the return value
+        // types
+        for (size_t i = 0; i < lhs.size(); i++) {
+            auto *lval = lhs[i].get();
+            lval->accept(*this);
+            IType *expect_t = ret_elems->at(i).get();
 
-            // Check argument count and types
-            auto &args = call->args();
-            if (args.size() != params->size()) {
-                error(call->loc, "Expected " + std::to_string(params->size()) +
-                                     " arguments, but found " +
-                                     std::to_string(args.size()));
-            }
-            for (size_t i = 0; i < args.size(); i++) {
-                Type at = check_expr(*args[i]);
-                if (!at.is_compatible((*params)[i])) {
-                    error(args[i]->loc, "Expected " + (*params)[i].to_string() +
-                                            ", but found " + at.to_string());
-                }
-            }
-
-            // Return arity must match number of LHS destinations
-            auto ret_elems = ret->elements();
-            assert(ret_elems);
-
-            if (ret_elems->size() != lhs.size()) {
-                error(lhs[0]->loc, "Mismatched number of values");
-            }
-
-            // Check each (destination, return-type) pair
-            Context *orig = current_ctx_;
-            for (size_t i = 0; i < lhs.size(); i++) {
-                Type expected = (*ret_elems)[i];
-                if (auto *decl = dynamic_cast<DeclNode *>(lhs[i].get())) {
-                    Type dt = annotation_to_type(decl->type());
-                    if (!dt.is_compatible(expected)) {
-                        error(decl->loc, "Expected " + expected.to_string() +
-                                             ", but found " + dt.to_string());
-                    }
-                    if (current_ctx_->contains_local(decl->id().name())) {
-                        error(decl->loc,
-                              "Duplicate variable " + decl->id().name());
-                    }
-                    check_annotation_sizes(decl->type());
-                    current_ctx_->insert(decl->id().name(), dt);
-                } else if (auto *idlv =
-                               dynamic_cast<IdLvalNode *>(lhs[i].get())) {
-                    if (idlv->id().name() == "_")
-                        continue;
-                    Type *vt = orig->lookup(idlv->id().name());
-                    if (!vt) {
-                        error(idlv->id().loc, "Name " + idlv->id().name() +
-                                                  " cannot be resolved");
-                    }
-                    if (!vt->is_compatible(expected)) {
-                        error(idlv->loc, "Expected " + expected.to_string() +
-                                             ", but found " + vt->to_string());
-                    }
-                } else if (auto *sub = dynamic_cast<SubscriptLvalNode *>(
-                               lhs[i].get())) {
-                    sub->accept(*this);
-                    Type lval_t = result_;
-                    if (!lval_t.is_compatible(expected)) {
-                        error(sub->loc, "Expected " + expected.to_string() +
-                                            ", but found " +
-                                            lval_t.to_string());
-                    }
-                }
-            }
-            stmt_result_ = Type::make_unit();
-            return;
-        }
-
-        // =============================================================
-        // Case 2: single LHS, single function call
-        //   e.g.  x:int = f()   or   x = f()   or   _ = f()
-        //   Function must return exactly 1 value.
-        // =============================================================
-        if (lhs.size() == 1 && call) {
-            Type *ft = current_ctx_->lookup(call->id().name());
-            if (!ft) {
-                error(call->id().loc,
-                      "Name " + call->id().name() + " cannot be resolved");
-            }
-            if (ft->kind != TypeKind::Function) {
-                error(call->id().loc, call->id().name() + " is not a function");
-            }
-
-            auto params = ft->params();
-            auto ret = ft->return_type();
-            assert(params && ret);
-
-            // Check argument count and types
-            auto &args = call->args();
-            if (args.size() != params->size()) {
-                error(call->loc, "Expected " + std::to_string(params->size()) +
-                                     " arguments, but found " +
-                                     std::to_string(args.size()));
-            }
-            for (size_t i = 0; i < args.size(); i++) {
-                Type at = check_expr(*args[i]);
-                if (!at.is_compatible((*params)[i])) {
-                    error(args[i]->loc, "Expected " + (*params)[i].to_string() +
-                                            ", but found " + at.to_string());
-                }
-            }
-
-            auto ret_elems = ret->elements();
-            assert(ret_elems);
-
-            // Dispatch on destination kind
-            if (auto *decl = dynamic_cast<DeclNode *>(lhs[0].get())) {
-                // x:t = f()
-                Type dt = annotation_to_type(decl->type());
-                if (ret_elems->size() != 1) {
-                    error(call->loc,
-                          " inconsistent number of values to unpack, expected "
-                          "1 got " +
-                              std::to_string(ret_elems->size()));
-                }
-                if (!dt.is_compatible((*ret_elems)[0])) {
-                    error(decl->loc, "Cannot assign " +
-                                         (*ret_elems)[0].to_string() + " to " +
-                                         dt.to_string());
-                }
-                if (current_ctx_->contains_local(decl->id().name())) {
-                    error(decl->loc, "Duplicate variable " + decl->id().name());
-                }
-                check_annotation_sizes(decl->type());
-                current_ctx_->insert(decl->id().name(), dt);
-            } else if (auto *idlv = dynamic_cast<IdLvalNode *>(lhs[0].get())) {
-                // x = f()  or  _ = f()
-                // Arity check must happen before the _ early-return so that
-                // `_ = proc()` (0 returns) and `_ = multi()` (2+ returns)
-                // are correctly rejected.
-                if (ret_elems->size() != 1) {
-                    error(call->loc, "Mismatched number of values");
-                }
-                if (idlv->id().name() == "_") {
-                    stmt_result_ = Type::make_unit();
-                    return;
-                }
-                Type *vt = current_ctx_->lookup(idlv->id().name());
-                if (!vt) {
-                    error(idlv->id().loc,
-                          "Name " + idlv->id().name() + " cannot be resolved");
-                }
-                if (!vt->is_compatible((*ret_elems)[0])) {
-                    error(idlv->loc, "Cannot assign " +
-                                         (*ret_elems)[0].to_string() + " to " +
-                                         vt->to_string());
-                }
-            } else if (auto *sub =
-                           dynamic_cast<SubscriptLvalNode *>(lhs[0].get())) {
-                // a[i] = f()
-                sub->accept(*this);
-                Type lval_t = result_;
-                if (ret_elems->size() != 1) {
-                    error(call->loc,
-                          " inconsistent number of values to unpack, expected "
-                          "1 got " +
-                              std::to_string(ret_elems->size()));
-                }
-                if (!lval_t.is_compatible((*ret_elems)[0])) {
-                    error(sub->loc, "Cannot assign " +
-                                        (*ret_elems)[0].to_string() + " to " +
-                                        lval_t.to_string());
-                }
-            }
-            stmt_result_ = Type::make_unit();
-            return;
-        }
-    }
-
-    // =================================================================
-    // Case 3: simple single assignment (1 LHS, 1 RHS, RHS not a call)
-    //   e.g.  x:int = 3+4   or   x = expr   or   a[i] = 0
-    //   Covers VARINIT, ASSIGN, ARRASSIGN from the spec.
-    // =================================================================
-    if (rhs.size() == 1 && lhs.size() == 1) {
-        if (auto *decl = dynamic_cast<DeclNode *>(lhs[0].get())) {
-            // x:t = expr
-            if (current_ctx_->contains_local(decl->id().name())) {
-                error(decl->loc, "Duplicate variable " + decl->id().name());
-            }
-            Type dt = annotation_to_type(decl->type());
-            Type rhs_t = check_expr(*rhs[0]);
-            if (!dt.is_compatible(rhs_t)) {
-                error(rhs[0]->loc, "Cannot assign " + rhs_t.to_string() +
-                                       " to " + dt.to_string());
-            }
-            check_annotation_sizes(decl->type());
-            current_ctx_->insert(decl->id().name(), dt);
-        } else if (auto *idlv = dynamic_cast<IdLvalNode *>(lhs[0].get())) {
-            // x = expr  or  _ = expr
-            if (idlv->id().name() == "_") {
-                check_expr(*rhs[0]);
-                stmt_result_ = Type::make_unit();
-                return;
-            }
-            Type *vt = current_ctx_->lookup(idlv->id().name());
-            if (!vt) {
-                error(idlv->id().loc,
-                      "Name " + idlv->id().name() + " cannot be resolved");
-            }
-            Type rhs_t = check_expr(*rhs[0]);
-            if (!vt->is_compatible(rhs_t)) {
-                error(rhs[0]->loc, "Cannot assign " + rhs_t.to_string() +
-                                       " to " + vt->to_string());
-            }
-        } else if (auto *sub =
-                       dynamic_cast<SubscriptLvalNode *>(lhs[0].get())) {
-            // a[i] = expr
-            sub->accept(*this);
-            Type lval_t = result_;
-            Type rhs_t = check_expr(*rhs[0]);
-            if (!lval_t.is_compatible(rhs_t)) {
-                error(rhs[0]->loc, "Cannot assign " + rhs_t.to_string() +
-                                       " to " + lval_t.to_string());
-            }
-        }
-        stmt_result_ = Type::make_unit();
-        return;
-    }
-
-    // =================================================================
-    // Case 4: MULTIASSIGN — n LHS, n RHS expressions
-    //   e.g.  x, y = y, x   or   a:int, b:int = 1, 2
-    //   All RHS expressions are evaluated first, then each (dest, type)
-    //   pair is checked.
-    // =================================================================
-    if (rhs.size() != lhs.size()) {
-        location_t err_loc = rhs.empty() ? lhs[0]->loc : rhs[0]->loc;
-        error(err_loc, " inconsistent number of values to unpack, expected " +
-                           std::to_string(lhs.size()) + " got " +
-                           std::to_string(rhs.size()));
-    }
-
-    // Evaluate all RHS types upfront (spec: "all evaluated before any
-    // assignments", important for swaps like x, y = y, x)
-    std::vector<Type> rhs_types;
-    for (size_t i = 0; i < rhs.size(); i++) {
-        rhs_types.push_back(check_expr(*rhs[i]));
-    }
-
-    Context *orig = current_ctx_;
-    for (size_t i = 0; i < lhs.size(); i++) {
-        if (auto *decl = dynamic_cast<DeclNode *>(lhs[i].get())) {
-            Type dt = annotation_to_type(decl->type());
-            if (!dt.is_compatible(rhs_types[i])) {
-                error(decl->loc, "Cannot assign " + rhs_types[i].to_string() +
-                                     " to " + dt.to_string());
-            }
-            if (current_ctx_->contains_local(decl->id().name())) {
-                error(decl->loc, "Duplicate variable " + decl->id().name());
-            }
-            check_annotation_sizes(decl->type());
-            current_ctx_->insert(decl->id().name(), dt);
-        } else if (auto *idlv = dynamic_cast<IdLvalNode *>(lhs[i].get())) {
-            if (idlv->id().name() == "_")
+            if (!check_assignment(lval, expect_t))
                 continue;
-            Type *vt = orig->lookup(idlv->id().name());
-            if (!vt) {
-                error(idlv->id().loc,
-                      "Name " + idlv->id().name() + " cannot be resolved");
-            }
-            if (!vt->is_compatible(rhs_types[i])) {
-                error(lhs[i]->loc, "Cannot assign " + rhs_types[i].to_string() +
-                                       " to " + vt->to_string());
-            }
-        } else if (auto *sub =
-                       dynamic_cast<SubscriptLvalNode *>(lhs[i].get())) {
-            sub->accept(*this);
-            Type lval_t = result_;
-            if (!lval_t.is_compatible(rhs_types[i])) {
-                error(sub->loc, "Cannot assign " + rhs_types[i].to_string() +
-                                    " to " + lval_t.to_string());
-            }
         }
+        node.type = Unit::make();
+    } else {
+        // MultiAssign inference rule
+        if (rhs.size() != lhs.size()) {
+            location_t err_loc = rhs.empty() ? lhs[0]->loc : rhs[0]->loc;
+            error(err_loc,
+                  "Inconsistent number of values to unpack, expected " +
+                      std::to_string(lhs.size()) + " got " +
+                      std::to_string(rhs.size()));
+        }
+
+        for (size_t i = 0; i < lhs.size(); i++) {
+            auto *lval = lhs[i].get();
+            lval->accept(*this);
+            rhs.at(i)->accept(*this);
+            IType *expect_t = rhs.at(i)->type.get();
+
+            if (!check_assignment(lval, expect_t))
+                continue;
+        }
+        node.type = Unit::make();
     }
-    stmt_result_ = Type::make_unit();
+    current_ctx_->merge(std::move(write_ctx_));
+    write_ctx_ = nullptr;
 }
 
 // PRCALL rule: a standalone call statement. Only procedures (functions
@@ -811,30 +524,28 @@ void TypeChecker::visit(AssignmentNode &node) {
 // returns values as a bare statement is an error
 void TypeChecker::visit(CallStmtNode &node) {
     auto &call = node.call();
-    Type *ft = current_ctx_->lookup(call.id().name());
-    if (!ft) {
-        Type *it = interface_ctx_->lookup(call.id().name());
-        if (it != nullptr) {
-            ft = it;
-        } else {
-            error(call.id().loc,
-                  "Name " + call.id().name() + " cannot be resolved");
-        }
-    }
-    if (ft->kind != TypeKind::Function) {
+    call.accept(*this);
+    IType *ft = current_ctx_->lookup(call.id().name());
+    if (!ft)
+        error(call.id().loc,
+              "Name " + call.id().name() + " cannot be resolved");
+    Function *f = dynamic_cast<Function *>(ft);
+    if (f == nullptr)
         error(call.id().loc, call.id().name() + " is not a function");
-    }
 
-    auto params = ft->params();
-    auto ret = ft->return_type();
-    assert(params && ret);
+    // }
 
-    auto ret_elems = ret->elements();
-    assert(ret_elems);
-    if (!ret_elems->empty()) {
-        error(call.id().loc, call.id().name() + " is not a procedure");
-    }
+    // auto params = ft->params();
+    // auto ret = ft->return_type();
+    // assert(params && ret);
 
+    // auto ret_elems = ret->elements();
+    // assert(ret_elems);
+    // if (!ret_elems->empty()) {
+    //     error(call.id().loc, call.id().name() + " is not a procedure");
+    // }
+
+    auto params = f->param_types();
     auto &args = call.args();
     if (args.size() != params->size()) {
         error(call.loc, "Expected " + std::to_string(params->size()) +
@@ -842,13 +553,13 @@ void TypeChecker::visit(CallStmtNode &node) {
                             std::to_string(args.size()));
     }
     for (size_t i = 0; i < args.size(); i++) {
-        Type at = check_expr(*args[i]);
-        if (!at.is_compatible((*params)[i])) {
-            error(args[i]->loc, "Expected " + (*params)[i].to_string() +
-                                    ", but found " + at.to_string());
-        }
+        args[i]->accept(*this);
+        IType *arg_t = args[i]->type.get();
+        if (!arg_t->equals(*params->at(i)))
+            error(args[i]->loc, "Expected " + params->at(i)->to_string() +
+                                    ", but found " + arg_t->to_string());
     }
-    stmt_result_ = Type::make_unit();
+    node.type = Unit::make();
 }
 
 // VARDECL / ARRAYDECL rule: bare declaration without initialization
@@ -857,10 +568,14 @@ void TypeChecker::visit(DeclNode &node) {
     if (current_ctx_->contains_local(node.id().name())) {
         error(node.loc, "Duplicate variable " + node.id().name());
     }
-    Type t = annotation_to_type(node.type());
-    check_annotation_sizes(node.type());
-    current_ctx_->insert(node.id().name(), t);
-    stmt_result_ = Type::make_unit();
+    node.annotation().accept(*this);
+    IType *t = node.annotation().type.get();
+    node.type = t->clone();
+    if (write_ctx_ != nullptr) {
+        write_ctx_->insert(node.id().name(), t);
+    } else {
+        current_ctx_->insert(node.id().name(), t);
+    }
 }
 
 // Global variable declaration (at top level, outside any function).
@@ -869,16 +584,18 @@ void TypeChecker::visit(GlobalDeclNode &node) {
     const bool dup_symbol = current_ctx_->contains_local(node.id().name());
     const std::string name = node.id().name();
 
-    Type t = annotation_to_type(node.annotation());
+    node.annotation().accept(*this);
+    IType *t = node.annotation().type.get();
     if (dup_symbol) {
         error(node.loc, "Duplicate variable " + name);
     }
     if (node.has_init_val()) {
         auto &init = node.init_val();
-        Type it = check_expr(init);
-        if (!it.is_compatible(t)) {
-            error(init.loc,
-                  "Cannot assign " + it.to_string() + " to " + t.to_string());
+        init.accept(*this);
+        IType *init_t = init.type.get();
+        if (!init_t->equals(*t)) {
+            error(init.loc, "Cannot assign " + init_t->to_string() + " to " +
+                                t->to_string());
         }
     }
     current_ctx_->insert(node.id().name(), t);
@@ -909,24 +626,38 @@ void TypeChecker::visit(FunctionDefNode &node) {
     current_ctx_ = current_ctx_->make_child();
 
     for (auto &param : node.params()) {
-        if (outer->contains_local(param->id().name()) ||
-            current_ctx_->contains_local(param->id().name())) {
-            error(param->loc,
-                  "Parameter " + param->id().name() + " shadows existing name");
+        // if we already know param annotation data exists from build_fn_type,
+        // dont generate it
+        if (param->annotation().type == nullptr) {
+            param->annotation().accept(*this);
+            if (outer->contains_local(param->id().name()) ||
+                current_ctx_->contains_local(param->id().name())) {
+                error(param->loc, "Parameter " + param->id().name() +
+                                      " shadows existing name");
+            }
         }
-        Type pt = annotation_to_type(param->type());
-        current_ctx_->insert(param->id().name(), pt);
+        param->type = param->annotation().type->clone();
+        current_ctx_->insert(param->id().name(),
+                             param->annotation().type.get());
     }
 
     current_return_types_.clear();
-    for (auto &rt : node.ret_types()) {
-        current_return_types_.push_back(annotation_to_type(*rt));
+    for (auto &rt : node.ret_annotations()) {
+        // if we already know retval annotation data exists from build_fn_type,
+        // dont generate it
+        if (rt->type == nullptr)
+            rt->accept(*this);
+        current_return_types_.push_back(rt->type.get());
     }
     in_function_ = !current_return_types_.empty();
 
-    Type body_type = check_stmt(node.body());
+    // body type data does NOT exist from build_fn_type, we need to generate it
+    // manually here
+    node.body().accept(*this);
+    IType *body_type = node.body().type.get();
 
-    if (in_function_ && body_type.kind != TypeKind::Void) {
+    if (const auto *body_t = dynamic_cast<Void *>(body_type);
+        in_function_ && body_t == nullptr) {
         error(node.body().loc, "Missing return");
     }
 
@@ -934,48 +665,43 @@ void TypeChecker::visit(FunctionDefNode &node) {
     current_ctx_ = outer;
 }
 
-// Build a Type::Function from a FunctionDefNode or MethodDeclNode by
-// extracting parameter and return type annotations.
-// clang-format off
-template <typename T>
-requires requires(T t) {
-    { t.params() } -> std::same_as<std::vector<std::unique_ptr<DeclNode>> &>;
-    { t.ret_types() } -> std::same_as<std::vector<std::unique_ptr<AnnotationNode>> &>;
-}
-static inline Type build_fn_type(T &fnode) {
-    std::vector<Type> param_types;
+template <FunctionalNode T>
+std::unique_ptr<Function> TypeChecker::build_fn_type(T &fnode) {
+    std::vector<std::unique_ptr<IType>> param_types;
     for (auto &p : fnode.params()) {
-        param_types.push_back(annotation_to_type(p->type()));
+        p->annotation().accept(*this);
+        param_types.push_back(p->annotation().type->clone());
     }
-    std::vector<Type> ret_types;
-    for (auto &r : fnode.ret_types()) {
-        ret_types.push_back(annotation_to_type(*r));
+    std::vector<std::unique_ptr<IType>> ret_types;
+    for (auto &r : fnode.ret_annotations()) {
+        r->accept(*this);
+        ret_types.push_back(r->type->clone());
     }
-    Type fn_type =
-        Type::make_function(param_types, Type::make_tuple(ret_types));
+    std::unique_ptr<Function> fn_type = Function::make(
+        std::move(param_types), Tuple::make(std::move(ret_types)));
     return fn_type;
 }
-// clang-format on
 
 void TypeChecker::visit(MethodDeclNode &node) {
     auto name = node.id().name();
-    Type fn_type = build_fn_type(node);
+    std::unique_ptr<Function> fn_type = build_fn_type(node);
     const bool exists = interface_ctx_->contains_local(name);
     // if this is a non-matching redefinition of name (e.g. it was defined
     // in another eti file with a different signature), then throw an error
-    if (exists && !fn_type.equals(*interface_ctx_->lookup(name))) [[unlikely]] {
+    if (exists && !fn_type->equals(*interface_ctx_->lookup(name)))
+        [[unlikely]] {
         error(node.loc,
               std::format(
                   "Redeclaration of {} in {}.eti with different function type",
                   node.id().name(), current_eti_));
     }
-
+    node.type = std::move(fn_type);
     // otherwise, we add it to the interface context if its not there
     if (!exists) {
-        interface_ctx_->insert(name, fn_type);
-        interface_origins_[name] = current_eti_;
+        interface_ctx_->insert(name, node.type.get());
     }
 }
+
 void TypeChecker::visit(InterfaceNode &node) {
     for (const auto &decl : node.methods()) {
         decl->accept(*this);
@@ -1002,22 +728,23 @@ void TypeChecker::visit(ProgramNode &node) {
             if (current_ctx_->contains_local(fn->id().name())) {
                 error(fn->id().loc, "Duplicate function " + fn->id().name());
             }
-            Type fn_type = build_fn_type(*fn);
+            std::unique_ptr<Function> fn_type = build_fn_type(*fn);
             const auto itype = interface_ctx_->lookup(fn->id().name());
-            if (itype != nullptr && !fn_type.equals(*itype)) {
+            if (itype != nullptr && !fn_type->equals(*itype)) {
                 error(
                     fn->id().loc,
                     std::format(
                         "Function does not match definition defined in {}.eti",
-                        interface_origins_[fn->id().name()]));
+                        fn->id().loc.get_filename()));
             }
-            current_ctx_->insert(fn->id().name(), fn_type);
+            fn->type = std::move(fn_type);
+            current_ctx_->insert(fn->id().name(), fn->type.get());
         } else if (auto *gd = dynamic_cast<GlobalDeclNode *>(decl.get())) {
             if (current_ctx_->contains_local(gd->id().name())) {
                 error(gd->id().loc, "Duplicate global " + gd->id().name());
             }
-            Type gt = annotation_to_type(gd->annotation());
-            current_ctx_->insert(gd->id().name(), gt);
+            gd->accept(*this);
+            current_ctx_->insert(gd->id().name(), gd->annotation().type.get());
         }
     }
 
@@ -1026,13 +753,14 @@ void TypeChecker::visit(ProgramNode &node) {
         if (auto *fn = dynamic_cast<FunctionDefNode *>(decl.get())) {
             fn->accept(*this);
         } else if (auto *gd = dynamic_cast<GlobalDeclNode *>(decl.get())) {
+            gd->accept(*this);
             if (gd->has_init_val()) {
-                Type gt = annotation_to_type(gd->annotation());
-                Type it = check_expr(gd->init_val());
-                if (!it.is_compatible(gt)) {
+                IType *g_t = gd->annotation().type.get();
+                IType *i_t = gd->init_val().type.get();
+                if (!g_t->equals(*i_t)) {
                     error(gd->init_val().loc, "Cannot assign " +
-                                                  it.to_string() + " to " +
-                                                  gt.to_string());
+                                                  i_t->to_string() + " to " +
+                                                  g_t->to_string());
                 }
             }
         }
