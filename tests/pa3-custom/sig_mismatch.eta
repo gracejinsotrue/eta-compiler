@@ -1,0 +1,4 @@
+use sig_mismatch
+foo(x: bool): bool {
+    return x
+}

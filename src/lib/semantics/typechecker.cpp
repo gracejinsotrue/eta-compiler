@@ -971,8 +971,10 @@ void TypeChecker::visit(MethodDeclNode &node) {
     }
 
     // otherwise, we add it to the interface context if its not there
-    if (!exists)
+    if (!exists) {
         interface_ctx_->insert(name, fn_type);
+        interface_origins_[name] = current_eti_;
+    }
 }
 void TypeChecker::visit(InterfaceNode &node) {
     for (const auto &decl : node.methods()) {
@@ -1007,7 +1009,7 @@ void TypeChecker::visit(ProgramNode &node) {
                     fn->id().loc,
                     std::format(
                         "Function does not match definition defined in {}.eti",
-                        current_eti_));
+                        interface_origins_[fn->id().name()]));
             }
             current_ctx_->insert(fn->id().name(), fn_type);
         } else if (auto *gd = dynamic_cast<GlobalDeclNode *>(decl.get())) {
