@@ -566,7 +566,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                         error(decl->loc, "Expected " + expected.to_string() +
                                              ", but found " + dt.to_string());
                     }
-                    if (orig->contains_local(decl->id().name()) ||
+                    if (orig->contains(decl->id().name()) ||
                         decl_ctx->contains_local(decl->id().name())) {
                         error(decl->loc,
                               "Duplicate variable " + decl->id().name());
@@ -654,7 +654,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                                          (*ret_elems)[0].to_string() + " to " +
                                          dt.to_string());
                 }
-                if (current_ctx_->contains_local(decl->id().name())) {
+                if (current_ctx_->contains(decl->id().name())) {
                     error(decl->loc, "Duplicate variable " + decl->id().name());
                 }
                 check_annotation_sizes(decl->type());
@@ -711,7 +711,7 @@ void TypeChecker::visit(AssignmentNode &node) {
     if (rhs.size() == 1 && lhs.size() == 1) {
         if (auto *decl = dynamic_cast<DeclNode *>(lhs[0].get())) {
             // x:t = expr
-            if (current_ctx_->contains_local(decl->id().name())) {
+            if (current_ctx_->contains(decl->id().name())) {
                 error(decl->loc, "Duplicate variable " + decl->id().name());
             }
             Type dt = annotation_to_type(decl->type());
@@ -787,7 +787,7 @@ void TypeChecker::visit(AssignmentNode &node) {
                 error(decl->loc, "Cannot assign " + rhs_types[i].to_string() +
                                      " to " + dt.to_string());
             }
-            if (orig->contains_local(decl->id().name()) ||
+            if (orig->contains(decl->id().name()) ||
                 decl_ctx->contains_local(decl->id().name())) {
                 error(decl->loc, "Duplicate variable " + decl->id().name());
             }
@@ -867,7 +867,7 @@ void TypeChecker::visit(CallStmtNode &node) {
 // VARDECL / ARRAYDECL rule: bare declaration without initialization
 // (e.g. `x:int` or `a:int[n][]`). Inserts the variable into the context.
 void TypeChecker::visit(DeclNode &node) {
-    if (current_ctx_->contains_local(node.id().name())) {
+    if (current_ctx_->contains(node.id().name())) {
         error(node.loc, "Duplicate variable " + node.id().name());
     }
     Type t = annotation_to_type(node.type());
