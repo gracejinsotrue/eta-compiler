@@ -1,0 +1,7 @@
+g() { 
+    if true 
+        y:int = 3
+
+
+    z:int = y 
+}

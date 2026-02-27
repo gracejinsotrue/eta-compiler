@@ -1,0 +1,3 @@
+// testlib.eti declares: libfn(x:int) : int
+use testlib
+f(libfn: int) : int { return libfn }   // should be invalid

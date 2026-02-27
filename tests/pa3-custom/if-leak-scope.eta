@@ -1,0 +1,9 @@
+
+
+f () {
+    if (true) 
+        x:int
+    else 
+        x:int
+    x:int
+}

@@ -346,7 +346,10 @@ void TypeChecker::visit(WhileNode &node) {
     node.test().accept(*this);
     if (!node.test().type->equals(*Bool::make()))
         error(node.test().loc, "Condition must be bool");
+    Context *outer = current_ctx_;
+    current_ctx_ = current_ctx_->make_child();
     node.body().accept(*this);
+    current_ctx_ = outer;
     node.type = Unit::make();
 }
 
@@ -618,8 +621,9 @@ void TypeChecker::visit(FunctionDefNode &node) {
         if (param->annotation().type == nullptr) {
             param->annotation().accept(*this);
         }
-        if (outer->contains_local(param->id().name()) ||
-            current_ctx_->contains_local(param->id().name())) {
+        // Should be "contains" to check interface file
+        if (outer->contains(param->id().name()) ||
+            current_ctx_->contains(param->id().name())) {
             error(param->loc,
                   "Parameter " + param->id().name() + " shadows existing name");
         }
@@ -727,7 +731,9 @@ void TypeChecker::visit(ProgramNode &node) {
             fn->type = std::move(fn_type);
             current_ctx_->insert(fn->id().name(), fn->type.get());
         } else if (auto *gd = dynamic_cast<GlobalDeclNode *>(decl.get())) {
-            if (current_ctx_->contains_local(gd->id().name())) {
+            // "contains" instead of "contains_local" to check against
+            // interface file global function declarations
+            if (current_ctx_->contains(gd->id().name())) {
                 error(gd->id().loc, "Duplicate global " + gd->id().name());
             }
             gd->accept(*this);
