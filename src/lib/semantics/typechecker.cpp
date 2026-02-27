@@ -346,10 +346,12 @@ void TypeChecker::visit(WhileNode &node) {
     node.test().accept(*this);
     if (!node.test().type->equals(*Bool::make()))
         error(node.test().loc, "Condition must be bool");
+
     Context *outer = current_ctx_;
     current_ctx_ = current_ctx_->make_child();
     node.body().accept(*this);
     current_ctx_ = outer;
+
     node.type = Unit::make();
 }
 
