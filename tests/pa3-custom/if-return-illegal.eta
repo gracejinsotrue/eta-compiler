@@ -1,0 +1,8 @@
+
+func() {
+
+    if (true) return
+    else {}
+    
+    x:int = 3
+}
