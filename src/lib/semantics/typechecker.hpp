@@ -4,9 +4,9 @@
 #include "ast.hpp"
 #include "ast_visitor.hpp"
 #include "context.hpp"
-#include "location_t.hpp"
 #include "exceptions.hpp"
 #include "libcache.hpp"
+#include "location_t.hpp"
 #include <functional>
 #include <memory>
 #include <stdexcept>
@@ -26,6 +26,9 @@ class TypeChecker : public ASTVisitor {
     Type stmt_result_;
 
     std::vector<Type> current_return_types_;
+
+    std::unordered_map<std::string, std::string> interface_origins_;
+
     bool in_function_ = false;
     bool in_interface_ = false;
     std::string current_eti_ = "";

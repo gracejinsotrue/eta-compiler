@@ -1,0 +1,5 @@
+use sixseven
+
+sixseven(){
+    a: int = 1
+}
