@@ -1,7 +1,6 @@
 #include "type.hpp"
 #include <cassert>
 #include <format>
-#include <iostream>
 #include <memory>
 #include <sstream>
 
@@ -21,7 +20,9 @@ namespace eta {
 #define ANY_OR(expr) dynamic_cast<const Any *>(&other) != nullptr || expr
 
 // default IType implementations
-std::unique_ptr<IType> IType::unify(const IType &other) const { return clone(); }
+std::unique_ptr<IType> IType::unify(const IType &other) const {
+    return clone();
+}
 
 // Unit
 std::string Unit::to_string() const { return "unit"; }
@@ -91,7 +92,9 @@ bool Any::equals(const IType &other) const {
 }
 std::unique_ptr<Any> Any::make() { return std::make_unique<Any>(); }
 std::unique_ptr<IType> Any::clone() const { return Any::make(); }
-std::unique_ptr<IType> Any::unify(const IType &other) const { return other.clone(); }
+std::unique_ptr<IType> Any::unify(const IType &other) const {
+    return other.clone();
+}
 
 // Tuple
 Tuple::Tuple(std::vector<std::unique_ptr<IType>> element_types)

@@ -31,21 +31,15 @@ class TypeChecker : public ASTVisitor {
     std::unique_ptr<Context> write_ctx_ = nullptr;
     Context *current_ctx_;
 
-    // Type result_;
-    // Type stmt_result_;
-
     std::vector<IType *> current_return_types_;
     bool in_function_ = false;
     bool in_interface_ = false;
     std::string current_eti_ = "";
 
-    // Type check_expr(ASTNode &node);
-    // Type check_stmt(StmtNode &node);
     Function *check_fn_call(FunctionCallNode *call_node);
     [[noreturn]] void error(const location_t &loc, const std::string &msg);
-    // [[nodiscard]] Context *context();
     template <FunctionalNode T>
-    inline std::unique_ptr<Function> build_fn_type(T &fnode);
+    [[nodiscard]] inline std::unique_ptr<Function> build_fn_type(T &fnode);
     bool check_assignment(ASTNode *node, const IType *expect_t);
 
   public:

@@ -214,20 +214,13 @@ void TypeChecker::visit(ArrayNode &node) {
     for (size_t i = 1; i < elems.size(); i++) {
         // first pass: unify elem_t with the whole array
         elems[i]->accept(*this);
-        elems[i]->type = elem_t->unify(*elems[i]->type);
-        elem_t = elems[i]->type.get();
         if (!elems[i]->type.get()->equals(*elem_t))
             error(elems[i]->loc, "Expected " + elem_t->to_string() +
                                      ", but found " +
                                      elems[i]->type.get()->to_string());
+        elems[i]->type = elem_t->unify(*elems[i]->type);
+        elem_t = elems[i]->type.get();
     }
-    // second pass: update all element types to be the unified elem_t
-    // for (auto &elem : elems) {
-    //     elem->type = elem_t->clone();
-    // }
-    // ^ acc idk if this is even needed. since when operating on Array types, we
-    // only consider element_type anyways, not the type of an individual element
-    // (should we tho???)
     node.type = Array::make(elem_t->clone());
 }
 
@@ -659,7 +652,7 @@ void TypeChecker::visit(FunctionDefNode &node) {
 }
 
 template <FunctionalNode T>
-std::unique_ptr<Function> TypeChecker::build_fn_type(T &fnode) {
+[[nodiscard]] std::unique_ptr<Function> TypeChecker::build_fn_type(T &fnode) {
     std::vector<std::unique_ptr<IType>> param_types;
     for (auto &p : fnode.params()) {
         p->annotation().accept(*this);
