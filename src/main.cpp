@@ -80,7 +80,7 @@ void run(
             interface_root->accept(checker);
         }
         type_out << "Valid Eta Program";
-        std::cout << "Valid Eta Program" << std::endl;
+        // std::cout << "Valid Eta Program" << std::endl;
         return;
     } catch (const FileNotFoundError& e) {
         std::cerr << e.what() << std::endl;
