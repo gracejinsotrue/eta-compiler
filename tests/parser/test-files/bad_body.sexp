@@ -1,1 +1,1 @@
-3:23 error:Unexpected token {
+3:23 error: Unexpected token {

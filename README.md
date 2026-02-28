@@ -30,8 +30,9 @@ The project is built with CMake.
 `cmake -B build`
 `cmake --build build`
 3. Change the execution permission for scripts
-    - `chmod +x ./etac-build`
-4. To run lexer on .eta files, execute the following
+`chmod +x ./etac-build`
+`chmod +x ./run-tests`
+4. For example, to run lexer on .eta files, execute the following
 `./build/etac --lex <source_files>`
 This generates output files `.lexed` with the same name as input files, under the root directory.
 To specify an output directory, supply `-D <path>` command, where path is relative to the root.
@@ -40,10 +41,15 @@ If unspecified, the default path is the root directory.
 
 ## Tests
 ### Executing Test Harness
-1. Go the the eth directory (/home/student/eth)
+1. Inside Docker, go to the the eth directory (/home/student/eth)
 2. Execute these commands:
     - `eth -compilerpath ../shared -testpath ./tests/pa1 ./tests/pa1/ethScript`
     - `eth -compilerpath ../shared -testpath ./tests/pa2 ./tests/pa2/ethScript`
     - `eth -compilerpath ../shared -testpath ./tests/pa3 ./tests/pa3/ethScript`
     - `eth -compilerpath ../shared -testpath ../shared/tests/pa2_ta ../shared/tests/pa2_ta/ethScript`
     - `eth -compilerpath ../shared -testpath ../shared/tests/pa3-custom ../shared/tests/pa3-custom/ethScript`
+
+### Executing PA1/PA2 Custom tests
+1. Inside Docker, go to the eth directory (/home/student/shared)
+2. Execute the following script:
+ - `./run-tests`

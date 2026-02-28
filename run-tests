@@ -1,0 +1,41 @@
+#!/bin/sh
+set -e
+
+PROJECT_ROOT="$(cd "$(dirname "$0")" && pwd)"
+ETAC="$PROJECT_ROOT/build/etac"
+TEST_DIR="$PROJECT_ROOT/tests/pa3-custom"
+
+# ---------- Build ----------
+echo "=== Building compiler ==="
+rm -rf "$PROJECT_ROOT/build"
+"$PROJECT_ROOT/cmake-init"
+cmake --build "$PROJECT_ROOT/build" --parallel 2>&1 | tail -5
+echo ""
+
+if [ ! -x "$ETAC" ]; then
+    echo "ERROR: etac binary not found at $ETAC"
+    exit 1
+fi
+
+# ---------- Run lexer tests ----------
+echo "=== Running lexer tests ==="
+LEXER_TEST="$PROJECT_ROOT/build/tests/lexer_test"
+if [ -x "$LEXER_TEST" ]; then
+    "$LEXER_TEST" || exit 1
+else
+    echo "WARNING: lexer_test not found at $LEXER_TEST, skipping"
+fi
+echo ""
+
+# ---------- Run parser tests ----------
+echo "=== Running parser tests ==="
+PARSER_TEST_DIR="$PROJECT_ROOT/build/tests/parser"
+if [ -f "$PARSER_TEST_DIR/parser-test.py" ]; then
+    (cd "$PARSER_TEST_DIR" && python3 parser-test.py) || exit 1
+else
+    echo "WARNING: parser-test.py not found at $PARSER_TEST_DIR/parser-test.py, skipping"
+fi
+echo ""
+
+echo "All tests passed!"
+exit 0

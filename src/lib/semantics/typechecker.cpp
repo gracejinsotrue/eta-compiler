@@ -141,7 +141,12 @@ void TypeChecker::visit(UnaryExprNode &node) {
                 static_cast<uint64_t>(INT64_MAX) + 1;
             if (num->value() > abs_int64_min)
                 error(num->loc, "Integer literal out of bounds");
+            node.type = Int::make();
+            return;
         }
+        node.operand().accept(*this);
+        if (!node.operand().type->equals(*Int::make()))
+            error(node.operand().loc, "Operand of - must be int");
         node.type = Int::make();
         return;
     }
@@ -273,7 +278,7 @@ void TypeChecker::visit(SubscriptLvalNode &node) {
     Array *arr_t = dynamic_cast<Array *>(node.arr().type.get());
     if (arr_t == nullptr)
         error(node.arr().loc,
-              "Expected an array type, but found " + arr_t->to_string());
+              "Expected an array type, but found " + node.arr().type->to_string());
     IType *idx_t = node.index().type.get();
     if (!idx_t->equals(*Int::make()))
         error(node.index().loc, "Array index must be int");
@@ -333,7 +338,7 @@ void TypeChecker::visit(IfNode &node) {
     node.or_else().accept(*this);
     current_ctx_ = outer;
 
-    IType *then_t = node.then().type.get(), *else_t = node.then().type.get();
+    IType *then_t = node.then().type.get(), *else_t = node.or_else().type.get();
     if (then_t->equals(*Void::make()) && else_t->equals(*Void::make())) {
         node.type = Void::make();
     } else {

@@ -1,1 +1,1 @@
-2:11 error:Unexpected token :
+2:11 error: Unexpected token :

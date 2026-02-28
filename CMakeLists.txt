@@ -27,3 +27,4 @@ target_compile_definitions(etac PRIVATE ETA_STDLIB_DIR="${CMAKE_CURRENT_SOURCE_D
 target_link_libraries(etac PRIVATE CLI11 libeta)
 
 # add_subdirectory(tests)
+add_subdirectory(tests)

@@ -79,6 +79,7 @@ etac ("Test --typecheck") "-libpath $(testpath) --typecheck" {
     global-re-declare.eta;
     global-variable-interface-conflict.eta;
     if-duplicate.eta;
+    if-else-no-return.eta;
     if-else-scopes.eta;
     if-guard-bool.eta;
     if-leak-scope.eta;
@@ -126,6 +127,7 @@ etac ("Test --typecheck") "-libpath $(testpath) --typecheck" {
     single_body_scope_2.eta;
     sixseven.eta;
     subscript-non-array.eta;
+    unary-eval.eta;
     valid-simple.eta;
     while-duplicate.eta;
     while-guard-bool.eta;

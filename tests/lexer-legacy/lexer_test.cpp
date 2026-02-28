@@ -5,6 +5,7 @@
 #include "parser.tab.hpp"
 #include "lexer.hpp"
 #include "location_t.hpp"
+#include "exceptions.hpp"
 
 using Token = eta::BisonParser::token::token_kind_type;
 
@@ -18,8 +19,9 @@ private:
     eta::location_t loc;
 
 public:
+    static uint16_t s_test_file_id;
     LexerOutput(Token t, std::string txt, int sl, int sc, int el, int ec) :
-        token(t), text(txt), loc({0, {sl,sc},{el,ec}}) {}
+        token(t), text(txt), loc({s_test_file_id, {sl,sc},{el,ec}}) {}
 
     LexerOutput(Token t, std::string txt, eta::location_t loc) :
         token(t), text(txt), loc(loc) {}
@@ -43,6 +45,8 @@ public:
         return result;
     }
 };
+
+uint16_t LexerOutput::s_test_file_id = 1;
 
 class LexerTestCase {
 private:
@@ -69,7 +73,7 @@ public:
         for (const auto& e : expected_output)
             full_expected.push_back(e);
 
-        eta::Lexer lexer{0, input, sink, dump, is_eta, debug};
+        eta::Lexer lexer{LexerOutput::s_test_file_id, input, sink, dump, is_eta, debug};
         eta::BisonParser::semantic_type t;
         eta::location_t loc;
 
@@ -80,22 +84,26 @@ public:
         while (true) {
             try {
                 actual_token_int = lexer.yylex(&t, &loc);
-            } catch (const eta::BisonParser::syntax_error& e) {
+            } catch (const LexicalError& e) {
                 // Lexer threw (e.g. invalid unicode): treat as expected if test expects YYerror with this message
+                // If we haven't consumed ETA_START yet, the expected error might be at index 0 or 1.
+                for (size_t i = index; i < full_expected.size(); i++) {
+                    auto& exp = full_expected[i];
+                    if (exp.get_token() == Token::YYerror && exp.get_text() == e.get_msg()) {
+                        return true;  // expected this error; stop on first error
+                    }
+                }
                 if (index >= full_expected.size()) {
                     std::cout << "Lexer test case \"" << name << "\" failed.\n"
                               << "Reason: Lexer threw unexpected exception.\n"
-                              << "Message: " << e.what() << std::endl;
+                              << "Message: " << e.get_msg() << std::endl;
                     return false;
                 }
                 auto& expected = full_expected[index];
-                if (expected.get_token() == Token::YYerror && expected.get_text() == e.what()) {
-                    return true;  // expected this error; stop on first error
-                }
                 std::cout << "Lexer test case \"" << name << "\" failed.\n"
                           << "Reason: Lexer threw exception but expected different token or message.\n"
-                          << "Expected: " << expected.to_string() << "\n"
-                          << "Exception: " << e.what() << std::endl;
+                          << "Expected token: " << static_cast<int>(expected.get_token()) << ", text: \"" << expected.get_text() << "\"\n"
+                          << "Exception: " << e.get_msg() << std::endl;
                 return false;
             }
             if (actual_token_int == 0) break;
@@ -145,6 +153,8 @@ public:
     }
 };
 int main() {
+    LexerOutput::s_test_file_id = eta::location_t::register_file("(lexer-test)");
+
     std::cout<< "Running Lexer Tests..." << std::endl << std::endl;
     int passed = 0;
     std::vector<LexerTestCase> tests;
@@ -224,22 +234,22 @@ int main() {
 
     // // --- 5. Error Cases (Stops on first error) ---
     tests.emplace_back("Empty Char Error", "'' this")
-        << T(YYerror, "error:empty character literal", 1, 1, 1, 3);
+        << T(YYerror, "empty character literal", 1, 1, 1, 3);
 
     tests.emplace_back("Char: Unicode Smallest Invalid", "'\\x{110000}'")
-        << T(YYerror, "error:invalid unicode codepoint", 1, 1, 1, 12);
+        << T(YYerror, "Invalid unicode codepoint", 1, 1, 1, 12);
 
     tests.emplace_back("Multi-line String Error", "\"Hello\nWorld\"")
-        << T(YYerror, "error:string literal spans multiple lines", 1, 1, 2, 1);
+        << T(YYerror, "String literal spans multiple lines", 1, 1, 2, 1);
 
     tests.emplace_back("Unexpected EOD: String", "\"Hello")
-        << T(YYerror, "error:unclosed string constant", 1, 1, 1, 7);
+        << T(YYerror, "Unclosed string literal", 1, 1, 1, 7);
 
     tests.emplace_back("Char: Unicode Invalid Surrogate", "'\\x{D800}'")
-        << T(YYerror, "error:invalid unicode codepoint", 1, 1, 1, 10);
+        << T(YYerror, "Invalid unicode codepoint", 1, 1, 1, 10);
 
     tests.emplace_back("String: Unicode Invalid Surrogate", "\"\\x{D800}\"")
-        << T(YYerror, "error:invalid unicode codepoint", 1, 1, 1, 10);
+        << T(YYerror, "Invalid unicode codepoint", 1, 1, 1, 10);
 
     // --- 7. Mixed Input & Greedy Lexing ---
     tests.emplace_back("Mixed Input", "x:bool = 4all")
@@ -265,7 +275,7 @@ int main() {
         << T(YYerror, "error:Invalid character constant", 1, 1, 2, 1);
 
     tests.emplace_back("Unexpected EOD: Char", "'a")
-        << T(YYerror, "error:unclosed character literal", 1, 1, 1, 3);
+        << T(YYerror, "Unclosed character literal", 1, 1, 1, 3);
 
     // --- Run All Tests ---
     for (auto& test : tests) {

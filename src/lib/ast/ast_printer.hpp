@@ -402,14 +402,16 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         out_ << "))";
     }
 
-    // interface ::= ((method interface*))
+    // interface ::= ((method interface*))  — pretty-printed like ProgramNode
     void visit(InterfaceNode &node) override {
         out_ << "((";
+        indent_ += 1;
         for (size_t i = 0; i < node.methods().size(); i++) {
-            if (i != 0)
-                out_ << " ";
+            nl();
             node.methods()[i]->accept(*this);
         }
+        indent_ -= 1;
+        nl();
         out_ << "))";
     }
 

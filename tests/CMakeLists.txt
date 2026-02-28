@@ -1,8 +1,8 @@
 # tests/CMakeLists.txt
 
-# --- 1. Lexer Test ---
-add_executable(lexer_test lexer/lexer_test.cpp)
-target_link_libraries(lexer_test PRIVATE CLI11 libeta)
+# --- 1. Lexer Test (legacy) ---
+add_executable(lexer_test lexer-legacy/lexer_test.cpp)
+target_link_libraries(lexer_test PRIVATE libeta)
 
 # --- 3. Parser Python Test ---
 # Copy the entire parser folder (including parser-test.py and test-files) 
