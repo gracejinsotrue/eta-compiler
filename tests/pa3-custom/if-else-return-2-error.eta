@@ -1,0 +1,6 @@
+foo(): int {
+    if (true) { x: int = 5}
+    else { x: int = 5
+    return 1 }
+    // No return here — should be "Missing return"
+}

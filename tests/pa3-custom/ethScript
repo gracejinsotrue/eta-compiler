@@ -80,6 +80,7 @@ etac ("Test --typecheck") "-libpath $(testpath) --typecheck" {
     global-variable-interface-conflict.eta;
     if-duplicate.eta;
     if-else-no-return.eta;
+    if-else-return-2-error.eta;
     if-else-scopes.eta;
     if-guard-bool.eta;
     if-leak-scope.eta;
