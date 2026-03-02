@@ -6,6 +6,9 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/wait.h>
 
 #include "ast.hpp"
 #include "ast_printer.hpp"
@@ -28,7 +31,7 @@ constexpr int GeneralError = 4;
  * Executes complete compilation steps.
  */
 void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
-         std::ostream &parse_out, std::ostream &type_out, const bool is_eta,
+         std::ostream &parse_out, std::ostream &type_out, const bool irrun, const bool is_eta,
          const bool debug) {
 
     /* This is stupid, but we need this lexer-only block so that test-harness
@@ -73,7 +76,18 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
             interface_root->accept(checker);
         }
         type_out << "Valid Eta Program";
-        // std::cout << "Valid Eta Program" << std::endl;
+        
+        if(irrun){
+            //TODO
+            pid_t pid = fork();
+            if ( pid == 0 ) {
+                printf( "This is being printed from the child process\n" );
+            } else {
+                printf( "This is being printed in the parent process:\n"
+                    " - the process identifier (pid) of the child is %d\n", pid );
+            }
+        }
+
         return;
     } catch (const FileNotFoundError &e) {
         std::cerr << e.what() << std::endl;
@@ -153,12 +167,15 @@ int main(int argc, char **argv) {
                    "Specify where to find library interface files.")
         ->check(CLI::ExistingDirectory);
 
+    bool irrun = false;
+    app.add_flag("--irrun", irrun, "Executes Java interpreter over IR.");
+
     bool debug = false;
     app.add_option("--debug", debug, "Set lexer and parser debug mode to true");
 
     CLI11_PARSE(app, argc, argv);
 
-    if (lib_path.empty()) {
+    if (!src_files.empty() && lib_path.empty()) {
         lib_path = source_path / src_files[0].parent_path();
     }
 
@@ -253,7 +270,7 @@ int main(int argc, char **argv) {
                                      ? static_cast<std::ostream &>(type_ofs)
                                      : static_cast<std::ostream &>(nullstream);
 
-        run(id, ifs, lex_out, parse_out, type_out, is_eta, debug);
+        run(id, ifs, lex_out, parse_out, type_out, is_eta, irrun, debug);
 
         ifs.close();
     }
