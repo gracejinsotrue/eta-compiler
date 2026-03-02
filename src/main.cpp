@@ -175,7 +175,12 @@ int main(int argc, char **argv) {
 
     CLI11_PARSE(app, argc, argv);
 
-    if (!src_files.empty() && lib_path.empty()) {
+    if(src_files.empty()){
+        std::cerr << "No source files provided" << std::endl;
+        return ExitCode::GeneralError;
+    }
+
+    if (lib_path.empty()) {
         lib_path = source_path / src_files[0].parent_path();
     }
 
