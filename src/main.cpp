@@ -154,7 +154,7 @@ int main(int argc, char **argv) {
                 throw CLI::ValidationError(
                     "Source file must end with .eta or .eti");
             }
-        });
+        })->required();
 
     std::filesystem::path source_path{"."};
     app.add_option(
@@ -174,11 +174,6 @@ int main(int argc, char **argv) {
     app.add_option("--debug", debug, "Set lexer and parser debug mode to true");
 
     CLI11_PARSE(app, argc, argv);
-
-    if(src_files.empty()){
-        std::cerr << "No source files provided" << std::endl;
-        return ExitCode::GeneralError;
-    }
 
     if (lib_path.empty()) {
         lib_path = source_path / src_files[0].parent_path();
