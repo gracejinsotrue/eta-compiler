@@ -1,4 +1,11 @@
 #!/bin/bash
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR"
 
-javac -d build -classpath "lib/java_cup.jar:lib/jflex.jar:${CLASSPATH}" @pa4_student_files.txt
-java -cp ./build/:./lib/java_cup.jar:/lib/jflex.jar edu.cornell.cs.cs4120.xic.ir.interpret.Main
+# Now javac will look for ./src/ relative to SCRIPT_DIR
+javac -d "build" \
+  -classpath "lib/java_cup.jar:lib/jflex.jar:${CLASSPATH}" \
+  @"pa4_student_files.txt"
+
+java -cp "build:lib/java_cup.jar:lib/jflex.jar" \
+  edu.cornell.cs.cs4120.xic.ir.interpret.Cli "$@"
