@@ -1,0 +1,285 @@
+#ifndef __IR_AST_HPP__
+#define __IR_AST_HPP__
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace eta::ir {
+
+class Node {
+  public:
+    virtual ~Node() = default;
+};
+
+class Expr : public Node {};
+class Stmt : public Node {};
+
+// Expressions
+
+class Const : public Expr {
+  private:
+    uint64_t value_;
+
+  public:
+    Const(uint64_t value) : value_(value) {};
+
+    uint64_t value() { return value_; }
+};
+
+class Temp : public Expr {
+  private:
+    std::string name_;
+
+  public:
+    Temp(std::string name) : name_(name) {};
+
+    std::string &name() { return name_; }
+};
+
+class Mem : public Expr {
+  private:
+    std::unique_ptr<Expr> expr_;
+
+  public:
+    Mem(std::unique_ptr<Expr> expr) : expr_(std::move(expr)) {};
+
+    Expr &expr() { return *expr_; }
+};
+
+class Name : public Expr {
+  private:
+    std::string name_;
+
+  public:
+    Name(std::string name) : name_(name) {};
+
+    std::string name() { return name_; }
+};
+
+enum class OpType {
+    ADD,
+    SUB,
+    MUL,
+    HMUL,
+    MOD,
+    AND,
+    OR,
+    XOR,
+    LSHIFT,
+    RSHIFT,
+    ARSHIFT,
+    EQ,
+    NEQ,
+    LT,
+    ULT,
+    GT,
+    LEQ,
+    GEQ
+};
+
+// clang-format off
+static inline std::string optype_tostring(OpType op) {
+    switch (op) {
+        case OpType::ADD: return "ADD";
+        case OpType::SUB: return "SUB";
+        case OpType::MUL: return "MUL";
+        case OpType::HMUL: return "HMUL";
+        case OpType::MOD: return "MOD";
+        case OpType::AND: return "AND";
+        case OpType::OR: return "OR";
+        case OpType::XOR: return "XOR";
+        case OpType::LSHIFT: return "LSHIFT";
+        case OpType::RSHIFT: return "RSHIFT";
+        case OpType::ARSHIFT: return "ARSHIFT";
+        case OpType::EQ: return "EQ";
+        case OpType::NEQ: return "NEQ";
+        case OpType::LT: return "LT";
+        case OpType::ULT: return "ULT";
+        case OpType::GT: return "GT";
+        case OpType::LEQ: return "LEQ";
+        case OpType::GEQ: return "GEQ";
+    }
+}
+// clang-format on
+
+class BinOp : public Expr {
+  private:
+    OpType op_type_;
+    std::unique_ptr<Expr> left_;
+    std::unique_ptr<Expr> right_;
+
+  public:
+    BinOp(OpType op_type, std::unique_ptr<Expr> left,
+          std::unique_ptr<Expr> right)
+        : op_type_(op_type), left_(std::move(left)),
+          right_(std::move(right)) {};
+
+    OpType op_type() { return op_type_; }
+    Expr &left() { return *left_; }
+    Expr &right() { return *right_; }
+};
+
+class ESeq : public Expr {
+  private:
+    std::unique_ptr<Stmt> stmt_;
+    std::unique_ptr<Expr> expr_;
+
+  public:
+    ESeq(std::unique_ptr<Stmt> stmt, std::unique_ptr<Expr> expr)
+        : stmt_(std::move(stmt)), expr_(std::move(expr)) {}
+
+    Stmt &stmt() { return *stmt_; }
+    Expr &expr() { return *expr_; }
+};
+
+class ECall : public Expr {
+  private:
+    std::unique_ptr<Expr> target_;
+    std::vector<std::unique_ptr<Expr>> args_;
+
+  public:
+    ECall(std::unique_ptr<Expr> target, std::vector<std::unique_ptr<Expr>> args)
+        : target_(std::move(target)), args_(std::move(args)) {};
+
+    Expr &target() { return *target_; }
+    std::vector<std::unique_ptr<Expr>> &args() { return args_; }
+};
+
+// Statements
+
+class Move : public Stmt {
+  private:
+    std::unique_ptr<Expr> dest_;
+    std::unique_ptr<Expr> source_;
+
+  public:
+    Move(std::unique_ptr<Expr> dest, std::unique_ptr<Expr> source)
+        : dest_(std::move(dest)), source_(std::move(source)) {}
+
+    Expr &dest() { return *dest_; }
+    Expr &source() { return *source_; }
+};
+
+class CJump : public Stmt {
+  private:
+    std::unique_ptr<Expr> test_;
+    std::string label_t_;
+    std::string label_f_;
+
+  public:
+    CJump(std::unique_ptr<Expr> test, std::string label_t, std::string label_f)
+        : test_(std::move(test)), label_t_(label_t), label_f_(label_f) {};
+
+    Expr &test() { return *test_; }
+    std::string label_t() { return label_t_; }
+    std::string label_f() { return label_f_; }
+};
+
+class Jump : public Stmt {
+  private:
+    std::string label_dest_;
+
+  public:
+    Jump(std::string label_dest) : label_dest_(label_dest) {}
+
+    std::string label_dest() { return label_dest_; }
+};
+
+class Label : public Stmt {
+  private:
+    std::string name_;
+
+  public:
+    Label(std::string name) : name_(name) {};
+
+    std::string name() { return name_; }
+};
+
+class Return : public Stmt {
+  private:
+    std::vector<std::unique_ptr<Expr>> ret_vals_;
+
+  public:
+    Return(std::vector<std::unique_ptr<Expr>> ret_vals)
+        : ret_vals_(std::move(ret_vals)) {}
+
+    std::vector<std::unique_ptr<Expr>> &ret_vals() { return ret_vals_; }
+};
+
+class SSeq : public Stmt {
+  private:
+    std::vector<std::unique_ptr<Stmt>> stmts_;
+
+  public:
+    SSeq(std::vector<std::unique_ptr<Stmt>> stmts)
+        : stmts_(std::move(stmts)) {};
+
+    std::vector<std::unique_ptr<Stmt>> &stmts() { return stmts_; }
+};
+
+class SCall : public Stmt {
+  private:
+    std::unique_ptr<Expr> target_;
+    std::vector<std::unique_ptr<Expr>> args_;
+    uint64_t n_rets_;
+
+  public:
+    SCall(uint64_t n_rets, std::unique_ptr<Expr> target, decltype(args_) args)
+        : target_(std::move(target)), args_(std::move(args)), n_rets_(n_rets) {}
+
+    Expr &target() { return *target_; }
+    decltype(args_) &args() { return args_; }
+    uint64_t n_rets() { return n_rets_; }
+};
+
+// Top Level Nodes
+
+class FuncDecl : public Node {
+  private:
+    std::string name_;
+    std::unique_ptr<Stmt> body_;
+
+  public:
+    FuncDecl(std::string name, std::unique_ptr<Stmt> body)
+        : name_(name), body_(std::move(body)) {}
+
+    std::string name() { return name_; }
+    Stmt &body() { return *body_; }
+};
+
+class Data {
+  private:
+    std::string name_;
+    std::vector<uint64_t> data_;
+
+  public:
+    Data(std::string name, std::vector<uint64_t> data)
+        : name_(name), data_(std::move(data)) {}
+
+    std::string name() { return name_; }
+    std::vector<uint64_t> &data() { return data_; }
+};
+
+class CompUnit : public Node {
+  private:
+    std::string name_;
+    std::unordered_map<std::string, std::unique_ptr<FuncDecl>> functions_;
+    std::unordered_map<std::string, Data> data_;
+
+  public:
+    CompUnit(std::string name, decltype(functions_) functions,
+             decltype(data_) data)
+        : name_(name), functions_(std::move(functions)),
+          data_(std::move(data)) {}
+
+    std::string name() { return name_; }
+    decltype(functions_) &functions() { return functions_; }
+    decltype(data_) &data() { return data_; }
+};
+
+} // namespace eta::ir
+
+#endif
