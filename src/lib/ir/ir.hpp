@@ -1,24 +1,23 @@
 #ifndef __IR_AST_HPP__
 #define __IR_AST_HPP__
 
-#include "ir_visitor.hpp"
+#include "visitor.hpp"
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 namespace eta::ir {
 
 #define WITH_ACCEPT_IR()                                                       \
-    void accept(IRVisitor &visitor) { visitor.visit(*this); }
+    void accept(Visitor &visitor) { visitor.visit(*this); }
 
 class Node {
   public:
     virtual ~Node() = default;
 
-    virtual void accept(IRVisitor &visitor) = 0;
+    virtual void accept(Visitor &visitor) = 0;
 
     /** Downcast cast a unique_ptr holding an arbitrary ir::Node to
      * a specific ir::Node subtype.

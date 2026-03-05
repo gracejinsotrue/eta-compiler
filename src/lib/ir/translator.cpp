@@ -1,8 +1,7 @@
 #include "translator.hpp"
-#include "ast.hpp"
+#include "ast/ast.hpp"
 #include "ir.hpp"
 #include "type.hpp"
-#include <concepts>
 #include <format>
 #include <memory>
 #include <sstream>
@@ -10,21 +9,21 @@
 
 namespace eta::ir {
 
-void IRTranslator::visit(NumNode &node) {
+void IRTranslator::visit(ast::Num &node) {
     result = std::make_unique<Const>(node.value());
 };
 
-void IRTranslator::visit(BoolNode &node) {
+void IRTranslator::visit(ast::Bool &node) {
     result = std::make_unique<Const>(node.value() ? 1 : 0);
 };
 
-void IRTranslator::visit(CharNode &node) {
+void IRTranslator::visit(ast::Char &node) {
     // TODO: the nodes?? arent storing??? the real value???? that makes like no
     // sense
     // result = std::make_unique<Const>(node.value());
 };
 
-void IRTranslator::visit(StrNode &node) {
+void IRTranslator::visit(ast::Str &node) {
     std::vector<uint64_t> data = {node.value().size()};
     for (const uint64_t c : node.value()) {
         data.push_back(c);
@@ -34,7 +33,7 @@ void IRTranslator::visit(StrNode &node) {
     string_const_idx += 1;
 };
 
-void IRTranslator::visit(IdNode &node) {
+void IRTranslator::visit(ast::Id &node) {
     if (glob_names.contains(node.name())) {
         result = std::make_unique<Mem>(
             std::make_unique<Name>(std::format("_{}", node.name())));
@@ -43,11 +42,11 @@ void IRTranslator::visit(IdNode &node) {
     }
 };
 
-void IRTranslator::visit(BinaryExprNode &node) {};
+void IRTranslator::visit(ast::BinaryExpr &node) {};
 
-void IRTranslator::visit(UnaryExprNode &node) {
+void IRTranslator::visit(ast::UnaryExpr &node) {
     switch (node.op()) {
-    case eta::UnOp::UMINUS: {
+    case ast::UnOp::UMINUS: {
         node.operand().accept(*this);
         result =
             std::make_unique<BinOp>(OpType::SUB, std::make_unique<Const>(0),
@@ -59,20 +58,22 @@ void IRTranslator::visit(UnaryExprNode &node) {
     }
 };
 
-void IRTranslator::visit(FunctionCallNode &node) {};
+void IRTranslator::visit(ast::FunctionCall &node) {};
 
-void IRTranslator::visit(ArrayNode &node) {
+void IRTranslator::visit(ast::Array &node) {
     // build Call[_eta_alloc, node.size() + 1] (+1 to account for the array
     // length)
 
     // assign block at returned pointer to array size
 
     // assign the rest of the array after that
+    // be careful here to handle nested arrays properly (i.e. check the
+    // annotation nodes for a size initialiser)
 
     // return a reference to the location of the returned address + 8
 };
 
-void IRTranslator::visit(BlockNode &node) {
+void IRTranslator::visit(ast::Block &node) {
     std::vector<std::unique_ptr<Stmt>> stmts;
     for (auto &stmt : node.body()) {
         stmt->accept(*this);
@@ -83,33 +84,31 @@ void IRTranslator::visit(BlockNode &node) {
     result = std::make_unique<SSeq>(std::move(stmts));
 };
 
-void IRTranslator::visit(IfNode &node) {};
+void IRTranslator::visit(ast::If &node) {};
 
-void IRTranslator::visit(WhileNode &node) {};
+void IRTranslator::visit(ast::While &node) {};
 
-void IRTranslator::visit(SubscriptExprNode &node) {};
+void IRTranslator::visit(ast::SubscriptExpr &node) {};
 
-void IRTranslator::visit(IntAnnotationNode &node) {};
+void IRTranslator::visit(ast::IntAnnotation &node) { std::unreachable(); };
+void IRTranslator::visit(ast::BoolAnnotation &node) { std::unreachable(); };
+void IRTranslator::visit(ast::ArrayAnnotation &node) { std::unreachable(); };
 
-void IRTranslator::visit(BoolAnnotationNode &node) {};
+void IRTranslator::visit(ast::IdLval &node) {};
 
-void IRTranslator::visit(ArrayAnnotationNode &node) {};
+void IRTranslator::visit(ast::SubscriptLval &node) {};
 
-void IRTranslator::visit(IdLvalNode &node) {};
+void IRTranslator::visit(ast::Return &node) {};
 
-void IRTranslator::visit(SubscriptLvalNode &node) {};
+void IRTranslator::visit(ast::Assignment &node) {};
 
-void IRTranslator::visit(ReturnNode &node) {};
+void IRTranslator::visit(ast::CallStmt &node) {};
 
-void IRTranslator::visit(AssignmentNode &node) {};
+void IRTranslator::visit(ast::GlobalDecl &node) {};
 
-void IRTranslator::visit(CallStmtNode &node) {};
+void IRTranslator::visit(ast::Use &node) {};
 
-void IRTranslator::visit(GlobalDeclNode &node) {};
-
-void IRTranslator::visit(UseNode &node) {};
-
-void IRTranslator::visit(DeclNode &node) {};
+void IRTranslator::visit(ast::Decl &node) {};
 
 // Encode a single type according to the Eta ABI spec
 [[nodiscard]] std::string encode_type(const IType *type) {
@@ -132,7 +131,7 @@ void IRTranslator::visit(DeclNode &node) {};
 }
 
 // Mangle a function's name according to the Eta ABI spec
-[[nodiscard]] std::string mangle_fname(FunctionDefNode &node) {
+[[nodiscard]] std::string mangle_fname(ast::FunctionDef &node) {
     std::ostringstream name;
     name << "_I";
     for (const auto &c : node.id().name()) {
@@ -158,19 +157,15 @@ void IRTranslator::visit(DeclNode &node) {};
     return name.str();
 }
 
-void IRTranslator::visit(FunctionDefNode &node) {
+void IRTranslator::visit(ast::FunctionDef &node) {
     std::string fname = mangle_fname(node);
-
     node.body().accept(*this); // always a BlockNode
     result = std::make_unique<FuncDecl>(fname, Node::take_as<SSeq>(result));
 };
 
-// TODO: do we even give a gaf here?? i dont think we'll *ever* be translating
-// an interface into IR
-void IRTranslator::visit(MethodDeclNode &node) {};
+void IRTranslator::visit(ast::MethodDecl &node) { std::unreachable(); };
+void IRTranslator::visit(ast::Interface &node) { std::unreachable(); };
 
-void IRTranslator::visit(InterfaceNode &node) {};
-
-void IRTranslator::visit(ProgramNode &node) {};
+void IRTranslator::visit(ast::Program &node) {};
 
 } // namespace eta::ir

@@ -1,8 +1,8 @@
 #ifndef __TYPECHECKER_HPP__
 #define __TYPECHECKER_HPP__
 
-#include "ast.hpp"
-#include "ast_visitor.hpp"
+#include "ast/ast.hpp"
+#include "ast/visitor.hpp"
 #include "context.hpp"
 #include "location_t.hpp"
 #include <memory>
@@ -14,12 +14,12 @@ namespace eta {
 // clang-format off
 template <typename T>
 concept FunctionalNode = requires(T t) {
-    { t.params() } -> std::same_as<std::vector<std::unique_ptr<DeclNode>> &>;
-    { t.ret_annotations() } -> std::same_as<std::vector<std::unique_ptr<AnnotationNode>> &>;
+    { t.params() } -> std::same_as<std::vector<std::unique_ptr<ast::Decl>> &>;
+    { t.ret_annotations() } -> std::same_as<std::vector<std::unique_ptr<ast::Annotation>> &>;
 };
 // clang-format on
 
-class TypeChecker : public ASTVisitor {
+class TypeChecker : public ast::Visitor {
   private:
     std::unique_ptr<Context> root_ctx_;
     std::unique_ptr<Context> interface_ctx_;
@@ -32,11 +32,11 @@ class TypeChecker : public ASTVisitor {
     bool in_interface_ = false;
     std::string current_eti_ = "";
 
-    Function *check_fn_call(FunctionCallNode *call_node);
+    Function *check_fn_call(ast::FunctionCall *call_node);
     [[noreturn]] void error(const location_t &loc, const std::string &msg);
     template <FunctionalNode T>
-    [[nodiscard]] inline std::unique_ptr<Function> build_fn_type(T &fnode);
-    bool check_assignment(ASTNode *node, const IType *expect_t);
+    [[nodiscard]] inline std::unique_ptr<Function> build_fn_type(T &f_node);
+    bool check_assignment(ast::Node *node, const IType *expect_t);
 
   public:
     TypeChecker()
@@ -44,37 +44,37 @@ class TypeChecker : public ASTVisitor {
           interface_ctx_(std::make_unique<Context>(nullptr)),
           current_ctx_(root_ctx_.get()) {}
 
-    void build(InterfaceNode &interface);
-    void check(ProgramNode &program);
+    void build(ast::Interface &interface);
+    void check(ast::Program &program);
 
-    void visit(NumNode &node) override;
-    void visit(BoolNode &node) override;
-    void visit(CharNode &node) override;
-    void visit(StrNode &node) override;
-    void visit(IdNode &node) override;
-    void visit(BinaryExprNode &node) override;
-    void visit(UnaryExprNode &node) override;
-    void visit(FunctionCallNode &node) override;
-    void visit(ArrayNode &node) override;
-    void visit(BlockNode &node) override;
-    void visit(IfNode &node) override;
-    void visit(WhileNode &node) override;
-    void visit(SubscriptExprNode &node) override;
-    void visit(IntAnnotationNode &node) override;
-    void visit(BoolAnnotationNode &node) override;
-    void visit(ArrayAnnotationNode &node) override;
-    void visit(IdLvalNode &node) override;
-    void visit(SubscriptLvalNode &node) override;
-    void visit(ReturnNode &node) override;
-    void visit(AssignmentNode &node) override;
-    void visit(CallStmtNode &node) override;
-    void visit(GlobalDeclNode &node) override;
-    void visit(UseNode &node) override;
-    void visit(DeclNode &node) override;
-    void visit(FunctionDefNode &node) override;
-    void visit(MethodDeclNode &node) override;
-    void visit(InterfaceNode &node) override;
-    void visit(ProgramNode &node) override;
+    void visit(ast::Num &node) override;
+    void visit(ast::Bool &node) override;
+    void visit(ast::Char &node) override;
+    void visit(ast::Str &node) override;
+    void visit(ast::Id &node) override;
+    void visit(ast::BinaryExpr &node) override;
+    void visit(ast::UnaryExpr &node) override;
+    void visit(ast::FunctionCall &node) override;
+    void visit(ast::Array &node) override;
+    void visit(ast::Block &node) override;
+    void visit(ast::If &node) override;
+    void visit(ast::While &node) override;
+    void visit(ast::SubscriptExpr &node) override;
+    void visit(ast::IntAnnotation &node) override;
+    void visit(ast::BoolAnnotation &node) override;
+    void visit(ast::ArrayAnnotation &node) override;
+    void visit(ast::IdLval &node) override;
+    void visit(ast::SubscriptLval &node) override;
+    void visit(ast::Return &node) override;
+    void visit(ast::Assignment &node) override;
+    void visit(ast::CallStmt &node) override;
+    void visit(ast::GlobalDecl &node) override;
+    void visit(ast::Use &node) override;
+    void visit(ast::Decl &node) override;
+    void visit(ast::FunctionDef &node) override;
+    void visit(ast::MethodDecl &node) override;
+    void visit(ast::Interface &node) override;
+    void visit(ast::Program &node) override;
 };
 
 } // namespace eta

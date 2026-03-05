@@ -1,7 +1,7 @@
 #ifndef __TRANSLATOR_HPP__
 #define __TRANSLATOR_HPP__
 
-#include "ast_visitor.hpp"
+#include "ast/visitor.hpp"
 #include "ir.hpp"
 #include <unordered_set>
 
@@ -26,7 +26,7 @@ namespace eta::ir {
 // i've done some of the translations already, just follow my example and it
 // should be good i hope
 
-class IRTranslator : ASTVisitor {
+class IRTranslator : ast::Visitor {
   private:
     std::unique_ptr<CompUnit> root;
     std::unique_ptr<Node> result;
@@ -35,36 +35,36 @@ class IRTranslator : ASTVisitor {
     std::unordered_set<std::string> glob_names;
 
   public:
-    IRTranslator(ProgramNode &program);
+    IRTranslator(ast::Program &program);
 
-    void visit(NumNode &node) override;
-    void visit(BoolNode &node) override;
-    void visit(CharNode &node) override;
-    void visit(StrNode &node) override;
-    void visit(IdNode &node) override;
-    void visit(BinaryExprNode &node) override;
-    void visit(UnaryExprNode &node) override;
-    void visit(FunctionCallNode &node) override;
-    void visit(ArrayNode &node) override;
-    void visit(BlockNode &node) override;
-    void visit(IfNode &node) override;
-    void visit(WhileNode &node) override;
-    void visit(SubscriptExprNode &node) override;
-    void visit(IntAnnotationNode &node) override;
-    void visit(BoolAnnotationNode &node) override;
-    void visit(ArrayAnnotationNode &node) override;
-    void visit(IdLvalNode &node) override;
-    void visit(SubscriptLvalNode &node) override;
-    void visit(ReturnNode &node) override;
-    void visit(AssignmentNode &node) override;
-    void visit(CallStmtNode &node) override;
-    void visit(GlobalDeclNode &node) override;
-    void visit(UseNode &node) override;
-    void visit(DeclNode &node) override;
-    void visit(FunctionDefNode &node) override;
-    void visit(MethodDeclNode &node) override;
-    void visit(InterfaceNode &node) override;
-    void visit(ProgramNode &node) override;
+    void visit(ast::Num &node) override;
+    void visit(ast::Bool &node) override;
+    void visit(ast::Char &node) override;
+    void visit(ast::Str &node) override;
+    void visit(ast::Id &node) override;
+    void visit(ast::BinaryExpr &node) override;
+    void visit(ast::UnaryExpr &node) override;
+    void visit(ast::FunctionCall &node) override;
+    void visit(ast::Array &node) override;
+    void visit(ast::Block &node) override;
+    void visit(ast::If &node) override;
+    void visit(ast::While &node) override;
+    void visit(ast::SubscriptExpr &node) override;
+    void visit(ast::IntAnnotation &node) override;
+    void visit(ast::BoolAnnotation &node) override;
+    void visit(ast::ArrayAnnotation &node) override;
+    void visit(ast::IdLval &node) override;
+    void visit(ast::SubscriptLval &node) override;
+    void visit(ast::Return &node) override;
+    void visit(ast::Assignment &node) override;
+    void visit(ast::CallStmt &node) override;
+    void visit(ast::GlobalDecl &node) override;
+    void visit(ast::Use &node) override;
+    void visit(ast::Decl &node) override;
+    void visit(ast::FunctionDef &node) override;
+    void visit(ast::MethodDecl &node) override;
+    void visit(ast::Interface &node) override;
+    void visit(ast::Program &node) override;
 };
 
 } // namespace eta::ir

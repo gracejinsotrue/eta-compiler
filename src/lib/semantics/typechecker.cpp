@@ -1,5 +1,5 @@
 #include "typechecker.hpp"
-#include "ast.hpp"
+#include "ast/ast.hpp"
 #include "exceptions.hpp"
 #include "libcache.hpp"
 #include <cassert>
@@ -19,17 +19,17 @@ void TypeChecker::error(const location_t &loc, const std::string &msg) {
 
 // =========== Expression visitors ===========
 
-void TypeChecker::visit(NumNode &node) {
+void TypeChecker::visit(ast::Num &node) {
     if (node.value() > static_cast<uint64_t>(INT64_MAX)) {
         error(node.loc, "Integer literal out of bounds");
     }
     node.type = Int::make();
 }
-void TypeChecker::visit(BoolNode &node) { node.type = Bool::make(); }
-void TypeChecker::visit(CharNode &node) { node.type = Int::make(); }
-void TypeChecker::visit(StrNode &node) { node.type = Array::make(Int::make()); }
+void TypeChecker::visit(ast::Bool &node) { node.type = Bool::make(); }
+void TypeChecker::visit(ast::Char &node) { node.type = Int::make(); }
+void TypeChecker::visit(ast::Str &node) { node.type = Array::make(Int::make()); }
 
-void TypeChecker::visit(IdNode &node) {
+void TypeChecker::visit(ast::Id &node) {
     if (node.name() == "_") {
         node.type = Unit::make();
         return;
@@ -44,14 +44,14 @@ void TypeChecker::visit(IdNode &node) {
     node.type = t->clone();
 }
 
-void TypeChecker::visit(BinaryExprNode &node) {
+void TypeChecker::visit(ast::BinaryExpr &node) {
     node.left().accept(*this);
     node.right().accept(*this);
     IType *lt = node.left().type.get();
     IType *rt = node.right().type.get();
 
     switch (node.op()) {
-    case BinOp::PLUS: {
+    case ast::BinOp::PLUS: {
         if (lt->equals(*Int::make()) && rt->equals(*Int::make())) {
             node.type = Int::make();
         } else if (const auto *l = dynamic_cast<const Array *>(lt);
@@ -69,13 +69,13 @@ void TypeChecker::visit(BinaryExprNode &node) {
         }
         return;
     }
-    case BinOp::MINUS:
-    case BinOp::TIMES:
-    case BinOp::HIGH_MULT:
-    case BinOp::DIV:
-    case BinOp::MOD: {
+    case ast::BinOp::MINUS:
+    case ast::BinOp::TIMES:
+    case ast::BinOp::HIGH_MULT:
+    case ast::BinOp::DIV:
+    case ast::BinOp::MOD: {
         const std::string fail_with =
-            "Operands of " + binop_tostring(node.op()) + " must be int";
+            "Operands of " + ast::binop_tostring(node.op()) + " must be int";
         if (!lt->equals(*Int::make()))
             error(node.left().loc, fail_with);
         if (!rt->equals(*Int::make()))
@@ -83,23 +83,23 @@ void TypeChecker::visit(BinaryExprNode &node) {
         node.type = Int::make();
         return;
     }
-    case BinOp::LT:
-    case BinOp::LEQ:
-    case BinOp::GT:
-    case BinOp::GEQ: {
+    case ast::BinOp::LT:
+    case ast::BinOp::LEQ:
+    case ast::BinOp::GT:
+    case ast::BinOp::GEQ: {
         if (!lt->equals(*Int::make())) {
             error(node.left().loc,
-                  "Operands of " + binop_tostring(node.op()) + " must be int");
+                  "Operands of " + ast::binop_tostring(node.op()) + " must be int");
         }
         if (!rt->equals(*Int::make())) {
             error(node.right().loc,
-                  "Operands of " + binop_tostring(node.op()) + " must be int");
+                  "Operands of " + ast::binop_tostring(node.op()) + " must be int");
         }
         node.type = Bool::make();
         return;
     }
-    case BinOp::EQ:
-    case BinOp::NEQ: {
+    case ast::BinOp::EQ:
+    case ast::BinOp::NEQ: {
         if (lt->equals(*Int::make()) && rt->equals(*Int::make())) {
             node.type = Bool::make();
         } else if (lt->equals(*Bool::make()) && rt->equals(*Bool::make())) {
@@ -111,14 +111,14 @@ void TypeChecker::visit(BinaryExprNode &node) {
             error(node.right().loc,
                   std::format("Operands of {} must be the same type (int, "
                               "bool, or array)",
-                              binop_tostring(node.op())));
+                              ast::binop_tostring(node.op())));
         }
         return;
     }
-    case BinOp::AND:
-    case BinOp::OR: {
+    case ast::BinOp::AND:
+    case ast::BinOp::OR: {
         const std::string fail_with =
-            "Operands of " + binop_tostring(node.op()) + " must be bool";
+            "Operands of " + ast::binop_tostring(node.op()) + " must be bool";
         if (!lt->equals(*Bool::make()))
             error(node.left().loc, fail_with);
         if (!rt->equals(*Bool::make()))
@@ -129,14 +129,14 @@ void TypeChecker::visit(BinaryExprNode &node) {
     }
 }
 
-// Special-case: when the operand of UMINUS is a NumNode, we bypass the
-// normal NumNode visitor (which rejects values > INT64_MAX) and instead
+// Special-case: when the operand of UMINUS is a ast::Num, we bypass the
+// normal ast::Num visitor (which rejects values > INT64_MAX) and instead
 // allow values up to 2^63 (the absolute value of INT64_MIN). This lets
 // -9223372036854775808 parse correctly as INT64_MIN while still rejecting
 // bare 9223372036854775808 and -9223372036854775809.
-void TypeChecker::visit(UnaryExprNode &node) {
-    if (node.op() == UnOp::UMINUS) {
-        if (auto *num = dynamic_cast<NumNode *>(&node.operand())) {
+void TypeChecker::visit(ast::UnaryExpr &node) {
+    if (node.op() == ast::UnOp::UMINUS) {
+        if (auto *num = dynamic_cast<ast::Num *>(&node.operand())) {
             constexpr uint64_t abs_int64_min =
                 static_cast<uint64_t>(INT64_MAX) + 1;
             if (num->value() > abs_int64_min)
@@ -154,13 +154,13 @@ void TypeChecker::visit(UnaryExprNode &node) {
     node.operand().accept(*this);
     const IType *t = node.operand().type.get();
     switch (node.op()) {
-    case UnOp::NOT:
+    case ast::UnOp::NOT:
         if (!t->equals(*Bool::make())) {
             error(node.operand().loc, "Operand of ! must be bool");
         }
         node.type = Bool::make();
         return;
-    case UnOp::LENGTH:
+    case ast::UnOp::LENGTH:
         if (dynamic_cast<const Array *>(t) == nullptr) {
             error(node.operand().loc, "Operand of length must be an array");
         }
@@ -175,7 +175,7 @@ void TypeChecker::visit(UnaryExprNode &node) {
 // is consumed). Resolves the callee from context or interface, verifies
 // argument count and types, then sets result_ to the return type. For
 // single-return functions the result is unwrapped from the tuple.
-void TypeChecker::visit(FunctionCallNode &node) {
+void TypeChecker::visit(ast::FunctionCall &node) {
     IType *ft = current_ctx_->lookup(node.id().name());
     if (!ft)
         error(node.id().loc,
@@ -193,7 +193,7 @@ void TypeChecker::visit(FunctionCallNode &node) {
     }
 
     for (size_t i = 0; i < args.size(); i++) {
-        ExprNode *a_node = args[i].get();
+        ast::Expr *a_node = args[i].get();
         a_node->accept(*this);
         IType *a_type = a_node->type.get();
         if (!a_type->equals(*params->at(i)))
@@ -209,7 +209,7 @@ void TypeChecker::visit(FunctionCallNode &node) {
 // first element and require all others to be compatible; the resolved type
 // is the most concrete common type across elements (e.g. mixing any[] and
 // int[] yields int[]).
-void TypeChecker::visit(ArrayNode &node) {
+void TypeChecker::visit(ast::Array &node) {
     auto &elems = node.elements();
     if (elems.empty()) {
         node.type = Array::make(Any::make());
@@ -230,7 +230,7 @@ void TypeChecker::visit(ArrayNode &node) {
     node.type = Array::make(elem_t->clone());
 }
 
-void TypeChecker::visit(SubscriptExprNode &node) {
+void TypeChecker::visit(ast::SubscriptExpr &node) {
     node.arr().accept(*this);
     node.index().accept(*this);
     Array *arr_t = dynamic_cast<Array *>(node.arr().type.get());
@@ -244,9 +244,9 @@ void TypeChecker::visit(SubscriptExprNode &node) {
 
 // =========== Annotation visitors (set result_) ===========
 
-void TypeChecker::visit(IntAnnotationNode &node) { node.type = Int::make(); }
-void TypeChecker::visit(BoolAnnotationNode &node) { node.type = Bool::make(); }
-void TypeChecker::visit(ArrayAnnotationNode &node) {
+void TypeChecker::visit(ast::IntAnnotation &node) { node.type = Int::make(); }
+void TypeChecker::visit(ast::BoolAnnotation &node) { node.type = Bool::make(); }
+void TypeChecker::visit(ast::ArrayAnnotation &node) {
     node.inner_annotation().accept(*this);
     if (node.has_size()) {
         node.size().accept(*this);
@@ -258,7 +258,7 @@ void TypeChecker::visit(ArrayAnnotationNode &node) {
 
 // =========== Lvalue visitors ===========
 
-void TypeChecker::visit(IdLvalNode &node) {
+void TypeChecker::visit(ast::IdLval &node) {
     if (node.id().name() == "_") {
         node.type = Unit::make();
         return;
@@ -272,7 +272,7 @@ void TypeChecker::visit(IdLvalNode &node) {
     node.type = t->clone();
 }
 
-void TypeChecker::visit(SubscriptLvalNode &node) {
+void TypeChecker::visit(ast::SubscriptLval &node) {
     node.arr().accept(*this);
     node.index().accept(*this);
     Array *arr_t = dynamic_cast<Array *>(node.arr().type.get());
@@ -295,7 +295,7 @@ void TypeChecker::visit(SubscriptLvalNode &node) {
 
 // SEQ / EMPTY rules: open a child scope, check statements sequentially,
 // error if a void-typed statement is followed by another (unreachable).
-void TypeChecker::visit(BlockNode &node) {
+void TypeChecker::visit(ast::Block &node) {
     Context *outer = current_ctx_;
     current_ctx_ = current_ctx_->make_child();
 
@@ -319,7 +319,7 @@ void TypeChecker::visit(BlockNode &node) {
 
 // IF / IFELSE rules: guard must be bool. Without else → unit.
 // With else → lub(then_type, else_type): void only if both branches void.
-void TypeChecker::visit(IfNode &node) {
+void TypeChecker::visit(ast::If &node) {
     node.test().accept(*this);
     if (!node.test().type->equals(*Bool::make()))
         error(node.test().loc, "Condition must be bool");
@@ -347,7 +347,7 @@ void TypeChecker::visit(IfNode &node) {
 }
 
 // WHILE rule: guard must be bool, always produces unit (loop may not run).
-void TypeChecker::visit(WhileNode &node) {
+void TypeChecker::visit(ast::While &node) {
     node.test().accept(*this);
     if (!node.test().type->equals(*Bool::make()))
         error(node.test().loc, "Condition must be bool");
@@ -362,7 +362,7 @@ void TypeChecker::visit(WhileNode &node) {
 
 // RETURN rule: number and types of returned expressions must match the
 // enclosing function's declared return types. Always produces void.
-void TypeChecker::visit(ReturnNode &node) {
+void TypeChecker::visit(ast::Return &node) {
     auto &vals = node.values();
 
     if (vals.size() != current_return_types_.size())
@@ -381,7 +381,7 @@ void TypeChecker::visit(ReturnNode &node) {
     node.type = Void::make();
 }
 
-Function *TypeChecker::check_fn_call(FunctionCallNode *call) {
+Function *TypeChecker::check_fn_call(ast::FunctionCall *call) {
     IType *ft_raw = current_ctx_->lookup(call->id().name());
     if (!ft_raw)
         error(call->id().loc,
@@ -406,13 +406,13 @@ Function *TypeChecker::check_fn_call(FunctionCallNode *call) {
     return ft;
 }
 
-bool TypeChecker::check_assignment(ASTNode *node, const IType *expect_t) {
-    if (auto *decl = dynamic_cast<DeclNode *>(node)) {
+bool TypeChecker::check_assignment(ast::Node *node, const IType *expect_t) {
+    if (auto *decl = dynamic_cast<ast::Decl *>(node)) {
         IType *dt = decl->annotation().type.get();
         if (!dt->equals(*expect_t))
             error(decl->loc, "Expected " + expect_t->to_string() +
                                  ", but found " + dt->to_string());
-    } else if (auto *idlv = dynamic_cast<IdLvalNode *>(node)) {
+    } else if (auto *idlv = dynamic_cast<ast::IdLval *>(node)) {
         if (idlv->id().name() == "_")
             return false;
         IType *vt = current_ctx_->lookup(idlv->id().name());
@@ -422,7 +422,7 @@ bool TypeChecker::check_assignment(ASTNode *node, const IType *expect_t) {
         if (!vt->equals(*expect_t))
             error(idlv->loc, "Expected " + expect_t->to_string() +
                                  ", but found " + vt->to_string());
-    } else if (auto *sub = dynamic_cast<SubscriptLvalNode *>(node)) {
+    } else if (auto *sub = dynamic_cast<ast::SubscriptLval *>(node)) {
         IType *lval_t = sub->type.get();
         if (!lval_t->equals(*expect_t))
             error(sub->loc, "Expected " + expect_t->to_string() +
@@ -432,11 +432,11 @@ bool TypeChecker::check_assignment(ASTNode *node, const IType *expect_t) {
 }
 
 // =====================================================================
-// AssignmentNode
+// ast::Assignment
 //
 // Handles all forms of assignment and variable initialization in Eta.
-// The LHS is a vector of destinations (DeclNode, IdLvalNode, or
-// SubscriptLvalNode) and the RHS is a vector of expressions.
+// The LHS is a vector of destinations (ast::Decl, ast::IdLval, or
+// ast::SubscriptLval) and the RHS is a vector of expressions.
 //
 // There are two cases, tried in order:
 //
@@ -450,16 +450,16 @@ bool TypeChecker::check_assignment(ASTNode *node, const IType *expect_t) {
 //       compatible.
 //
 // Each destination (d) is one of:
-//   - DeclNode   (x:t)       → new variable, insert into context
-//   - IdLvalNode (x or _)    → existing variable or wildcard discard
-//   - SubscriptLvalNode (a[i]) → array element assignment
+//   - ast::Decl   (x:t)       → new variable, insert into context
+//   - ast::IdLval (x or _)    → existing variable or wildcard discard
+//   - ast::SubscriptLval (a[i]) → array element assignment
 // =====================================================================
-void TypeChecker::visit(AssignmentNode &node) {
+void TypeChecker::visit(ast::Assignment &node) {
     auto &lhs = node.lhs();
     auto &rhs = node.init_vals();
 
     write_ctx_ = std::make_unique<Context>(nullptr);
-    if (auto *call = dynamic_cast<FunctionCallNode *>(rhs[0].get());
+    if (auto *call = dynamic_cast<ast::FunctionCall *>(rhs[0].get());
         rhs.size() == 1 && call != nullptr) {
         // MultiAssignCall inference rule
         Function *ft = check_fn_call(call);
@@ -525,7 +525,7 @@ void TypeChecker::visit(AssignmentNode &node) {
 // PRCALL rule: a standalone call statement. Only procedures (functions
 // with empty return type) are allowed here; calling a function that
 // returns values as a bare statement is an error
-void TypeChecker::visit(CallStmtNode &node) {
+void TypeChecker::visit(ast::CallStmt &node) {
     auto &call = node.call();
     call.accept(*this);
     IType *ft = current_ctx_->lookup(call.id().name());
@@ -559,7 +559,7 @@ void TypeChecker::visit(CallStmtNode &node) {
 
 // VARDECL / ARRAYDECL rule: bare declaration without initialization
 // (e.g. `x:int` or `a:int[n][]`). Inserts the variable into the context.
-void TypeChecker::visit(DeclNode &node) {
+void TypeChecker::visit(ast::Decl &node) {
     if (current_ctx_->contains(node.id().name()) ||
         (write_ctx_ != nullptr &&
          write_ctx_->contains_local(node.id().name()))) {
@@ -577,7 +577,7 @@ void TypeChecker::visit(DeclNode &node) {
 
 // Global variable declaration (at top level, outside any function).
 // May optionally have an initializer (restricted to literals by the spec).
-void TypeChecker::visit(GlobalDeclNode &node) {
+void TypeChecker::visit(ast::GlobalDecl &node) {
     const bool dup_symbol = current_ctx_->contains_local(node.id().name());
     const std::string name = node.id().name();
 
@@ -598,10 +598,10 @@ void TypeChecker::visit(GlobalDeclNode &node) {
     current_ctx_->insert(node.id().name(), t);
 }
 
-void TypeChecker::visit(UseNode &node) {
+void TypeChecker::visit(ast::Use &node) {
     auto eti_name = node.id().name();
     try {
-        eta::InterfaceNode *inode =
+        eta::ast::Interface *inode =
             eta::LibCache::get_instance().load(eti_name + ".eti");
         in_interface_ = true;
         current_eti_ = eti_name;
@@ -618,7 +618,7 @@ void TypeChecker::visit(UseNode &node) {
 // scope, adds parameters, then checks the body. For functions (non-empty
 // return types) the body must have type void (every path must return).
 // For procedures, the body may have any statement type.
-void TypeChecker::visit(FunctionDefNode &node) {
+void TypeChecker::visit(ast::FunctionDef &node) {
     Context *outer = current_ctx_;
     current_ctx_ = current_ctx_->make_child();
 
@@ -680,7 +680,7 @@ template <FunctionalNode T>
     return fn_type;
 }
 
-void TypeChecker::visit(MethodDeclNode &node) {
+void TypeChecker::visit(ast::MethodDecl &node) {
     auto name = node.id().name();
     std::unique_ptr<Function> fn_type = build_fn_type(node);
     const bool exists = interface_ctx_->contains(name);
@@ -699,7 +699,7 @@ void TypeChecker::visit(MethodDeclNode &node) {
     interface_origins_[name] = current_eti_;
 }
 
-void TypeChecker::visit(InterfaceNode &node) {
+void TypeChecker::visit(ast::Interface &node) {
     for (const auto &decl : node.methods()) {
         decl->accept(*this);
     }
@@ -714,14 +714,14 @@ void TypeChecker::visit(InterfaceNode &node) {
 //      the context so that mutual recursion and forward references work.
 //   3. Second pass: type-check each function body and global initializer.
 // =====================================================================
-void TypeChecker::visit(ProgramNode &node) {
+void TypeChecker::visit(ast::Program &node) {
     for (auto &use : node.uses()) {
         use->accept(*this);
     }
 
     // First pass: register all top-level names
     for (auto &decl : node.decls()) {
-        if (auto *fn = dynamic_cast<FunctionDefNode *>(decl.get())) {
+        if (auto *fn = dynamic_cast<ast::FunctionDef *>(decl.get())) {
             if (current_ctx_->contains_local(fn->id().name())) {
                 error(fn->id().loc, "Duplicate function " + fn->id().name());
             }
@@ -735,7 +735,7 @@ void TypeChecker::visit(ProgramNode &node) {
             }
             fn->type = std::move(fn_type);
             current_ctx_->insert(fn->id().name(), fn->type.get());
-        } else if (auto *gd = dynamic_cast<GlobalDeclNode *>(decl.get())) {
+        } else if (auto *gd = dynamic_cast<ast::GlobalDecl *>(decl.get())) {
             // "contains" instead of "contains_local" to check against
             // interface file global function declarations
             if (current_ctx_->contains(gd->id().name())) {
@@ -747,9 +747,9 @@ void TypeChecker::visit(ProgramNode &node) {
 
     // Second pass: type-check bodies and initializers
     for (auto &decl : node.decls()) {
-        if (auto *fn = dynamic_cast<FunctionDefNode *>(decl.get())) {
+        if (auto *fn = dynamic_cast<ast::FunctionDef *>(decl.get())) {
             fn->accept(*this);
-        } else if (auto *gd = dynamic_cast<GlobalDeclNode *>(decl.get())) {
+        } else if (auto *gd = dynamic_cast<ast::GlobalDecl *>(decl.get())) {
             if (gd->has_init_val()) {
                 IType *g_t = gd->annotation().type.get();
                 IType *i_t = gd->init_val().type.get();
@@ -763,6 +763,6 @@ void TypeChecker::visit(ProgramNode &node) {
     }
 }
 
-void TypeChecker::check(ProgramNode &program) { program.accept(*this); }
+void TypeChecker::check(ast::Program &program) { program.accept(*this); }
 
 } // namespace eta

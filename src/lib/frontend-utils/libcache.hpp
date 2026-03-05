@@ -6,7 +6,7 @@
 #include <fstream>
 #include <string>
 #include <stdexcept>
-#include "ast.hpp"
+#include "ast/ast.hpp"
 #include "lexer.hpp"
 #include "parser.tab.hpp"
 #include "nullstream.hpp"
@@ -18,7 +18,7 @@ namespace eta {
  */
 class LibCache {
     private:
-        std::unordered_map<std::string, std::unique_ptr<eta::InterfaceNode>> cache_;
+        std::unordered_map<std::string, std::unique_ptr<eta::ast::Interface>> cache_;
         std::filesystem::path libpath_;
         std::filesystem::path stdlibpath_;
 
@@ -49,7 +49,7 @@ class LibCache {
          * Throws FileNotFoundError when requested library file is not found.
          * Throws std::runtime_error when input stream cannot be opened.
          */
-        eta::InterfaceNode* load(const std::string& filename) {
+        eta::ast::Interface* load(const std::string& filename) {
             if (auto it = cache_.find(filename); it != cache_.end()) {
                 return it->second.get();
             }
@@ -75,8 +75,8 @@ class LibCache {
             NullStream ns;
             eta::Lexer lexer{ id, ifs, ns, false, false, false };
             
-            std::unique_ptr<eta::ProgramNode> astroot;
-            std::unique_ptr<eta::InterfaceNode> intfroot;
+            std::unique_ptr<eta::ast::Program> astroot;
+            std::unique_ptr<eta::ast::Interface> intfroot;
             eta::BisonParser parser{ lexer, astroot, intfroot, false };
             
             parser.parse();

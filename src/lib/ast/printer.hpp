@@ -4,12 +4,11 @@
 #define __AST_PRINTER_HPP__
 
 #include "ast.hpp"
-#include "ast_visitor.hpp"
+#include "visitor.hpp"
 #include <sstream>
 #include <string>
-#include <vector>
 
-namespace eta {
+namespace eta::ast {
 // Pass-through stream: no auto newlines; visitor controls layout.
 class somestream {
   private:
@@ -81,8 +80,8 @@ static inline std::string escape_char(const std::string &s) {
     return s;
 }
 
-class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
-                                       // it must implement each pure virtual
+class Printer : public Visitor { // astprinter inherits from astvisitor so
+                                    // it must implement each pure virtual
   private:
     somestream out_;
     int indent_ = 0; // current indent (number of spaces) for compact .parsed
@@ -107,28 +106,28 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     //
 
     void
-    visit(NumNode &node) override { // just write value directly to out_ so real
+    visit(Num &node) override { // just write value directly to out_ so real
         out_ << node.value();
     }
 
-    void visit(BoolNode &node)
+    void visit(Bool &node)
         override { // override tells the compiler that the method is supposed to
                    // override a virtual method from the parent class.
         out_ << (node.value() ? "true" : "false");
     }
 
-    void visit(CharNode &node) override {
+    void visit(Char &node) override {
         out_ << "'" << escape_char(node.value()) << "'";
     }
 
-    void visit(StrNode &node) override {
+    void visit(Str &node) override {
         out_ << "\"" << escape_string(node.value()) << "\"";
     }
 
   private:
-    void visit(IdNode &node) override { out_ << node.name(); }
+    void visit(Id &node) override { out_ << node.name(); }
 
-    void visit(BinaryExprNode &node)
+    void visit(BinaryExpr &node)
         override { // we decided that these are recursive visitors
         out_ << "(" << binop_tostring(node.op())
              << " "; // first we write the open paren and the node operator
@@ -143,13 +142,13 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         out_ << ")";
     }
 
-    void visit(UnaryExprNode &node) override {
+    void visit(UnaryExpr &node) override {
         out_ << "(" << unop_tostring(node.op()) << " ";
         node.operand().accept(*this);
         out_ << ")";
     }
 
-    // void visit(FunctionCallNode &node) override;
+    // void visit(FunctionCall &node) override;
 
     // op ::= (⟨op⟩ arg*)
     // print("Hello, World!\n")  →  (print "Hello, World!\n")
@@ -158,7 +157,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     // we don't need accept because we just need the string, and then we iterate
     // over args method, where each arg is a std::unique_ptr<ExprNode>
     // (therefore it can be anything), and then we call accept.
-    void visit(FunctionCallNode &node) override {
+    void visit(FunctionCall &node) override {
         out_ << "(" << node.id().name();
         for (const auto &arg : node.args()) {
             out_ << " ";
@@ -167,9 +166,9 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         out_ << ")";
     }
 
-    // void visit(ArrayNode &node) override;
+    // void visit(Array &node) override;
     // array constructor like {x, y} becomes (x y)
-    void visit(ArrayNode &node) override {
+    void visit(Array &node) override {
         out_ << "("; // the same as functioncall but there is just no name at
                      // the front
         for (size_t i = 0; i < node.elements().size(); i++) {
@@ -180,7 +179,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         out_ << ")";
     }
     // block ::= (stmt*); first stmt on same line as (, rest get nl+indent
-    void visit(BlockNode &node) override {
+    void visit(Block &node) override {
         out_ << "(";
         indent_ += 1;
         for (size_t i = 0; i < node.body().size(); i++) {
@@ -204,7 +203,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     // if (pred) { expr = 59 } -> (if pred ((= expr 59)))
     // therefore the pattern is (->if followed by condition
     // expression->then-branch->else-branch-> clsoing
-    void visit(IfNode &node) override {
+    void visit(If &node) override {
         out_ << "(if ";
         node.test().accept(*this); // test() returns const ExprNode&
         out_ << " ";
@@ -218,7 +217,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     }
 
     // while expr stmt; compact: (while expr then nl+indent for body
-    void visit(WhileNode &node) override {
+    void visit(While &node) override {
         out_ << "(while ";
         node.test().accept(*this);
         indent_ += 1;
@@ -231,7 +230,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     // subscript expr node:  b[0] = {1, 0} -> (= ([] b 0) (1 0))
     // therefore array indexing uses [] as operator form followed by array
     // expression and then index expression
-    void visit(SubscriptExprNode &node) override {
+    void visit(SubscriptExpr &node) override {
         out_ << "([] ";
         node.arr().accept(*this);
         out_ << " ";
@@ -242,9 +241,9 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     // args: int[][] -> (args ([] ([] int))
     // int and bool are just atoms, and array types wrawp recurrisvely as ([]
     // inner_type)
-    void visit(IntAnnotationNode &node) override { out_ << "int"; }
-    void visit(BoolAnnotationNode &node) override { out_ << "bool"; }
-    void visit(ArrayAnnotationNode &node) override {
+    void visit(IntAnnotation &node) override { out_ << "int"; }
+    void visit(BoolAnnotation &node) override { out_ << "bool"; }
+    void visit(ArrayAnnotation &node) override {
         out_ << "([] ";
         node.inner_annotation().accept(*this);
         if (node.has_size()) {
@@ -256,10 +255,10 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     // pred = !pred -> (= pred (! pred))
     // b[0] = {1, 0}-> (= ([] b 0) (1 0))
     // idlvalnode is just wrapping an inode
-    void visit(IdLvalNode &node) override { node.id().accept(*this); }
+    void visit(IdLval &node) override { node.id().accept(*this); }
     // subcriptlvalnode has arraylvalue, index expression and optional size,
     // therefore:
-    void visit(SubscriptLvalNode &node) override {
+    void visit(SubscriptLval &node) override {
         out_ << "([] ";
         node.arr().accept(*this);
         out_ << " ";
@@ -272,7 +271,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     }
     // return pred, expr; - > (return pred expr)
 
-    void visit(ReturnNode &node) override {
+    void visit(Return &node) override {
 
         out_ << "(return";
         for (const auto &val : node.values()) {
@@ -283,11 +282,11 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     }
     // Procedure call as statement: print("hi") -> (print "hi"), not (= _ (print
     // "hi"))
-    void visit(CallStmtNode &node) override { node.call().accept(*this); }
+    void visit(CallStmt &node) override { node.call().accept(*this); }
     // c3po: int = 'x' + 47;
     //  -> (= (c3po int) (+ 'x' 47))
     // z:int -> (z int)
-    void visit(AssignmentNode &node) override {
+    void visit(Assignment &node) override {
         if (node.has_init_vals()) {
             out_ << "(= ";
             if (node.lhs().size() > 1)
@@ -325,7 +324,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     // globdecl ::= (:global ⟨id⟩ type) | (:global ⟨id⟩ type ⟨value⟩)
     // therfore global like len: int = 100 becomes (:global len int 100)
     // points: int[] -> (:global points ([] int))
-    void visit(GlobalDeclNode &node) override {
+    void visit(GlobalDecl &node) override {
         out_ << "(:global ";
         node.id().accept(*this);
         out_ << " ";
@@ -338,7 +337,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     }
     // use ::= (use ⟨id⟩)
     // use io -> (use io)
-    void visit(UseNode &node) override {
+    void visit(Use &node) override {
         out_ << "(use ";
         node.id().accept(*this);
         out_ << ")";
@@ -346,7 +345,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
 
     // decl ::= (⟨id⟩ type)
     // a: int -> (a int)
-    void visit(DeclNode &node) override {
+    void visit(Decl &node) override {
         out_ << "(";
         node.id().accept(*this);
         out_ << " ";
@@ -358,7 +357,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     //     (main ((args ([] ([] int)))) () (...))
 
     // (foo () () then nl+indent for block
-    void visit(FunctionDefNode &node) override {
+    void visit(FunctionDef &node) override {
         out_ << "(";
         node.id().accept(*this);
         out_ << " (";
@@ -384,7 +383,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     }
 
     // method interface ::= (⟨id⟩ (decl*) (type*))
-    void visit(MethodDeclNode &node) override {
+    void visit(MethodDecl &node) override {
         out_ << "(";
         node.id().accept(*this);
         out_ << " (";
@@ -403,7 +402,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     }
 
     // interface ::= ((method interface*))  — pretty-printed like ProgramNode
-    void visit(InterfaceNode &node) override {
+    void visit(Interface &node) override {
         out_ << "((";
         indent_ += 1;
         for (size_t i = 0; i < node.methods().size(); i++) {
@@ -416,7 +415,7 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
     }
 
     // program ::= (() then nl+1sp, ( then each use/global/method on new line
-    void visit(ProgramNode &node) override {
+    void visit(Program &node) override {
         out_ << "(";
         indent_ = 1;
         nl();
@@ -449,5 +448,5 @@ class ASTPrinter : public ASTVisitor { // astprinter inherits from astvisitor so
         out_ << ")"; // close method list AND the outer list oops
     }
 };
-} // namespace eta
+} // namespace eta::ast
 #endif

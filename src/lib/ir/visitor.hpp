@@ -20,9 +20,9 @@ class SCall;
 class FuncDecl;
 class CompUnit;
 
-class IRVisitor {
+class Visitor { // ir::Visitor
   public:
-    virtual ~IRVisitor() = default;
+    virtual ~Visitor() = default;
 
     virtual void visit(Const &node) = 0;
     virtual void visit(Temp &node) = 0;

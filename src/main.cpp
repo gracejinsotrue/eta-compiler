@@ -5,13 +5,13 @@
 #include <iostream>
 #include <memory>
 #include <string>
-#include <vector>
-#include <unistd.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <unistd.h>
+#include <vector>
 
-#include "ast.hpp"
-#include "ast_printer.hpp"
+#include "ast/ast.hpp"
+#include "ast/printer.hpp"
 #include "exceptions.hpp"
 #include "lexer.hpp"
 #include "libcache.hpp"
@@ -29,34 +29,36 @@ constexpr int GeneralError = 4;
 
 /**
  * Forks current process and runs java interpreter on the child process.
- * [bin_path] is the path to 
+ * [bin_path] is the path to
  */
-void run_java_interpreter(std::string script_path, std::string ir_file){
+void run_java_interpreter(std::string script_path, std::string ir_file) {
 
     std::filesystem::path ir_path = std::filesystem::canonical(ir_file);
     std::string abs_ir_string = ir_path.string();
-    
+
     pid_t pid = fork();
 
     if (pid < 0) {
         std::cerr << "-irrun: Fork failed\n";
     } else if (pid == 0) {
         // Check environment variables.
-        const char* java_home = getenv("JAVA_HOME");
+        const char *java_home = getenv("JAVA_HOME");
         if (java_home) {
-            std::string new_path = std::string(java_home) + "/bin:" + getenv("PATH");
+            std::string new_path =
+                std::string(java_home) + "/bin:" + getenv("PATH");
             setenv("PATH", new_path.c_str(), 1);
         }
 
-        char* arg0 = strdup(script_path.c_str());
-        char* arg_ir = strdup(abs_ir_string.c_str());
-        char* args[] = { arg0, arg_ir, nullptr };
+        char *arg0 = strdup(script_path.c_str());
+        char *arg_ir = strdup(abs_ir_string.c_str());
+        char *args[] = {arg0, arg_ir, nullptr};
 
         execvp(args[0], args);
 
         perror("execvp failed");
         std::cerr << "Tried to execute: " << args[0] << std::endl;
-        free(arg0); //strdup mallocs, so free it. but this won't be called if child process succeeds.
+        free(arg0); // strdup mallocs, so free it. but this won't be called if
+                    // child process succeeds.
         free(arg_ir);
         _exit(EXIT_FAILURE);
     } else {
@@ -67,9 +69,11 @@ void run_java_interpreter(std::string script_path, std::string ir_file){
         if (waitpid(pid, &status, 0) == -1) {
             perror("waitpid failed");
         } else if (WIFEXITED(status)) {
-            std::cout << "[Parent] Child exited with code " << WEXITSTATUS(status) << std::endl;
+            std::cout << "[Parent] Child exited with code "
+                      << WEXITSTATUS(status) << std::endl;
         } else if (WIFSIGNALED(status)) {
-            std::cout << "[Parent] Child killed by signal " << WTERMSIG(status) << std::endl;
+            std::cout << "[Parent] Child killed by signal " << WTERMSIG(status)
+                      << std::endl;
         }
 
         std::cout << "[Parent] Resume main program.\n";
@@ -79,14 +83,9 @@ void run_java_interpreter(std::string script_path, std::string ir_file){
 /**
  * Executes complete compilation steps.
  */
-void run(uint16_t file_id, 
-    std::istream &input, 
-    std::ostream &lexer_out,
-    std::ostream &parse_out, 
-    std::ostream &type_out,
-    std::ostream &ir_out, 
-    const bool is_eta, 
-    const bool debug) {
+void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
+         std::ostream &parse_out, std::ostream &type_out, std::ostream &ir_out,
+         const bool is_eta, const bool debug) {
 
     /* This is stupid, but we need this lexer-only block so that test-harness
      * passes */
@@ -110,10 +109,10 @@ void run(uint16_t file_id,
 
     // Real run:
     eta::Lexer lexer{file_id, input, lexer_out, false, is_eta, debug};
-    std::unique_ptr<eta::ProgramNode> ast_root;
-    std::unique_ptr<eta::InterfaceNode> interface_root;
+    std::unique_ptr<eta::ast::Program> ast_root;
+    std::unique_ptr<eta::ast::Interface> interface_root;
     eta::BisonParser parser{lexer, ast_root, interface_root, debug};
-    eta::ASTPrinter printer;
+    eta::ast::Printer printer;
     eta::TypeChecker checker;
 
     try {
@@ -200,7 +199,8 @@ int main(int argc, char **argv) {
                 throw CLI::ValidationError(
                     "Source file must end with .eta or .eti");
             }
-        })->required();
+        })
+        ->required();
 
     std::filesystem::path source_path{"."};
     app.add_option(
@@ -217,21 +217,25 @@ int main(int argc, char **argv) {
     app.add_flag("--irrun", irrun, "Executes Java interpreter over IR.");
 
     bool irgen = false;
-    app.add_flag("--irgen", irgen, "Generates an intermediate representation of the source file.");
+    app.add_flag(
+        "--irgen", irgen,
+        "Generates an intermediate representation of the source file.");
 
     bool debug = false;
     app.add_flag("--debug", debug, "Set lexer and parser debug mode to true");
 
     std::filesystem::path existing_ir;
-    app.add_option("--irtest", existing_ir, "Run IR interpreter on a pre-existing IR code")
+    app.add_option("--irtest", existing_ir,
+                   "Run IR interpreter on a pre-existing IR code")
         ->check(CLI::ExistingFile);
 
     CLI11_PARSE(app, argc, argv);
 
     /* ------- Temporary block for IR testing -------------- */
-    
-    if(!existing_ir.empty()){
-        run_java_interpreter("./java-interpreter/pa4_student_build", existing_ir);
+
+    if (!existing_ir.empty()) {
+        run_java_interpreter("./java-interpreter/pa4_student_build",
+                             existing_ir);
         return 0;
     }
 
@@ -269,36 +273,42 @@ int main(int argc, char **argv) {
         std::ofstream lexer_ofs, parser_ofs, type_ofs, ir_ofs, devnull;
         std::filesystem::path irgen_file;
 
-        auto open_out_file = [&](std::ofstream& stream, const std::string& ext) {
+        auto open_out_file = [&](std::ofstream &stream,
+                                 const std::string &ext) {
             std::filesystem::create_directories(full_out_dir);
             auto file_path = full_out_dir / filename;
             file_path.replace_extension(ext);
             stream.open(file_path);
             if (!stream.is_open()) {
-                std::cerr << "Error: Could not open output file: " << file_path << std::endl;
+                std::cerr << "Error: Could not open output file: " << file_path
+                          << std::endl;
                 exit(ExitCode::FileError);
             }
             return file_path;
         };
 
-        if (lex_flag)       open_out_file(lexer_ofs, ".lexed");
-        if (parse_flag)     open_out_file(parser_ofs, ".parsed");
-        if (typecheck_flag) open_out_file(type_ofs, ".typed");
+        if (lex_flag)
+            open_out_file(lexer_ofs, ".lexed");
+        if (parse_flag)
+            open_out_file(parser_ofs, ".parsed");
+        if (typecheck_flag)
+            open_out_file(type_ofs, ".typed");
         if (irgen || irrun) {
             irgen_file = open_out_file(ir_ofs, ".ir");
         }
 
-        std::ostream &lex_out   = lex_flag       ? lexer_ofs  : devnull;
-        std::ostream &parse_out = parse_flag     ? parser_ofs : devnull;
-        std::ostream &type_out  = typecheck_flag ? type_ofs   : devnull;
-        std::ostream &ir_out    = (irgen||irrun) ? ir_ofs     : devnull;
+        std::ostream &lex_out = lex_flag ? lexer_ofs : devnull;
+        std::ostream &parse_out = parse_flag ? parser_ofs : devnull;
+        std::ostream &type_out = typecheck_flag ? type_ofs : devnull;
+        std::ostream &ir_out = (irgen || irrun) ? ir_ofs : devnull;
 
         run(id, ifs, lex_out, parse_out, type_out, ir_out, is_eta, debug);
 
         if (irrun) {
             ir_out.flush();
             ir_ofs.close();
-            run_java_interpreter("./java-interpreter/pa4_student_build", irgen_file.string());
+            run_java_interpreter("./java-interpreter/pa4_student_build",
+                                 irgen_file.string());
         }
 
         ifs.close();
