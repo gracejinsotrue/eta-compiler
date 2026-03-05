@@ -19,6 +19,15 @@ class Node {
 
     virtual void accept(Visitor &visitor) = 0;
 
+    /** Perform a runtime check to see if the current ir::Node can be casted to
+     * the target subtype T
+     */
+    template <typename T>
+        requires(std::derived_from<T, Node>)
+    bool is() const {
+        return dynamic_cast<const T *>(this) != nullptr;
+    }
+
     /** Downcast cast a unique_ptr holding an arbitrary ir::Node to
      * a specific ir::Node subtype.
      *

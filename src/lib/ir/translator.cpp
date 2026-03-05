@@ -159,7 +159,7 @@ void IRTranslator::visit(ast::Decl &node) {};
 
 void IRTranslator::visit(ast::FunctionDef &node) {
     std::string fname = mangle_fname(node);
-    node.body().accept(*this); // always a BlockNode
+    node.body().accept(*this); // always a Block
     result = std::make_unique<FuncDecl>(fname, Node::take_as<SSeq>(result));
 };
 
