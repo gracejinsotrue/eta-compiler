@@ -35,5 +35,5 @@ target_include_directories(analyzers PUBLIC
     ${CMAKE_CURRENT_BINARY_DIR}
 )
 
-target_link_libraries(analyzers INTERFACE frontend-utils)
+target_link_libraries(analyzers PUBLIC ast semantics frontend-utils)
 

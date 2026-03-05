@@ -10,7 +10,7 @@
 
 namespace eta::ir {
 
-#define WITH_ACCEPT()                                                          \
+#define WITH_ACCEPT_IR()                                                       \
     void accept(IRVisitor &visitor) { visitor.visit(*this); }
 
 class Node {
@@ -32,7 +32,7 @@ class Const : public Expr {
   public:
     Const(uint64_t value) : value_(value) {};
     uint64_t value() { return value_; }
-    WITH_ACCEPT()
+    WITH_ACCEPT_IR()
 };
 
 class Temp : public Expr {
@@ -42,7 +42,7 @@ class Temp : public Expr {
   public:
     Temp(std::string name) : name_(name) {};
     std::string &name() { return name_; }
-    WITH_ACCEPT()
+    WITH_ACCEPT_IR()
 };
 
 class Mem : public Expr {
@@ -52,7 +52,7 @@ class Mem : public Expr {
   public:
     Mem(std::unique_ptr<Expr> expr) : expr_(std::move(expr)) {};
     Expr &expr() { return *expr_; }
-    WITH_ACCEPT()
+    WITH_ACCEPT_IR()
 };
 
 class Name : public Expr {
@@ -62,7 +62,7 @@ class Name : public Expr {
   public:
     Name(std::string name) : name_(name) {};
     std::string name() { return name_; }
-    WITH_ACCEPT()
+    WITH_ACCEPT_IR()
 };
 
 enum class OpType {
@@ -125,7 +125,7 @@ class BinOp : public Expr {
     OpType op_type() { return op_type_; }
     Expr &left() { return *left_; }
     Expr &right() { return *right_; }
-    WITH_ACCEPT()
+    WITH_ACCEPT_IR()
 };
 
 class ESeq : public Expr {
@@ -138,7 +138,7 @@ class ESeq : public Expr {
         : stmt_(std::move(stmt)), expr_(std::move(expr)) {}
     Stmt &stmt() { return *stmt_; }
     Expr &expr() { return *expr_; }
-    WITH_ACCEPT()
+    WITH_ACCEPT_IR()
 };
 
 class ECall : public Expr {
@@ -151,7 +151,7 @@ class ECall : public Expr {
         : target_(std::move(target)), args_(std::move(args)) {};
     Expr &target() { return *target_; }
     std::vector<std::unique_ptr<Expr>> &args() { return args_; }
-    WITH_ACCEPT()
+    WITH_ACCEPT_IR()
 };
 
 // Statements
@@ -166,7 +166,7 @@ class Move : public Stmt {
         : dest_(std::move(dest)), source_(std::move(source)) {}
     Expr &dest() { return *dest_; }
     Expr &source() { return *source_; }
-    WITH_ACCEPT()
+    WITH_ACCEPT_IR()
 };
 
 class CJump : public Stmt {
@@ -181,7 +181,7 @@ class CJump : public Stmt {
     Expr &test() { return *test_; }
     std::string label_t() { return label_t_; }
     std::string label_f() { return label_f_; }
-    WITH_ACCEPT()
+    WITH_ACCEPT_IR()
 };
 
 class Jump : public Stmt {
@@ -191,7 +191,7 @@ class Jump : public Stmt {
   public:
     Jump(std::string label_dest) : label_dest_(label_dest) {}
     std::string label_dest() { return label_dest_; }
-    WITH_ACCEPT()
+    WITH_ACCEPT_IR()
 };
 
 class Label : public Stmt {
@@ -201,7 +201,7 @@ class Label : public Stmt {
   public:
     Label(std::string name) : name_(name) {};
     std::string name() { return name_; }
-    WITH_ACCEPT()
+    WITH_ACCEPT_IR()
 };
 
 class Return : public Stmt {
@@ -212,7 +212,7 @@ class Return : public Stmt {
     Return(std::vector<std::unique_ptr<Expr>> ret_vals)
         : ret_vals_(std::move(ret_vals)) {}
     std::vector<std::unique_ptr<Expr>> &ret_vals() { return ret_vals_; }
-    WITH_ACCEPT()
+    WITH_ACCEPT_IR()
 };
 
 class SSeq : public Stmt {
@@ -223,7 +223,7 @@ class SSeq : public Stmt {
     SSeq(std::vector<std::unique_ptr<Stmt>> stmts)
         : stmts_(std::move(stmts)) {};
     std::vector<std::unique_ptr<Stmt>> &stmts() { return stmts_; }
-    WITH_ACCEPT()
+    WITH_ACCEPT_IR()
 };
 
 class SCall : public Stmt {
@@ -238,7 +238,7 @@ class SCall : public Stmt {
     Expr &target() { return *target_; }
     decltype(args_) &args() { return args_; }
     uint64_t n_rets() { return n_rets_; }
-    WITH_ACCEPT()
+    WITH_ACCEPT_IR()
 };
 
 // Top Level Nodes
@@ -253,7 +253,7 @@ class FuncDecl : public Node {
         : name_(name), body_(std::move(body)) {}
     std::string name() { return name_; }
     Stmt &body() { return *body_; }
-    WITH_ACCEPT()
+    WITH_ACCEPT_IR()
 };
 
 class Data {
@@ -283,7 +283,7 @@ class CompUnit : public Node {
     std::string name() { return name_; }
     decltype(functions_) &functions() { return functions_; }
     decltype(data_) &data() { return data_; }
-    WITH_ACCEPT()
+    WITH_ACCEPT_IR()
 };
 
 } // namespace eta::ir

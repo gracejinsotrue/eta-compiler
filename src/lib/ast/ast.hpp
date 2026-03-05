@@ -1,5 +1,3 @@
-#pragma once
-
 #ifndef __AST_HPP__
 #define __AST_HPP__
 
