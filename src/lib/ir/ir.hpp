@@ -19,6 +19,20 @@ class Node {
     virtual ~Node() = default;
 
     virtual void accept(IRVisitor &visitor) = 0;
+
+    /** Downcast cast a unique_ptr holding an arbitrary ir::Node to
+     * a specific ir::Node subtype.
+     *
+     * Creates a new unique_ptr holding the specified type, releasing the
+     * original unique_ptr.
+     *
+     * Only use this when you know for certain that this cast is safe.
+     */
+    template <typename T>
+        requires(std::derived_from<T, Node>)
+    static std::unique_ptr<T> take_as(std::unique_ptr<Node> &ptr) {
+        return std::unique_ptr<T>(static_cast<T *>(ptr.release()));
+    }
 };
 
 class Expr : public Node {};
