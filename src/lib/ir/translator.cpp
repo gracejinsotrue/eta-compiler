@@ -114,9 +114,9 @@ void IRTranslator::visit(DeclNode &node) {};
 // Encode a single type according to the Eta ABI spec
 [[nodiscard]] std::string encode_type(const IType *type) {
     std::ostringstream t_str;
-    if (const Int *_ = dynamic_cast<const Int *>(type)) {
+    if (dynamic_cast<const Int *>(type)) {
         t_str << "i";
-    } else if (const Bool *_ = dynamic_cast<const Bool *>(type)) {
+    } else if (dynamic_cast<const Bool *>(type)) {
         t_str << "b";
     } else if (const Array *a = dynamic_cast<const Array *>(type)) {
         t_str << "a";
