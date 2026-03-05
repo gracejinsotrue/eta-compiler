@@ -3,6 +3,7 @@
 
 #include "ir_visitor.hpp"
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -272,8 +273,8 @@ class Data {
 class CompUnit : public Node {
   private:
     std::string name_;
-    std::unordered_map<std::string, std::unique_ptr<FuncDecl>> functions_;
-    std::unordered_map<std::string, Data> data_;
+    std::map<std::string, std::unique_ptr<FuncDecl>> functions_;
+    std::map<std::string, Data> data_;
 
   public:
     CompUnit(std::string name, decltype(functions_) functions,
