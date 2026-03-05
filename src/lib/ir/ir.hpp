@@ -1,6 +1,7 @@
 #ifndef __IR_AST_HPP__
 #define __IR_AST_HPP__
 
+#include "ir_visitor.hpp"
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -9,9 +10,14 @@
 
 namespace eta::ir {
 
+#define WITH_ACCEPT()                                                          \
+    void accept(IRVisitor &visitor) { visitor.visit(*this); }
+
 class Node {
   public:
     virtual ~Node() = default;
+
+    virtual void accept(IRVisitor &visitor) = 0;
 };
 
 class Expr : public Node {};
@@ -25,8 +31,8 @@ class Const : public Expr {
 
   public:
     Const(uint64_t value) : value_(value) {};
-
     uint64_t value() { return value_; }
+    WITH_ACCEPT()
 };
 
 class Temp : public Expr {
@@ -35,8 +41,8 @@ class Temp : public Expr {
 
   public:
     Temp(std::string name) : name_(name) {};
-
     std::string &name() { return name_; }
+    WITH_ACCEPT()
 };
 
 class Mem : public Expr {
@@ -45,8 +51,8 @@ class Mem : public Expr {
 
   public:
     Mem(std::unique_ptr<Expr> expr) : expr_(std::move(expr)) {};
-
     Expr &expr() { return *expr_; }
+    WITH_ACCEPT()
 };
 
 class Name : public Expr {
@@ -55,8 +61,8 @@ class Name : public Expr {
 
   public:
     Name(std::string name) : name_(name) {};
-
     std::string name() { return name_; }
+    WITH_ACCEPT()
 };
 
 enum class OpType {
@@ -116,10 +122,10 @@ class BinOp : public Expr {
           std::unique_ptr<Expr> right)
         : op_type_(op_type), left_(std::move(left)),
           right_(std::move(right)) {};
-
     OpType op_type() { return op_type_; }
     Expr &left() { return *left_; }
     Expr &right() { return *right_; }
+    WITH_ACCEPT()
 };
 
 class ESeq : public Expr {
@@ -130,9 +136,9 @@ class ESeq : public Expr {
   public:
     ESeq(std::unique_ptr<Stmt> stmt, std::unique_ptr<Expr> expr)
         : stmt_(std::move(stmt)), expr_(std::move(expr)) {}
-
     Stmt &stmt() { return *stmt_; }
     Expr &expr() { return *expr_; }
+    WITH_ACCEPT()
 };
 
 class ECall : public Expr {
@@ -143,9 +149,9 @@ class ECall : public Expr {
   public:
     ECall(std::unique_ptr<Expr> target, std::vector<std::unique_ptr<Expr>> args)
         : target_(std::move(target)), args_(std::move(args)) {};
-
     Expr &target() { return *target_; }
     std::vector<std::unique_ptr<Expr>> &args() { return args_; }
+    WITH_ACCEPT()
 };
 
 // Statements
@@ -158,9 +164,9 @@ class Move : public Stmt {
   public:
     Move(std::unique_ptr<Expr> dest, std::unique_ptr<Expr> source)
         : dest_(std::move(dest)), source_(std::move(source)) {}
-
     Expr &dest() { return *dest_; }
     Expr &source() { return *source_; }
+    WITH_ACCEPT()
 };
 
 class CJump : public Stmt {
@@ -172,10 +178,10 @@ class CJump : public Stmt {
   public:
     CJump(std::unique_ptr<Expr> test, std::string label_t, std::string label_f)
         : test_(std::move(test)), label_t_(label_t), label_f_(label_f) {};
-
     Expr &test() { return *test_; }
     std::string label_t() { return label_t_; }
     std::string label_f() { return label_f_; }
+    WITH_ACCEPT()
 };
 
 class Jump : public Stmt {
@@ -184,8 +190,8 @@ class Jump : public Stmt {
 
   public:
     Jump(std::string label_dest) : label_dest_(label_dest) {}
-
     std::string label_dest() { return label_dest_; }
+    WITH_ACCEPT()
 };
 
 class Label : public Stmt {
@@ -194,8 +200,8 @@ class Label : public Stmt {
 
   public:
     Label(std::string name) : name_(name) {};
-
     std::string name() { return name_; }
+    WITH_ACCEPT()
 };
 
 class Return : public Stmt {
@@ -205,8 +211,8 @@ class Return : public Stmt {
   public:
     Return(std::vector<std::unique_ptr<Expr>> ret_vals)
         : ret_vals_(std::move(ret_vals)) {}
-
     std::vector<std::unique_ptr<Expr>> &ret_vals() { return ret_vals_; }
+    WITH_ACCEPT()
 };
 
 class SSeq : public Stmt {
@@ -216,8 +222,8 @@ class SSeq : public Stmt {
   public:
     SSeq(std::vector<std::unique_ptr<Stmt>> stmts)
         : stmts_(std::move(stmts)) {};
-
     std::vector<std::unique_ptr<Stmt>> &stmts() { return stmts_; }
+    WITH_ACCEPT()
 };
 
 class SCall : public Stmt {
@@ -229,10 +235,10 @@ class SCall : public Stmt {
   public:
     SCall(uint64_t n_rets, std::unique_ptr<Expr> target, decltype(args_) args)
         : target_(std::move(target)), args_(std::move(args)), n_rets_(n_rets) {}
-
     Expr &target() { return *target_; }
     decltype(args_) &args() { return args_; }
     uint64_t n_rets() { return n_rets_; }
+    WITH_ACCEPT()
 };
 
 // Top Level Nodes
@@ -245,9 +251,9 @@ class FuncDecl : public Node {
   public:
     FuncDecl(std::string name, std::unique_ptr<Stmt> body)
         : name_(name), body_(std::move(body)) {}
-
     std::string name() { return name_; }
     Stmt &body() { return *body_; }
+    WITH_ACCEPT()
 };
 
 class Data {
@@ -274,10 +280,10 @@ class CompUnit : public Node {
              decltype(data_) data)
         : name_(name), functions_(std::move(functions)),
           data_(std::move(data)) {}
-
     std::string name() { return name_; }
     decltype(functions_) &functions() { return functions_; }
     decltype(data_) &data() { return data_; }
+    WITH_ACCEPT()
 };
 
 } // namespace eta::ir

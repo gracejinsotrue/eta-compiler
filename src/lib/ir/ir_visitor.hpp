@@ -1,0 +1,46 @@
+#ifndef __IR_VISITOR_HPP__
+#define __IR_VISITOR_HPP__
+
+namespace eta::ir {
+
+class Const;
+class Temp;
+class Mem;
+class Name;
+class BinOp;
+class ESeq;
+class ECall;
+class Move;
+class CJump;
+class Jump;
+class Label;
+class Return;
+class SSeq;
+class SCall;
+class FuncDecl;
+class CompUnit;
+
+class IRVisitor {
+  public:
+    virtual ~IRVisitor() = default;
+
+    virtual void visit(Const &node) = 0;
+    virtual void visit(Temp &node) = 0;
+    virtual void visit(Mem &node) = 0;
+    virtual void visit(Name &node) = 0;
+    virtual void visit(BinOp &node) = 0;
+    virtual void visit(ESeq &node) = 0;
+    virtual void visit(ECall &node) = 0;
+    virtual void visit(Move &node) = 0;
+    virtual void visit(CJump &node) = 0;
+    virtual void visit(Jump &node) = 0;
+    virtual void visit(Label &node) = 0;
+    virtual void visit(Return &node) = 0;
+    virtual void visit(SSeq &node) = 0;
+    virtual void visit(SCall &node) = 0;
+    virtual void visit(FuncDecl &node) = 0;
+    virtual void visit(CompUnit &node) = 0;
+};
+} // namespace eta::ir
+
+#endif
