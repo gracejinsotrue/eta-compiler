@@ -2,8 +2,11 @@
 #include "ast.hpp"
 #include "ir.hpp"
 #include "type.hpp"
+#include <concepts>
 #include <format>
+#include <memory>
 #include <sstream>
+#include <utility>
 
 namespace eta::ir {
 
@@ -16,8 +19,8 @@ void IRTranslator::visit(BoolNode &node) {
 };
 
 void IRTranslator::visit(CharNode &node) {
-    // TODO: the nodes?? arent storing??? the real value???? who made it so that
-    // CharNode stores a display string that makes like no sense
+    // TODO: the nodes?? arent storing??? the real value???? that makes like no
+    // sense
     // result = std::make_unique<Const>(node.value());
 };
 
@@ -42,13 +45,43 @@ void IRTranslator::visit(IdNode &node) {
 
 void IRTranslator::visit(BinaryExprNode &node) {};
 
-void IRTranslator::visit(UnaryExprNode &node) {};
+void IRTranslator::visit(UnaryExprNode &node) {
+    switch (node.op()) {
+    case eta::UnOp::UMINUS: {
+        node.operand().accept(*this);
+        result =
+            std::make_unique<BinOp>(OpType::SUB, std::make_unique<Const>(0),
+                                    Node::take_as<Expr>(result));
+    }
+    default:
+        // TODO: add the other cases
+        std::unreachable();
+    }
+};
 
 void IRTranslator::visit(FunctionCallNode &node) {};
 
-void IRTranslator::visit(ArrayNode &node) {};
+void IRTranslator::visit(ArrayNode &node) {
+    // build Call[_eta_alloc, node.size() + 1] (+1 to account for the array
+    // length)
 
-void IRTranslator::visit(BlockNode &node) {};
+    // assign block at returned pointer to array size
+
+    // assign the rest of the array after that
+
+    // return a reference to the location of the returned address + 8
+};
+
+void IRTranslator::visit(BlockNode &node) {
+    std::vector<std::unique_ptr<Stmt>> stmts;
+    for (auto &stmt : node.body()) {
+        stmt->accept(*this);
+        // it *should be* a reasonable assumption that all StmtNodes in a
+        // BlockNode translate to an IR Stmt, so this cast *should be* safe
+        stmts.push_back(Node::take_as<Stmt>(result));
+    }
+    result = std::make_unique<SSeq>(std::move(stmts));
+};
 
 void IRTranslator::visit(IfNode &node) {};
 
@@ -129,11 +162,7 @@ void IRTranslator::visit(FunctionDefNode &node) {
     std::string fname = mangle_fname(node);
 
     node.body().accept(*this); // always a BlockNode
-    // since we know what the type of the result is here, we release it from the
-    // unique pointer, cast it to its proper type, then pass it into the func
-    // decl
-    result = std::make_unique<FuncDecl>(
-        fname, std::unique_ptr<SSeq>(dynamic_cast<SSeq *>(result.release())));
+    result = std::make_unique<FuncDecl>(fname, Node::take_as<SSeq>(result));
 };
 
 // TODO: do we even give a gaf here?? i dont think we'll *ever* be translating
