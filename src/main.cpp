@@ -112,7 +112,7 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
     std::unique_ptr<eta::ast::Program> ast_root;
     std::unique_ptr<eta::ast::Interface> interface_root;
     eta::BisonParser parser{lexer, ast_root, interface_root, debug};
-    eta::ast::Printer printer;
+    eta::ast::Printer ast_printer;
     eta::TypeChecker checker;
 
     try {
@@ -120,12 +120,12 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
         if (res != 0)
             throw res;
         if (ast_root) {
-            ast_root->accept(printer);
-            parse_out << printer.result() << std::endl;
+            ast_root->accept(ast_printer);
+            parse_out << ast_printer.result() << std::endl;
             ast_root->accept(checker);
         } else if (interface_root) {
-            interface_root->accept(printer);
-            parse_out << printer.result() << std::endl;
+            interface_root->accept(ast_printer);
+            parse_out << ast_printer.result() << std::endl;
             interface_root->accept(checker);
         }
 
