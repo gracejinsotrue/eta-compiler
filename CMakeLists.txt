@@ -30,3 +30,5 @@ target_link_libraries(etac PRIVATE CLI11 JNI::JNI libeta)
 
 # add_subdirectory(tests)
 add_subdirectory(tests)
+
+include(tools.cmake)

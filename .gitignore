@@ -2,12 +2,6 @@
 .clangd
 .vscode
 
-# cmake slop
-CMakeFiles
-CMakeCache.txt
-Makefile
-*.cmake
-
 # generated files
 build
 .cache
