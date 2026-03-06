@@ -7,7 +7,7 @@ file(
 find_program(CLANG_FORMAT "clang-format")
 if (CLANG_FORMAT)
     add_custom_target(
-        clang-format
+        format
         COMMAND ${CLANG_FORMAT}
         -style=file
         -i

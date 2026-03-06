@@ -3,13 +3,13 @@
 #include <streambuf>
 
 class NullBuffer : public std::streambuf {
-  public:
-    int overflow(int c) override { return c; }
+public:
+  int overflow(int c) override { return c; }
 };
 
 class NullStream : public std::ostream {
-    NullBuffer nb;
+  NullBuffer nb;
 
-  public:
-    NullStream() : std::ostream(&nb) {}
+public:
+  NullStream() : std::ostream(&nb) {}
 };

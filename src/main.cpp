@@ -34,51 +34,50 @@ constexpr int GeneralError = 4;
  */
 void run_java_interpreter(std::string script_path, std::string ir_file) {
 
-    std::filesystem::path ir_path = std::filesystem::canonical(ir_file);
-    std::string abs_ir_string = ir_path.string();
+  std::filesystem::path ir_path = std::filesystem::canonical(ir_file);
+  std::string abs_ir_string = ir_path.string();
 
-    pid_t pid = fork();
+  pid_t pid = fork();
 
-    if (pid < 0) {
-        std::cerr << "-irrun: Fork failed\n";
-    } else if (pid == 0) {
-        // Check environment variables.
-        const char *java_home = getenv("JAVA_HOME");
-        if (java_home) {
-            std::string new_path =
-                std::string(java_home) + "/bin:" + getenv("PATH");
-            setenv("PATH", new_path.c_str(), 1);
-        }
-
-        char *arg0 = strdup(script_path.c_str());
-        char *arg_ir = strdup(abs_ir_string.c_str());
-        char *args[] = {arg0, arg_ir, nullptr};
-
-        execvp(args[0], args);
-
-        perror("execvp failed");
-        std::cerr << "Tried to execute: " << args[0] << std::endl;
-        free(arg0); // strdup mallocs, so free it. but this won't be called if
-                    // child process succeeds.
-        free(arg_ir);
-        _exit(EXIT_FAILURE);
-    } else {
-        // Parent process
-        std::cout << "[Parent] Waiting for child " << pid << " to finish...\n";
-
-        int status;
-        if (waitpid(pid, &status, 0) == -1) {
-            perror("waitpid failed");
-        } else if (WIFEXITED(status)) {
-            std::cout << "[Parent] Child exited with code "
-                      << WEXITSTATUS(status) << std::endl;
-        } else if (WIFSIGNALED(status)) {
-            std::cout << "[Parent] Child killed by signal " << WTERMSIG(status)
-                      << std::endl;
-        }
-
-        std::cout << "[Parent] Resume main program.\n";
+  if (pid < 0) {
+    std::cerr << "-irrun: Fork failed\n";
+  } else if (pid == 0) {
+    // Check environment variables.
+    const char *java_home = getenv("JAVA_HOME");
+    if (java_home) {
+      std::string new_path = std::string(java_home) + "/bin:" + getenv("PATH");
+      setenv("PATH", new_path.c_str(), 1);
     }
+
+    char *arg0 = strdup(script_path.c_str());
+    char *arg_ir = strdup(abs_ir_string.c_str());
+    char *args[] = {arg0, arg_ir, nullptr};
+
+    execvp(args[0], args);
+
+    perror("execvp failed");
+    std::cerr << "Tried to execute: " << args[0] << std::endl;
+    free(arg0); // strdup mallocs, so free it. but this won't be called if
+                // child process succeeds.
+    free(arg_ir);
+    _exit(EXIT_FAILURE);
+  } else {
+    // Parent process
+    std::cout << "[Parent] Waiting for child " << pid << " to finish...\n";
+
+    int status;
+    if (waitpid(pid, &status, 0) == -1) {
+      perror("waitpid failed");
+    } else if (WIFEXITED(status)) {
+      std::cout << "[Parent] Child exited with code " << WEXITSTATUS(status)
+                << std::endl;
+    } else if (WIFSIGNALED(status)) {
+      std::cout << "[Parent] Child killed by signal " << WTERMSIG(status)
+                << std::endl;
+    }
+
+    std::cout << "[Parent] Resume main program.\n";
+  }
 }
 
 /**
@@ -88,77 +87,77 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
          std::ostream &parse_out, std::ostream &type_out, std::ostream &ir_out,
          const bool is_eta, const bool debug) {
 
-    /* This is stupid, but we need this lexer-only block so that test-harness
-     * passes */
-    eta::Lexer lexer0{file_id, input, lexer_out, true, is_eta, false};
-    eta::BisonParser::semantic_type dummy;
-    eta::location_t dummy2;
-    try {
-        while (true) {
-            auto token = lexer0.yylex(&dummy, &dummy2);
-            if (token == 0)
-                break;
-        }
-    } catch (const LexicalError &e) {
-        eta::location_t loc = e.get_loc();
-        lexer_out << loc.start.line << ":" << loc.start.column
-                  << " error: " << e.get_msg() << std::endl;
+  /* This is stupid, but we need this lexer-only block so that test-harness
+   * passes */
+  eta::Lexer lexer0{file_id, input, lexer_out, true, is_eta, false};
+  eta::BisonParser::semantic_type dummy;
+  eta::location_t dummy2;
+  try {
+    while (true) {
+      auto token = lexer0.yylex(&dummy, &dummy2);
+      if (token == 0)
+        break;
+    }
+  } catch (const LexicalError &e) {
+    eta::location_t loc = e.get_loc();
+    lexer_out << loc.start.line << ":" << loc.start.column
+              << " error: " << e.get_msg() << std::endl;
+  }
+
+  input.clear();
+  input.seekg(0, std::ios::beg);
+
+  // Real run:
+  eta::Lexer lexer{file_id, input, lexer_out, false, is_eta, debug};
+  std::unique_ptr<eta::ast::Program> ast_root;
+  std::unique_ptr<eta::ast::Interface> interface_root;
+  eta::BisonParser parser{lexer, ast_root, interface_root, debug};
+  eta::ast::Printer ast_printer;
+  eta::TypeChecker checker;
+
+  try {
+    int res = parser.parse();
+    if (res != 0)
+      throw res;
+    if (ast_root) {
+      ast_root->accept(ast_printer);
+      parse_out << ast_printer.result() << std::endl;
+      ast_root->accept(checker);
+      eta::ir::IRTranslator ir_translator(ast_root.get());
+      ir_translator.translate();
+    } else if (interface_root) {
+      interface_root->accept(ast_printer);
+      parse_out << ast_printer.result() << std::endl;
+      interface_root->accept(checker);
     }
 
-    input.clear();
-    input.seekg(0, std::ios::beg);
+    type_out << "Valid Eta Program";
 
-    // Real run:
-    eta::Lexer lexer{file_id, input, lexer_out, false, is_eta, debug};
-    std::unique_ptr<eta::ast::Program> ast_root;
-    std::unique_ptr<eta::ast::Interface> interface_root;
-    eta::BisonParser parser{lexer, ast_root, interface_root, debug};
-    eta::ast::Printer ast_printer;
-    eta::TypeChecker checker;
+    // write to IR_out here.
 
-    try {
-        int res = parser.parse();
-        if (res != 0)
-            throw res;
-        if (ast_root) {
-            ast_root->accept(ast_printer);
-            parse_out << ast_printer.result() << std::endl;
-            ast_root->accept(checker);
-            eta::ir::IRTranslator ir_translator(ast_root.get());
-            ir_translator.translate();
-        } else if (interface_root) {
-            interface_root->accept(ast_printer);
-            parse_out << ast_printer.result() << std::endl;
-            interface_root->accept(checker);
-        }
-
-        type_out << "Valid Eta Program";
-
-        // write to IR_out here.
-
-        return;
-    } catch (const FileNotFoundError &e) {
-        std::cerr << e.what() << std::endl;
-    } catch (const LexicalError &e) {
-        eta::location_t loc = e.get_loc();
-        parse_out << loc.start.line << ":" << loc.start.column
-                  << " error: " << e.get_msg() << std::endl;
-        type_out << loc.start.line << ":" << loc.start.column
-                 << " error: " << e.get_msg() << std::endl;
-        std::cerr << e.what() << std::endl;
-    } catch (const SyntaxError &e) {
-        eta::location_t loc = e.get_loc();
-        parse_out << loc.start.line << ":" << loc.start.column
-                  << " error: " << e.get_msg() << std::endl;
-        type_out << loc.start.line << ":" << loc.start.column
-                 << " error: " << e.get_msg() << std::endl;
-        std::cerr << e.what() << std::endl;
-    } catch (const SemanticError &e) {
-        eta::location_t loc = e.get_loc();
-        type_out << loc.start.line << ":" << loc.start.column
-                 << " error: " << e.get_msg() << std::endl;
-        std::cerr << e.what() << std::endl;
-    }
+    return;
+  } catch (const FileNotFoundError &e) {
+    std::cerr << e.what() << std::endl;
+  } catch (const LexicalError &e) {
+    eta::location_t loc = e.get_loc();
+    parse_out << loc.start.line << ":" << loc.start.column
+              << " error: " << e.get_msg() << std::endl;
+    type_out << loc.start.line << ":" << loc.start.column
+             << " error: " << e.get_msg() << std::endl;
+    std::cerr << e.what() << std::endl;
+  } catch (const SyntaxError &e) {
+    eta::location_t loc = e.get_loc();
+    parse_out << loc.start.line << ":" << loc.start.column
+              << " error: " << e.get_msg() << std::endl;
+    type_out << loc.start.line << ":" << loc.start.column
+             << " error: " << e.get_msg() << std::endl;
+    std::cerr << e.what() << std::endl;
+  } catch (const SemanticError &e) {
+    eta::location_t loc = e.get_loc();
+    type_out << loc.start.line << ":" << loc.start.column
+             << " error: " << e.get_msg() << std::endl;
+    std::cerr << e.what() << std::endl;
+  }
 }
 
 /**
@@ -167,155 +166,152 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
  */
 int main(int argc, char **argv) {
 
-    // CLI11 requires long options to use --; rewrite -sourcepath to
-    // --sourcepath so spec's single-dash form works
-    for (int i = 1; i < argc; ++i) {
-        std::string arg(argv[i]);
-        if (arg == "-sourcepath") {
-            argv[i] = const_cast<char *>("--sourcepath");
-        } else if (arg == "-libpath") {
-            argv[i] = const_cast<char *>("--libpath");
+  // CLI11 requires long options to use --; rewrite -sourcepath to
+  // --sourcepath so spec's single-dash form works
+  for (int i = 1; i < argc; ++i) {
+    std::string arg(argv[i]);
+    if (arg == "-sourcepath") {
+      argv[i] = const_cast<char *>("--sourcepath");
+    } else if (arg == "-libpath") {
+      argv[i] = const_cast<char *>("--libpath");
+    }
+  }
+
+  CLI::App app{"etac"};
+  app.positionals_at_end(true);
+
+  bool lex_flag = false;
+  bool parse_flag = false;
+  bool typecheck_flag = false;
+  app.add_flag("--lex", lex_flag, "Generate output from lexical analysis");
+  app.add_flag("--parse", parse_flag,
+               "Generate output from syntactic analysis");
+  app.add_flag("--typecheck", typecheck_flag,
+               "Generate output from semantic analysis");
+
+  std::filesystem::path out_path{"."};
+  app.add_option("-D", out_path,
+                 "Specify where to place generated diagnostic files");
+
+  std::vector<std::filesystem::path> src_files;
+  app.add_option("src_files", src_files, "Source files (.eta or .eti)")
+      ->each([](const std::filesystem::path &path) {
+        auto ext = path.extension().string();
+        if (!(ext == ".eta" || ext == ".eti")) {
+          throw CLI::ValidationError("Source file must end with .eta or .eti");
         }
+      })
+      ->required();
+
+  std::filesystem::path source_path{"."};
+  app.add_option(
+         "--sourcepath", source_path,
+         "-sourcepath <path>: Specify where to find input source files.")
+      ->check(CLI::ExistingDirectory);
+
+  std::filesystem::path lib_path;
+  app.add_option("--libpath", lib_path,
+                 "Specify where to find library interface files.")
+      ->check(CLI::ExistingDirectory);
+
+  bool irrun = false;
+  app.add_flag("--irrun", irrun, "Executes Java interpreter over IR.");
+
+  bool irgen = false;
+  app.add_flag("--irgen", irgen,
+               "Generates an intermediate representation of the source file.");
+
+  bool debug = false;
+  app.add_flag("--debug", debug, "Set lexer and parser debug mode to true");
+
+  std::filesystem::path existing_ir;
+  app.add_option("--irtest", existing_ir,
+                 "Run IR interpreter on a pre-existing IR code")
+      ->check(CLI::ExistingFile);
+
+  CLI11_PARSE(app, argc, argv);
+
+  /* ------- Temporary block for IR testing -------------- */
+
+  if (!existing_ir.empty()) {
+    run_java_interpreter("./vendor/java-interpreter/pa4_student_build",
+                         existing_ir);
+    return 0;
+  }
+
+  /* ------------------------------------------------------ */
+
+  if (lib_path.empty()) {
+    lib_path = source_path / src_files[0].parent_path();
+  }
+
+  eta::LibCache::get_instance().set_libpath(lib_path);
+  eta::LibCache::get_instance().set_stdlibpath(ETA_STDLIB_DIR);
+
+  // Process source files next.
+  for (const auto &src_file : src_files) {
+    std::filesystem::path filename = src_file.filename();
+    std::filesystem::path src_parent_dir = src_file.parent_path();
+    std::filesystem::path full_out_dir = out_path / src_parent_dir;
+    std::filesystem::path full_src_path = source_path / src_file;
+    const bool is_eta = src_file.extension().string() == ".eta";
+    uint16_t id = eta::location_t::register_file(filename.string());
+
+    if (!std::filesystem::exists(full_src_path) ||
+        !std::filesystem::is_regular_file(full_src_path)) {
+      std::cerr << "Error: Source file does not exist: " << full_src_path
+                << std::endl;
+      return ExitCode::FileError;
     }
 
-    CLI::App app{"etac"};
-    app.positionals_at_end(true);
-
-    bool lex_flag = false;
-    bool parse_flag = false;
-    bool typecheck_flag = false;
-    app.add_flag("--lex", lex_flag, "Generate output from lexical analysis");
-    app.add_flag("--parse", parse_flag,
-                 "Generate output from syntactic analysis");
-    app.add_flag("--typecheck", typecheck_flag,
-                 "Generate output from semantic analysis");
-
-    std::filesystem::path out_path{"."};
-    app.add_option("-D", out_path,
-                   "Specify where to place generated diagnostic files");
-
-    std::vector<std::filesystem::path> src_files;
-    app.add_option("src_files", src_files, "Source files (.eta or .eti)")
-        ->each([](const std::filesystem::path &path) {
-            auto ext = path.extension().string();
-            if (!(ext == ".eta" || ext == ".eti")) {
-                throw CLI::ValidationError(
-                    "Source file must end with .eta or .eti");
-            }
-        })
-        ->required();
-
-    std::filesystem::path source_path{"."};
-    app.add_option(
-           "--sourcepath", source_path,
-           "-sourcepath <path>: Specify where to find input source files.")
-        ->check(CLI::ExistingDirectory);
-
-    std::filesystem::path lib_path;
-    app.add_option("--libpath", lib_path,
-                   "Specify where to find library interface files.")
-        ->check(CLI::ExistingDirectory);
-
-    bool irrun = false;
-    app.add_flag("--irrun", irrun, "Executes Java interpreter over IR.");
-
-    bool irgen = false;
-    app.add_flag(
-        "--irgen", irgen,
-        "Generates an intermediate representation of the source file.");
-
-    bool debug = false;
-    app.add_flag("--debug", debug, "Set lexer and parser debug mode to true");
-
-    std::filesystem::path existing_ir;
-    app.add_option("--irtest", existing_ir,
-                   "Run IR interpreter on a pre-existing IR code")
-        ->check(CLI::ExistingFile);
-
-    CLI11_PARSE(app, argc, argv);
-
-    /* ------- Temporary block for IR testing -------------- */
-
-    if (!existing_ir.empty()) {
-        run_java_interpreter("./vendor/java-interpreter/pa4_student_build",
-                             existing_ir);
-        return 0;
+    std::ifstream ifs{full_src_path};
+    if (!ifs.is_open()) {
+      std::cerr << "Error: Could not open file " << src_file << std::endl;
+      return ExitCode::FileError;
     }
 
-    /* ------------------------------------------------------ */
+    std::ofstream lexer_ofs, parser_ofs, type_ofs, ir_ofs, devnull;
+    std::filesystem::path irgen_file;
 
-    if (lib_path.empty()) {
-        lib_path = source_path / src_files[0].parent_path();
+    auto open_out_file = [&](std::ofstream &stream, const std::string &ext) {
+      std::filesystem::create_directories(full_out_dir);
+      auto file_path = full_out_dir / filename;
+      file_path.replace_extension(ext);
+      stream.open(file_path);
+      if (!stream.is_open()) {
+        std::cerr << "Error: Could not open output file: " << file_path
+                  << std::endl;
+        exit(ExitCode::FileError);
+      }
+      return file_path;
+    };
+
+    if (lex_flag)
+      open_out_file(lexer_ofs, ".lexed");
+    if (parse_flag)
+      open_out_file(parser_ofs, ".parsed");
+    if (typecheck_flag)
+      open_out_file(type_ofs, ".typed");
+    if (irgen || irrun) {
+      irgen_file = open_out_file(ir_ofs, ".ir");
     }
 
-    eta::LibCache::get_instance().set_libpath(lib_path);
-    eta::LibCache::get_instance().set_stdlibpath(ETA_STDLIB_DIR);
+    std::ostream &lex_out = lex_flag ? lexer_ofs : devnull;
+    std::ostream &parse_out = parse_flag ? parser_ofs : devnull;
+    std::ostream &type_out = typecheck_flag ? type_ofs : devnull;
+    std::ostream &ir_out = (irgen || irrun) ? ir_ofs : devnull;
 
-    // Process source files next.
-    for (const auto &src_file : src_files) {
-        std::filesystem::path filename = src_file.filename();
-        std::filesystem::path src_parent_dir = src_file.parent_path();
-        std::filesystem::path full_out_dir = out_path / src_parent_dir;
-        std::filesystem::path full_src_path = source_path / src_file;
-        const bool is_eta = src_file.extension().string() == ".eta";
-        uint16_t id = eta::location_t::register_file(filename.string());
+    run(id, ifs, lex_out, parse_out, type_out, ir_out, is_eta, debug);
 
-        if (!std::filesystem::exists(full_src_path) ||
-            !std::filesystem::is_regular_file(full_src_path)) {
-            std::cerr << "Error: Source file does not exist: " << full_src_path
-                      << std::endl;
-            return ExitCode::FileError;
-        }
-
-        std::ifstream ifs{full_src_path};
-        if (!ifs.is_open()) {
-            std::cerr << "Error: Could not open file " << src_file << std::endl;
-            return ExitCode::FileError;
-        }
-
-        std::ofstream lexer_ofs, parser_ofs, type_ofs, ir_ofs, devnull;
-        std::filesystem::path irgen_file;
-
-        auto open_out_file = [&](std::ofstream &stream,
-                                 const std::string &ext) {
-            std::filesystem::create_directories(full_out_dir);
-            auto file_path = full_out_dir / filename;
-            file_path.replace_extension(ext);
-            stream.open(file_path);
-            if (!stream.is_open()) {
-                std::cerr << "Error: Could not open output file: " << file_path
-                          << std::endl;
-                exit(ExitCode::FileError);
-            }
-            return file_path;
-        };
-
-        if (lex_flag)
-            open_out_file(lexer_ofs, ".lexed");
-        if (parse_flag)
-            open_out_file(parser_ofs, ".parsed");
-        if (typecheck_flag)
-            open_out_file(type_ofs, ".typed");
-        if (irgen || irrun) {
-            irgen_file = open_out_file(ir_ofs, ".ir");
-        }
-
-        std::ostream &lex_out = lex_flag ? lexer_ofs : devnull;
-        std::ostream &parse_out = parse_flag ? parser_ofs : devnull;
-        std::ostream &type_out = typecheck_flag ? type_ofs : devnull;
-        std::ostream &ir_out = (irgen || irrun) ? ir_ofs : devnull;
-
-        run(id, ifs, lex_out, parse_out, type_out, ir_out, is_eta, debug);
-
-        if (irrun) {
-            ir_out.flush();
-            ir_ofs.close();
-            run_java_interpreter("./vendor/java-interpreter/pa4_student_build",
-                                 irgen_file.string());
-        }
-
-        ifs.close();
+    if (irrun) {
+      ir_out.flush();
+      ir_ofs.close();
+      run_java_interpreter("./vendor/java-interpreter/pa4_student_build",
+                           irgen_file.string());
     }
 
-    return ExitCode::Success;
+    ifs.close();
+  }
+
+  return ExitCode::Success;
 }

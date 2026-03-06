@@ -13,40 +13,38 @@
 namespace eta::ir {
 
 #define WITH_ACCEPT_IR()                                                       \
-    void accept(Visitor &visitor) override { visitor.visit(*this); }
+  void accept(Visitor &visitor) override { visitor.visit(*this); }
 
 class Node {
-    friend class IRTranslator;
+public:
+  virtual ~Node() = default;
 
-  public:
-    virtual ~Node() = default;
+  virtual void accept(Visitor &visitor) = 0;
 
-    virtual void accept(Visitor &visitor) = 0;
+  /** Perform a runtime check to see if the current ir::Node can be casted to
+   * the target subtype T
+   */
+  template <typename T>
+    requires(std::derived_from<T, Node>)
+  bool is() const {
+    return dynamic_cast<const T *>(this) != nullptr;
+  }
 
-    /** Perform a runtime check to see if the current ir::Node can be casted to
-     * the target subtype T
-     */
-    template <typename T>
-        requires(std::derived_from<T, Node>)
-    bool is() const {
-        return dynamic_cast<const T *>(this) != nullptr;
-    }
+  /** Downcast cast a unique_ptr holding an arbitrary ir::Node to
+   * a specific ir::Node subtype.
+   *
+   * Creates a new unique_ptr holding the specified type, releasing the
+   * original unique_ptr.
+   *
+   * Only use this when you know for certain that this cast is safe.
+   */
+  template <typename T>
+    requires(std::derived_from<T, Node>)
+  static std::unique_ptr<T> take_as(std::unique_ptr<Node> &ptr) {
+    return std::unique_ptr<T>(static_cast<T *>(ptr.release()));
+  }
 
-    /** Downcast cast a unique_ptr holding an arbitrary ir::Node to
-     * a specific ir::Node subtype.
-     *
-     * Creates a new unique_ptr holding the specified type, releasing the
-     * original unique_ptr.
-     *
-     * Only use this when you know for certain that this cast is safe.
-     */
-    template <typename T>
-        requires(std::derived_from<T, Node>)
-    static std::unique_ptr<T> take_as(std::unique_ptr<Node> &ptr) {
-        return std::unique_ptr<T>(static_cast<T *>(ptr.release()));
-    }
-
-    virtual operator std::string();
+  virtual operator std::string();
 };
 
 class Expr : public Node {};
@@ -55,64 +53,64 @@ class Stmt : public Node {};
 // Expressions
 
 class Const : public Expr {
-  private:
-    uint64_t value_;
+private:
+  uint64_t value_;
 
-  public:
-    Const(uint64_t value) : value_(value) {};
-    uint64_t value() { return value_; }
-    WITH_ACCEPT_IR()
+public:
+  Const(uint64_t value) : value_(value) {};
+  uint64_t value() { return value_; }
+  WITH_ACCEPT_IR()
 };
 
 class Temp : public Expr {
-  private:
-    std::string name_;
+private:
+  std::string name_;
 
-  public:
-    Temp(std::string name) : name_(name) {};
-    std::string &name() { return name_; }
-    WITH_ACCEPT_IR()
+public:
+  Temp(std::string name) : name_(name) {};
+  std::string &name() { return name_; }
+  WITH_ACCEPT_IR()
 };
 
 class Mem : public Expr {
-  private:
-    std::unique_ptr<Expr> expr_;
+private:
+  std::unique_ptr<Expr> expr_;
 
-  public:
-    Mem(std::unique_ptr<Expr> expr) : expr_(std::move(expr)) {};
-    Expr &expr() { return *expr_; }
-    WITH_ACCEPT_IR()
+public:
+  Mem(std::unique_ptr<Expr> expr) : expr_(std::move(expr)) {};
+  Expr &expr() { return *expr_; }
+  WITH_ACCEPT_IR()
 };
 
 class Name : public Expr {
-  private:
-    std::string name_;
+private:
+  std::string name_;
 
-  public:
-    Name(std::string name) : name_(name) {};
-    std::string name() { return name_; }
-    WITH_ACCEPT_IR()
+public:
+  Name(std::string name) : name_(name) {};
+  std::string name() { return name_; }
+  WITH_ACCEPT_IR()
 };
 
 enum class OpType {
-    ADD,
-    SUB,
-    MUL,
-    HMUL,
-    MOD,
-    AND,
-    OR,
-    XOR,
-    LSHIFT,
-    RSHIFT,
-    ARSHIFT,
-    EQ,
-    NEQ,
-    LT,
-    ULT,
-    GT,
-    LEQ,
-    GEQ
+  ADD,
+  SUB,
+  MUL,
+  HMUL,
+  MOD,
+  AND,
+  OR,
+  XOR,
+  LSHIFT,
+  RSHIFT,
+  ARSHIFT,
+  EQ,
+  NEQ,
+  LT,
+  ULT,
+  GT,
+  LEQ,
+  GEQ
 };
 
 // clang-format off
@@ -141,191 +139,187 @@ static inline std::string optype_tostring(OpType op) {
 // clang-format on
 
 class BinOp : public Expr {
-  private:
-    OpType op_type_;
-    std::unique_ptr<Expr> left_;
-    std::unique_ptr<Expr> right_;
+private:
+  OpType op_type_;
+  std::unique_ptr<Expr> left_;
+  std::unique_ptr<Expr> right_;
 
-  public:
-    BinOp(OpType op_type, std::unique_ptr<Expr> left,
-          std::unique_ptr<Expr> right)
-        : op_type_(op_type), left_(std::move(left)),
-          right_(std::move(right)) {};
-    OpType op_type() { return op_type_; }
-    Expr &left() { return *left_; }
-    Expr &right() { return *right_; }
-    WITH_ACCEPT_IR()
+public:
+  BinOp(OpType op_type, std::unique_ptr<Expr> left, std::unique_ptr<Expr> right)
+      : op_type_(op_type), left_(std::move(left)), right_(std::move(right)) {};
+  OpType op_type() { return op_type_; }
+  Expr &left() { return *left_; }
+  Expr &right() { return *right_; }
+  WITH_ACCEPT_IR()
 };
 
 class ESeq : public Expr {
-  private:
-    std::unique_ptr<Stmt> stmt_;
-    std::unique_ptr<Expr> expr_;
+private:
+  std::unique_ptr<Stmt> stmt_;
+  std::unique_ptr<Expr> expr_;
 
-  public:
-    ESeq(std::unique_ptr<Stmt> stmt, std::unique_ptr<Expr> expr)
-        : stmt_(std::move(stmt)), expr_(std::move(expr)) {}
-    Stmt &stmt() { return *stmt_; }
-    Expr &expr() { return *expr_; }
-    WITH_ACCEPT_IR()
+public:
+  ESeq(std::unique_ptr<Stmt> stmt, std::unique_ptr<Expr> expr)
+      : stmt_(std::move(stmt)), expr_(std::move(expr)) {}
+  Stmt &stmt() { return *stmt_; }
+  Expr &expr() { return *expr_; }
+  WITH_ACCEPT_IR()
 };
 
 class ECall : public Expr {
-  private:
-    std::unique_ptr<Expr> target_;
-    std::vector<std::unique_ptr<Expr>> args_;
+private:
+  std::unique_ptr<Expr> target_;
+  std::vector<std::unique_ptr<Expr>> args_;
 
-  public:
-    ECall(std::unique_ptr<Expr> target, std::vector<std::unique_ptr<Expr>> args)
-        : target_(std::move(target)), args_(std::move(args)) {};
-    Expr &target() { return *target_; }
-    std::vector<std::unique_ptr<Expr>> &args() { return args_; }
-    WITH_ACCEPT_IR()
+public:
+  ECall(std::unique_ptr<Expr> target, std::vector<std::unique_ptr<Expr>> args)
+      : target_(std::move(target)), args_(std::move(args)) {};
+  Expr &target() { return *target_; }
+  std::vector<std::unique_ptr<Expr>> &args() { return args_; }
+  WITH_ACCEPT_IR()
 };
 
 // Statements
 
 class Move : public Stmt {
-  private:
-    std::unique_ptr<Expr> dest_;
-    std::unique_ptr<Expr> source_;
+private:
+  std::unique_ptr<Expr> dest_;
+  std::unique_ptr<Expr> source_;
 
-  public:
-    Move(std::unique_ptr<Expr> dest, std::unique_ptr<Expr> source)
-        : dest_(std::move(dest)), source_(std::move(source)) {}
-    Expr &dest() { return *dest_; }
-    Expr &source() { return *source_; }
-    WITH_ACCEPT_IR()
+public:
+  Move(std::unique_ptr<Expr> dest, std::unique_ptr<Expr> source)
+      : dest_(std::move(dest)), source_(std::move(source)) {}
+  Expr &dest() { return *dest_; }
+  Expr &source() { return *source_; }
+  WITH_ACCEPT_IR()
 };
 
 class CJump : public Stmt {
-  private:
-    std::unique_ptr<Expr> test_;
-    std::string label_t_;
-    std::string label_f_;
+private:
+  std::unique_ptr<Expr> test_;
+  std::string label_t_;
+  std::string label_f_;
 
-  public:
-    CJump(std::unique_ptr<Expr> test, std::string label_t, std::string label_f)
-        : test_(std::move(test)), label_t_(label_t), label_f_(label_f) {};
-    Expr &test() { return *test_; }
-    std::string label_t() { return label_t_; }
-    std::string label_f() { return label_f_; }
-    WITH_ACCEPT_IR()
+public:
+  CJump(std::unique_ptr<Expr> test, std::string label_t, std::string label_f)
+      : test_(std::move(test)), label_t_(label_t), label_f_(label_f) {};
+  Expr &test() { return *test_; }
+  std::string label_t() { return label_t_; }
+  std::string label_f() { return label_f_; }
+  WITH_ACCEPT_IR()
 };
 
 class Jump : public Stmt {
-  private:
-    std::string label_dest_;
+private:
+  std::string label_dest_;
 
-  public:
-    Jump(std::string label_dest) : label_dest_(label_dest) {}
-    std::string label_dest() { return label_dest_; }
-    WITH_ACCEPT_IR()
+public:
+  Jump(std::string label_dest) : label_dest_(label_dest) {}
+  std::string label_dest() { return label_dest_; }
+  WITH_ACCEPT_IR()
 };
 
 class Label : public Stmt {
-  private:
-    std::string name_;
+private:
+  std::string name_;
 
-  public:
-    Label(std::string name) : name_(name) {};
-    std::string name() { return name_; }
-    WITH_ACCEPT_IR()
+public:
+  Label(std::string name) : name_(name) {};
+  std::string name() { return name_; }
+  WITH_ACCEPT_IR()
 };
 
 class Return : public Stmt {
-  private:
-    std::vector<std::unique_ptr<Expr>> ret_vals_;
+private:
+  std::vector<std::unique_ptr<Expr>> ret_vals_;
 
-  public:
-    Return(std::vector<std::unique_ptr<Expr>> ret_vals)
-        : ret_vals_(std::move(ret_vals)) {}
-    std::vector<std::unique_ptr<Expr>> &ret_vals() { return ret_vals_; };
-    operator std::string() override;
-    WITH_ACCEPT_IR()
+public:
+  Return(std::vector<std::unique_ptr<Expr>> ret_vals)
+      : ret_vals_(std::move(ret_vals)) {}
+  std::vector<std::unique_ptr<Expr>> &ret_vals() { return ret_vals_; };
+  operator std::string() override;
+  WITH_ACCEPT_IR()
 };
 
 class SSeq : public Stmt {
-  private:
-    std::vector<std::unique_ptr<Stmt>> stmts_;
+private:
+  std::vector<std::unique_ptr<Stmt>> stmts_;
 
-  public:
-    SSeq(std::vector<std::unique_ptr<Stmt>> stmts)
-        : stmts_(std::move(stmts)) {};
-    std::vector<std::unique_ptr<Stmt>> &stmts() { return stmts_; }
-    operator std::string() override;
-    WITH_ACCEPT_IR()
+public:
+  SSeq(std::vector<std::unique_ptr<Stmt>> stmts) : stmts_(std::move(stmts)) {};
+  std::vector<std::unique_ptr<Stmt>> &stmts() { return stmts_; }
+  operator std::string() override;
+  WITH_ACCEPT_IR()
 };
 
 class SCall : public Stmt {
-  private:
-    std::unique_ptr<Expr> target_;
-    std::vector<std::unique_ptr<Expr>> args_;
-    uint64_t n_rets_;
+private:
+  std::unique_ptr<Expr> target_;
+  std::vector<std::unique_ptr<Expr>> args_;
+  uint64_t n_rets_;
 
-  public:
-    SCall(uint64_t n_rets, std::unique_ptr<Expr> target, decltype(args_) args)
-        : target_(std::move(target)), args_(std::move(args)), n_rets_(n_rets) {}
-    Expr &target() { return *target_; }
-    decltype(args_) &args() { return args_; }
-    uint64_t n_rets() { return n_rets_; }
-    WITH_ACCEPT_IR()
+public:
+  SCall(uint64_t n_rets, std::unique_ptr<Expr> target, decltype(args_) args)
+      : target_(std::move(target)), args_(std::move(args)), n_rets_(n_rets) {}
+  Expr &target() { return *target_; }
+  decltype(args_) &args() { return args_; }
+  uint64_t n_rets() { return n_rets_; }
+  WITH_ACCEPT_IR()
 };
 
 // Top Level Nodes
 
 class FuncDecl : public Node {
-  private:
-    std::string name_;
-    std::unique_ptr<Stmt> body_;
+private:
+  std::string name_;
+  std::unique_ptr<Stmt> body_;
 
-  public:
-    FuncDecl(std::string name, std::unique_ptr<Stmt> body)
-        : name_(name), body_(std::move(body)) {}
-    std::string name() { return name_; }
-    Stmt &body() { return *body_; }
-    operator std::string() override;
-    WITH_ACCEPT_IR()
+public:
+  FuncDecl(std::string name, std::unique_ptr<Stmt> body)
+      : name_(name), body_(std::move(body)) {}
+  std::string name() { return name_; }
+  Stmt &body() { return *body_; }
+  operator std::string() override;
+  WITH_ACCEPT_IR()
 };
 
 class Data : public Node {
-  private:
-    std::string name_;
-    std::vector<uint64_t> data_;
+private:
+  std::string name_;
+  std::vector<uint64_t> data_;
 
-  public:
-    Data(std::string name, std::vector<uint64_t> data)
-        : name_(name), data_(std::move(data)) {}
+public:
+  Data(std::string name, std::vector<uint64_t> data)
+      : name_(name), data_(std::move(data)) {}
 
-    std::string name() { return name_; }
-    std::vector<uint64_t> &data() { return data_; }
-    operator std::string() override;
-    WITH_ACCEPT_IR()
+  std::string name() { return name_; }
+  std::vector<uint64_t> &data() { return data_; }
+  operator std::string() override;
+  WITH_ACCEPT_IR()
 };
 
 class CompUnit : public Node {
-  private:
-    std::string name_;
-    // [raw function name -> FuncDecl object]
-    std::map<std::string, std::unique_ptr<FuncDecl>> functions_;
-    // [raw string value (string constant) | transformed global name (global
-    // var) -> Data object]
-    std::map<std::string, Data> data_;
+private:
+  std::string name_;
+  // [raw function name -> FuncDecl object]
+  std::map<std::string, std::unique_ptr<FuncDecl>> functions_;
+  // [raw string value (string constant) | transformed global name (global
+  // var) -> Data object]
+  std::map<std::string, Data> data_;
 
-  public:
-    CompUnit(std::string name, decltype(functions_) functions,
-             decltype(data_) data)
-        : name_(name), functions_(std::move(functions)),
-          data_(std::move(data)) {}
-    CompUnit(std::string name)
-        : name_(name),
-          functions_(std::map<std::string, std::unique_ptr<FuncDecl>>()),
-          data_(std::map<std::string, Data>()) {};
-    std::string name() { return name_; }
-    decltype(functions_) &functions() { return functions_; }
-    decltype(data_) &data() { return data_; }
-    operator std::string() override;
-    WITH_ACCEPT_IR()
+public:
+  CompUnit(std::string name, decltype(functions_) functions,
+           decltype(data_) data)
+      : name_(name), functions_(std::move(functions)), data_(std::move(data)) {}
+  CompUnit(std::string name)
+      : name_(name),
+        functions_(std::map<std::string, std::unique_ptr<FuncDecl>>()),
+        data_(std::map<std::string, Data>()) {};
+  std::string name() { return name_; }
+  decltype(functions_) &functions() { return functions_; }
+  decltype(data_) &data() { return data_; }
+  operator std::string() override;
+  WITH_ACCEPT_IR()
 };
 
 } // namespace eta::ir

@@ -12,18 +12,18 @@
 #include <vector>
 
 #define WITH_ACCEPT()                                                          \
-    void accept(Visitor &visitor) { visitor.visit(*this); }
+  void accept(Visitor &visitor) { visitor.visit(*this); }
 
 namespace eta::ast {
 
 class Node {
-  public:
-    std::unique_ptr<IType> type = nullptr;
-    location_t loc;
+public:
+  std::unique_ptr<IType> type = nullptr;
+  location_t loc;
 
-    virtual ~Node() = default;
+  virtual ~Node() = default;
 
-    virtual void accept(Visitor &visitor) = 0;
+  virtual void accept(Visitor &visitor) = 0;
 };
 
 // ###############
@@ -35,71 +35,70 @@ class Expr : public Node {};
 class Literal : public Expr {};
 
 class Num : public Literal {
-  private:
-    uint64_t value_;
+private:
+  uint64_t value_;
 
-  public:
-    explicit Num(uint64_t value) : value_(value) {};
-    uint64_t value() { return value_; }
-    WITH_ACCEPT()
+public:
+  explicit Num(uint64_t value) : value_(value) {};
+  uint64_t value() { return value_; }
+  WITH_ACCEPT()
 };
 
 class Bool : public Literal {
-  private:
-    bool value_;
+private:
+  bool value_;
 
-  public:
-    explicit Bool(bool value) : value_(value) {};
-    bool value() { return value_; }
-    WITH_ACCEPT()
+public:
+  explicit Bool(bool value) : value_(value) {};
+  bool value() { return value_; }
+  WITH_ACCEPT()
 };
 
 class Char : public Literal {
-  private:
-    std::string
-        value_; // Display form (e.g. "\\n", "\\t") matching lexer output
+private:
+  std::string value_; // Display form (e.g. "\\n", "\\t") matching lexer output
 
-  public:
-    explicit Char(std::string value) : value_(std::move(value)) {};
-    std::string &value() { return value_; }
-    WITH_ACCEPT()
+public:
+  explicit Char(std::string value) : value_(std::move(value)) {};
+  std::string &value() { return value_; }
+  WITH_ACCEPT()
 };
 
 class Str : public Literal {
-  private:
-    std::string value_;
+private:
+  std::string value_;
 
-  public:
-    explicit Str(std::string value) : value_(value) {};
-    std::string value() { return value_; }
-    WITH_ACCEPT()
+public:
+  explicit Str(std::string value) : value_(value) {};
+  std::string value() { return value_; }
+  WITH_ACCEPT()
 };
 
 class Id : public Expr {
-  private:
-    std::string name_;
+private:
+  std::string name_;
 
-  public:
-    explicit Id(std::string name) : name_(name) {}
-    std::string name() { return name_; }
-    WITH_ACCEPT()
+public:
+  explicit Id(std::string name) : name_(name) {}
+  std::string name() { return name_; }
+  WITH_ACCEPT()
 };
 
 enum class BinOp {
-    PLUS,
-    MINUS,
-    TIMES,
-    HIGH_MULT,
-    DIV,
-    MOD,
-    EQ,
-    NEQ,
-    LT,
-    LEQ,
-    GEQ,
-    GT,
-    AND,
-    OR
+  PLUS,
+  MINUS,
+  TIMES,
+  HIGH_MULT,
+  DIV,
+  MOD,
+  EQ,
+  NEQ,
+  LT,
+  LEQ,
+  GEQ,
+  GT,
+  AND,
+  OR
 };
 
 // clang-format off
@@ -125,20 +124,19 @@ static inline  std::string binop_tostring(BinOp op) {
 // clang-format on
 
 class BinaryExpr : public Expr {
-  private:
-    BinOp op_;
-    std::unique_ptr<Expr> left_;
-    std::unique_ptr<Expr> right_;
+private:
+  BinOp op_;
+  std::unique_ptr<Expr> left_;
+  std::unique_ptr<Expr> right_;
 
-  public:
-    BinaryExpr(BinOp op, std::unique_ptr<Expr> left,
-               std::unique_ptr<Expr> right)
-        : op_(op), left_(std::move(left)), right_(std::move(right)) {}
+public:
+  BinaryExpr(BinOp op, std::unique_ptr<Expr> left, std::unique_ptr<Expr> right)
+      : op_(op), left_(std::move(left)), right_(std::move(right)) {}
 
-    BinOp op() { return op_; }
-    Expr &left() { return *left_; }
-    Expr &right() { return *right_; }
-    WITH_ACCEPT()
+  BinOp op() { return op_; }
+  Expr &left() { return *left_; }
+  Expr &right() { return *right_; }
+  WITH_ACCEPT()
 };
 
 enum class UnOp { UMINUS, NOT, LENGTH };
@@ -155,58 +153,57 @@ static inline  std::string unop_tostring(UnOp op) {
 // clang-format on
 
 class UnaryExpr : public Expr {
-  private:
-    UnOp op_;
-    std::unique_ptr<Expr> operand_;
+private:
+  UnOp op_;
+  std::unique_ptr<Expr> operand_;
 
-  public:
-    UnaryExpr(UnOp op, std::unique_ptr<Expr> operand)
-        : op_(op), operand_(std::move(operand)) {}
+public:
+  UnaryExpr(UnOp op, std::unique_ptr<Expr> operand)
+      : op_(op), operand_(std::move(operand)) {}
 
-    UnOp op() { return op_; }
-    Expr &operand() { return *operand_; }
-    WITH_ACCEPT()
+  UnOp op() { return op_; }
+  Expr &operand() { return *operand_; }
+  WITH_ACCEPT()
 };
 
 class FunctionCall : public Expr {
-  private:
-    std::unique_ptr<Id> id_;
-    std::vector<std::unique_ptr<Expr>> args_;
+private:
+  std::unique_ptr<Id> id_;
+  std::vector<std::unique_ptr<Expr>> args_;
 
-  public:
-    FunctionCall(std::unique_ptr<Id> id,
-                 std::vector<std::unique_ptr<Expr>> args)
-        : id_(std::move(id)), args_(std::move(args)) {};
+public:
+  FunctionCall(std::unique_ptr<Id> id, std::vector<std::unique_ptr<Expr>> args)
+      : id_(std::move(id)), args_(std::move(args)) {};
 
-    Id &id() { return *id_; }
-    std::vector<std::unique_ptr<Expr>> &args() { return args_; }
-    WITH_ACCEPT()
+  Id &id() { return *id_; }
+  std::vector<std::unique_ptr<Expr>> &args() { return args_; }
+  WITH_ACCEPT()
 };
 
 class Array : public Expr {
-  private:
-    std::vector<std::unique_ptr<Expr>> elements_;
+private:
+  std::vector<std::unique_ptr<Expr>> elements_;
 
-  public:
-    Array(std::vector<std::unique_ptr<Expr>> elements)
-        : elements_(std::move(elements)) {}
+public:
+  Array(std::vector<std::unique_ptr<Expr>> elements)
+      : elements_(std::move(elements)) {}
 
-    std::vector<std::unique_ptr<Expr>> &elements() { return elements_; }
-    WITH_ACCEPT()
+  std::vector<std::unique_ptr<Expr>> &elements() { return elements_; }
+  WITH_ACCEPT()
 };
 
 class SubscriptExpr : public Expr {
-  private:
-    std::unique_ptr<Expr> arr_;
-    std::unique_ptr<Expr> index_;
+private:
+  std::unique_ptr<Expr> arr_;
+  std::unique_ptr<Expr> index_;
 
-  public:
-    SubscriptExpr(std::unique_ptr<Expr> arr, std::unique_ptr<Expr> index)
-        : arr_(std::move(arr)), index_(std::move(index)) {}
+public:
+  SubscriptExpr(std::unique_ptr<Expr> arr, std::unique_ptr<Expr> index)
+      : arr_(std::move(arr)), index_(std::move(index)) {}
 
-    Expr &arr() { return *arr_; }
-    Expr &index() { return *index_; }
-    WITH_ACCEPT()
+  Expr &arr() { return *arr_; }
+  Expr &index() { return *index_; }
+  WITH_ACCEPT()
 };
 
 // #########
@@ -216,28 +213,28 @@ class SubscriptExpr : public Expr {
 class Annotation : public Node {};
 
 class IntAnnotation : public Annotation {
-    WITH_ACCEPT()
+  WITH_ACCEPT()
 };
 
 class BoolAnnotation : public Annotation {
-    WITH_ACCEPT()
+  WITH_ACCEPT()
 };
 
 class ArrayAnnotation : public Annotation {
-  private:
-    std::unique_ptr<Annotation> inner_annotation_;
-    std::optional<std::unique_ptr<Expr>> size_;
+private:
+  std::unique_ptr<Annotation> inner_annotation_;
+  std::optional<std::unique_ptr<Expr>> size_;
 
-  public:
-    ArrayAnnotation(std::unique_ptr<Annotation> inner_annotation,
-                    std::optional<std::unique_ptr<Expr>> size = std::nullopt)
-        : inner_annotation_(std::move(inner_annotation)),
-          size_(std::move(size)) {}
+public:
+  ArrayAnnotation(std::unique_ptr<Annotation> inner_annotation,
+                  std::optional<std::unique_ptr<Expr>> size = std::nullopt)
+      : inner_annotation_(std::move(inner_annotation)), size_(std::move(size)) {
+  }
 
-    Annotation &inner_annotation() { return *inner_annotation_; }
-    bool has_size() { return size_.has_value(); }
-    Expr &size() { return **size_; }
-    WITH_ACCEPT()
+  Annotation &inner_annotation() { return *inner_annotation_; }
+  bool has_size() { return size_.has_value(); }
+  Expr &size() { return **size_; }
+  WITH_ACCEPT()
 };
 
 // ###########
@@ -247,37 +244,37 @@ class ArrayAnnotation : public Annotation {
 class Lval : public Node {};
 
 class IdLval : public Lval {
-  private:
-    std::unique_ptr<Id> id_;
+private:
+  std::unique_ptr<Id> id_;
 
-  public:
-    IdLval(std::unique_ptr<Id> id) : id_(std::move(id)) {}
-    Id &id() { return *id_; }
-    WITH_ACCEPT()
+public:
+  IdLval(std::unique_ptr<Id> id) : id_(std::move(id)) {}
+  Id &id() { return *id_; }
+  WITH_ACCEPT()
 };
 
 class SubscriptLval : public Lval {
-  private:
-    // This is an ASTNode instead
-    // of LvalNode because g1()[0] = RHS is legal
-    std::unique_ptr<Node> arr_;
-    std::unique_ptr<Expr> index_;
-    std::optional<std::unique_ptr<Expr>> size_;
+private:
+  // This is an ASTNode instead
+  // of LvalNode because g1()[0] = RHS is legal
+  std::unique_ptr<Node> arr_;
+  std::unique_ptr<Expr> index_;
+  std::optional<std::unique_ptr<Expr>> size_;
 
-  public:
-    SubscriptLval(std::unique_ptr<Node> arr, std::unique_ptr<Expr> index,
-                  std::optional<std::unique_ptr<Expr>> size)
-        : arr_(std::move(arr)), index_(std::move(index)),
-          size_(std::move(size)) {}
+public:
+  SubscriptLval(std::unique_ptr<Node> arr, std::unique_ptr<Expr> index,
+                std::optional<std::unique_ptr<Expr>> size)
+      : arr_(std::move(arr)), index_(std::move(index)), size_(std::move(size)) {
+  }
 
-    Node &arr() { return *arr_; }
-    Expr &index() { return *index_; }
-    // Returns the size specified by this subscript lval, if it exists. It is on
-    // the caller to ensure it exists with has_size().
-    Expr &size() { return *size_->get(); }
+  Node &arr() { return *arr_; }
+  Expr &index() { return *index_; }
+  // Returns the size specified by this subscript lval, if it exists. It is on
+  // the caller to ensure it exists with has_size().
+  Expr &size() { return *size_->get(); }
 
-    inline bool has_size() { return size_.has_value(); }
-    WITH_ACCEPT()
+  inline bool has_size() { return size_.has_value(); }
+  WITH_ACCEPT()
 };
 
 // ##############
@@ -287,118 +284,118 @@ class SubscriptLval : public Lval {
 class Stmt : public Node {};
 
 class Block : public Stmt {
-  private:
-    std::vector<std::unique_ptr<Stmt>> body_;
+private:
+  std::vector<std::unique_ptr<Stmt>> body_;
 
-  public:
-    Block(std::vector<std::unique_ptr<Stmt>> body) : body_(std::move(body)) {}
+public:
+  Block(std::vector<std::unique_ptr<Stmt>> body) : body_(std::move(body)) {}
 
-    std::vector<std::unique_ptr<Stmt>> &body() { return body_; }
-    WITH_ACCEPT()
+  std::vector<std::unique_ptr<Stmt>> &body() { return body_; }
+  WITH_ACCEPT()
 };
 
 class If : public Stmt {
-  private:
-    std::unique_ptr<Expr> test_;
-    std::unique_ptr<Stmt> then_;
-    std::optional<std::unique_ptr<Stmt>> or_else_;
+private:
+  std::unique_ptr<Expr> test_;
+  std::unique_ptr<Stmt> then_;
+  std::optional<std::unique_ptr<Stmt>> or_else_;
 
-  public:
-    If(std::unique_ptr<Expr> test, std::unique_ptr<Stmt> then,
-       std::optional<std::unique_ptr<Stmt>> or_else)
-        : test_(std::move(test)), then_(std::move(then)),
-          or_else_(std::move(or_else)) {}
+public:
+  If(std::unique_ptr<Expr> test, std::unique_ptr<Stmt> then,
+     std::optional<std::unique_ptr<Stmt>> or_else)
+      : test_(std::move(test)), then_(std::move(then)),
+        or_else_(std::move(or_else)) {}
 
-    Expr &test() { return *test_; }
-    Stmt &then() { return *then_; }
-    // Returns the else branch for the if-statement. It is on the caller to
-    // ensure that this exists with has_else().
-    Stmt &or_else() {
-        assert(or_else_);
-        return **or_else_;
-    }
+  Expr &test() { return *test_; }
+  Stmt &then() { return *then_; }
+  // Returns the else branch for the if-statement. It is on the caller to
+  // ensure that this exists with has_else().
+  Stmt &or_else() {
+    assert(or_else_);
+    return **or_else_;
+  }
 
-    bool has_else() { return or_else_.has_value(); }
-    WITH_ACCEPT()
+  bool has_else() { return or_else_.has_value(); }
+  WITH_ACCEPT()
 };
 
 class While : public Stmt {
-  private:
-    std::unique_ptr<Expr> test_;
-    std::unique_ptr<Stmt> body_;
+private:
+  std::unique_ptr<Expr> test_;
+  std::unique_ptr<Stmt> body_;
 
-  public:
-    While(std::unique_ptr<Expr> test, std::unique_ptr<Stmt> body)
-        : test_(std::move(test)), body_(std::move(body)) {}
+public:
+  While(std::unique_ptr<Expr> test, std::unique_ptr<Stmt> body)
+      : test_(std::move(test)), body_(std::move(body)) {}
 
-    Expr &test() { return *test_; }
-    Stmt &body() { return *body_; }
-    WITH_ACCEPT()
+  Expr &test() { return *test_; }
+  Stmt &body() { return *body_; }
+  WITH_ACCEPT()
 };
 
 class Return : public Stmt {
-  private:
-    std::vector<std::unique_ptr<Expr>> values_;
+private:
+  std::vector<std::unique_ptr<Expr>> values_;
 
-  public:
-    Return(std::vector<std::unique_ptr<Expr>> values)
-        : values_(std::move(values)) {}
+public:
+  Return(std::vector<std::unique_ptr<Expr>> values)
+      : values_(std::move(values)) {}
 
-    std::vector<std::unique_ptr<Expr>> &values() { return values_; }
-    WITH_ACCEPT()
+  std::vector<std::unique_ptr<Expr>> &values() { return values_; }
+  WITH_ACCEPT()
 };
 
 class Assignment : public Stmt {
-  private:
-    std::vector<std::unique_ptr<Node>> lhs_;
-    std::vector<std::unique_ptr<Expr>> init_vals_;
+private:
+  std::vector<std::unique_ptr<Node>> lhs_;
+  std::vector<std::unique_ptr<Expr>> init_vals_;
 
-  public:
-    Assignment(std::vector<std::unique_ptr<Node>> lhs,
-               std::vector<std::unique_ptr<Expr>> init_vals)
-        : lhs_(std::move(lhs)), init_vals_(std::move(init_vals)) {}
+public:
+  Assignment(std::vector<std::unique_ptr<Node>> lhs,
+             std::vector<std::unique_ptr<Expr>> init_vals)
+      : lhs_(std::move(lhs)), init_vals_(std::move(init_vals)) {}
 
-    std::vector<std::unique_ptr<Node>> &lhs() { return lhs_; }
-    std::vector<std::unique_ptr<Expr>> &init_vals() { return init_vals_; }
+  std::vector<std::unique_ptr<Node>> &lhs() { return lhs_; }
+  std::vector<std::unique_ptr<Expr>> &init_vals() { return init_vals_; }
 
-    bool has_init_vals() { return !init_vals_.empty(); }
-    WITH_ACCEPT()
+  bool has_init_vals() { return !init_vals_.empty(); }
+  WITH_ACCEPT()
 };
 
 /** Procedure call as a statement (e.g. print("hi");). Printed as (id args), not
  * (= _ (id args)). */
 class CallStmt : public Stmt {
-  private:
-    std::unique_ptr<FunctionCall> call_;
+private:
+  std::unique_ptr<FunctionCall> call_;
 
-  public:
-    explicit CallStmt(std::unique_ptr<FunctionCall> call)
-        : call_(std::move(call)) {}
+public:
+  explicit CallStmt(std::unique_ptr<FunctionCall> call)
+      : call_(std::move(call)) {}
 
-    FunctionCall &call() { return *call_; }
-    WITH_ACCEPT()
+  FunctionCall &call() { return *call_; }
+  WITH_ACCEPT()
 };
 
 class GlobalDecl : public Node {
-  private:
-    std::unique_ptr<Id> id_;
-    std::unique_ptr<Annotation> annotation_;
-    std::optional<std::unique_ptr<Expr>> init_val_;
+private:
+  std::unique_ptr<Id> id_;
+  std::unique_ptr<Annotation> annotation_;
+  std::optional<std::unique_ptr<Expr>> init_val_;
 
-  public:
-    GlobalDecl(std::unique_ptr<Id> id, std::unique_ptr<Annotation> annotation,
-               std::optional<std::unique_ptr<Expr>> init_val)
-        : id_(std::move(id)), annotation_(std::move(annotation)),
-          init_val_(std::move(init_val)) {}
+public:
+  GlobalDecl(std::unique_ptr<Id> id, std::unique_ptr<Annotation> annotation,
+             std::optional<std::unique_ptr<Expr>> init_val)
+      : id_(std::move(id)), annotation_(std::move(annotation)),
+        init_val_(std::move(init_val)) {}
 
-    Id &id() { return *id_; }
-    Annotation &annotation() { return *annotation_; }
-    // Returns the initialiser value for this GlobalDeclNode, if it exists. It's
-    // on the caller to ensure this via has_init_val().
-    Expr &init_val() { return *init_val_->get(); }
+  Id &id() { return *id_; }
+  Annotation &annotation() { return *annotation_; }
+  // Returns the initialiser value for this GlobalDeclNode, if it exists. It's
+  // on the caller to ensure this via has_init_val().
+  Expr &init_val() { return *init_val_->get(); }
 
-    inline bool has_init_val() { return init_val_.has_value(); }
-    WITH_ACCEPT()
+  inline bool has_init_val() { return init_val_.has_value(); }
+  WITH_ACCEPT()
 };
 
 // ##############
@@ -406,28 +403,28 @@ class GlobalDecl : public Node {
 // ##############
 
 class Use : public Node {
-  private:
-    std::unique_ptr<Id> id_;
+private:
+  std::unique_ptr<Id> id_;
 
-  public:
-    Use(std::unique_ptr<Id> id) : id_(std::move(id)) {}
+public:
+  Use(std::unique_ptr<Id> id) : id_(std::move(id)) {}
 
-    Id &id() { return *id_; }
-    WITH_ACCEPT()
+  Id &id() { return *id_; }
+  WITH_ACCEPT()
 };
 
 class Decl : public Stmt {
-  private:
-    std::unique_ptr<Id> id_;
-    std::unique_ptr<Annotation> annotation_;
+private:
+  std::unique_ptr<Id> id_;
+  std::unique_ptr<Annotation> annotation_;
 
-  public:
-    Decl(std::unique_ptr<Id> id, std::unique_ptr<Annotation> annotation)
-        : id_(std::move(id)), annotation_(std::move(annotation)) {}
+public:
+  Decl(std::unique_ptr<Id> id, std::unique_ptr<Annotation> annotation)
+      : id_(std::move(id)), annotation_(std::move(annotation)) {}
 
-    Id &id() { return *id_; }
-    Annotation &annotation() { return *annotation_; }
-    WITH_ACCEPT()
+  Id &id() { return *id_; }
+  Annotation &annotation() { return *annotation_; }
+  WITH_ACCEPT()
 };
 
 // ###############
@@ -435,71 +432,68 @@ class Decl : public Stmt {
 // ###############
 
 class FunctionDef : public Node {
-  private:
-    std::unique_ptr<Id> id_;
-    std::vector<std::unique_ptr<Decl>> params_;
-    std::vector<std::unique_ptr<Annotation>> ret_annotations_;
-    std::unique_ptr<Block> body_;
+private:
+  std::unique_ptr<Id> id_;
+  std::vector<std::unique_ptr<Decl>> params_;
+  std::vector<std::unique_ptr<Annotation>> ret_annotations_;
+  std::unique_ptr<Block> body_;
 
-  public:
-    FunctionDef(std::unique_ptr<Id> id,
-                std::vector<std::unique_ptr<Decl>> params,
-                std::vector<std::unique_ptr<Annotation>> ret_annotations,
-                std::unique_ptr<Block> body)
-        : id_(std::move(id)), params_(std::move(params)),
-          ret_annotations_(std::move(ret_annotations)), body_(std::move(body)) {
-    }
+public:
+  FunctionDef(std::unique_ptr<Id> id, std::vector<std::unique_ptr<Decl>> params,
+              std::vector<std::unique_ptr<Annotation>> ret_annotations,
+              std::unique_ptr<Block> body)
+      : id_(std::move(id)), params_(std::move(params)),
+        ret_annotations_(std::move(ret_annotations)), body_(std::move(body)) {}
 
-    Id &id() { return *id_; }
-    decltype(params_) &params() { return params_; }
-    decltype(ret_annotations_) &ret_annotations() { return ret_annotations_; }
-    Block &body() { return *body_; }
-    WITH_ACCEPT()
+  Id &id() { return *id_; }
+  decltype(params_) &params() { return params_; }
+  decltype(ret_annotations_) &ret_annotations() { return ret_annotations_; }
+  Block &body() { return *body_; }
+  WITH_ACCEPT()
 };
 
 /** Method signature only (for .eti interface files; no body). */
 class MethodDecl : public Node {
-  private:
-    std::unique_ptr<Id> id_;
-    std::vector<std::unique_ptr<Decl>> params_;
-    std::vector<std::unique_ptr<Annotation>> ret_annotations_;
+private:
+  std::unique_ptr<Id> id_;
+  std::vector<std::unique_ptr<Decl>> params_;
+  std::vector<std::unique_ptr<Annotation>> ret_annotations_;
 
-  public:
-    MethodDecl(std::unique_ptr<Id> id,
-               std::vector<std::unique_ptr<Decl>> params,
-               std::vector<std::unique_ptr<Annotation>> ret_annotations)
-        : id_(std::move(id)), params_(std::move(params)),
-          ret_annotations_(std::move(ret_annotations)) {}
+public:
+  MethodDecl(std::unique_ptr<Id> id, std::vector<std::unique_ptr<Decl>> params,
+             std::vector<std::unique_ptr<Annotation>> ret_annotations)
+      : id_(std::move(id)), params_(std::move(params)),
+        ret_annotations_(std::move(ret_annotations)) {}
 
-    Id &id() { return *id_; }
-    decltype(params_) &params() { return params_; }
-    decltype(ret_annotations_) &ret_annotations() { return ret_annotations_; }
-    WITH_ACCEPT()
+  Id &id() { return *id_; }
+  decltype(params_) &params() { return params_; }
+  decltype(ret_annotations_) &ret_annotations() { return ret_annotations_; }
+  WITH_ACCEPT()
 };
 
 /** Root node for .eti interface files: list of method declarations. */
 class Interface : public Node {
-  private:
-    std::vector<std::unique_ptr<MethodDecl>> methods_;
+private:
+  std::vector<std::unique_ptr<MethodDecl>> methods_;
 
-  public:
-    explicit Interface(std::vector<std::unique_ptr<MethodDecl>> methods)
-        : methods_(std::move(methods)) {}
-    decltype(methods_) &methods() { return methods_; }
-    WITH_ACCEPT()
+public:
+  explicit Interface(std::vector<std::unique_ptr<MethodDecl>> methods)
+      : methods_(std::move(methods)) {}
+  decltype(methods_) &methods() { return methods_; }
+  WITH_ACCEPT()
 };
 
 class Program : public Node {
-  private:
-    std::vector<std::unique_ptr<Use>> uses_;
-    std::vector<std::unique_ptr<Node>> decls_;
+private:
+  std::vector<std::unique_ptr<Use>> uses_;
+  std::vector<std::unique_ptr<Node>> decls_;
 
-  public:
-    Program(std::vector<std::unique_ptr<Use>> uses, decltype(decls_) decls)
-        : uses_(std::move(uses)), decls_(std::move(decls)) {}
-    decltype(uses_) &uses() { return uses_; }
-    decltype(decls_) &decls() { return decls_; }
-    WITH_ACCEPT()
+public:
+  Program(std::vector<std::unique_ptr<Use>> uses, decltype(decls_) decls)
+      : uses_(std::move(uses)), decls_(std::move(decls)) {}
+  decltype(uses_) &uses() { return uses_; }
+  decltype(decls_) &decls() { return decls_; }
+  WITH_ACCEPT()
 };
 
 } // namespace eta::ast

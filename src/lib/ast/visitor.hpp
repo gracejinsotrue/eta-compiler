@@ -42,37 +42,37 @@ class Interface;
 class Program;
 
 class Visitor {
-  public:
-    virtual ~Visitor() = default;
+public:
+  virtual ~Visitor() = default;
 
-    virtual void visit(Num &node) = 0;
-    virtual void visit(Bool &node) = 0;
-    virtual void visit(Char &node) = 0;
-    virtual void visit(Str &node) = 0;
-    virtual void visit(Id &node) = 0;
-    virtual void visit(BinaryExpr &node) = 0;
-    virtual void visit(UnaryExpr &node) = 0;
-    virtual void visit(FunctionCall &node) = 0;
-    virtual void visit(Array &node) = 0;
-    virtual void visit(Block &node) = 0;
-    virtual void visit(If &node) = 0;
-    virtual void visit(While &node) = 0;
-    virtual void visit(SubscriptExpr &node) = 0;
-    virtual void visit(IntAnnotation &node) = 0;
-    virtual void visit(BoolAnnotation &node) = 0;
-    virtual void visit(ArrayAnnotation &node) = 0;
-    virtual void visit(IdLval &node) = 0;
-    virtual void visit(SubscriptLval &node) = 0;
-    virtual void visit(Return &node) = 0;
-    virtual void visit(Assignment &node) = 0;
-    virtual void visit(CallStmt &node) = 0;
-    virtual void visit(GlobalDecl &node) = 0;
-    virtual void visit(Use &node) = 0;
-    virtual void visit(Decl &node) = 0;
-    virtual void visit(FunctionDef &node) = 0;
-    virtual void visit(MethodDecl &node) = 0;
-    virtual void visit(Interface &node) = 0;
-    virtual void visit(Program &node) = 0;
+  virtual void visit(Num &node) = 0;
+  virtual void visit(Bool &node) = 0;
+  virtual void visit(Char &node) = 0;
+  virtual void visit(Str &node) = 0;
+  virtual void visit(Id &node) = 0;
+  virtual void visit(BinaryExpr &node) = 0;
+  virtual void visit(UnaryExpr &node) = 0;
+  virtual void visit(FunctionCall &node) = 0;
+  virtual void visit(Array &node) = 0;
+  virtual void visit(Block &node) = 0;
+  virtual void visit(If &node) = 0;
+  virtual void visit(While &node) = 0;
+  virtual void visit(SubscriptExpr &node) = 0;
+  virtual void visit(IntAnnotation &node) = 0;
+  virtual void visit(BoolAnnotation &node) = 0;
+  virtual void visit(ArrayAnnotation &node) = 0;
+  virtual void visit(IdLval &node) = 0;
+  virtual void visit(SubscriptLval &node) = 0;
+  virtual void visit(Return &node) = 0;
+  virtual void visit(Assignment &node) = 0;
+  virtual void visit(CallStmt &node) = 0;
+  virtual void visit(GlobalDecl &node) = 0;
+  virtual void visit(Use &node) = 0;
+  virtual void visit(Decl &node) = 0;
+  virtual void visit(FunctionDef &node) = 0;
+  virtual void visit(MethodDecl &node) = 0;
+  virtual void visit(Interface &node) = 0;
+  virtual void visit(Program &node) = 0;
 };
 } // namespace eta::ast
 

@@ -22,26 +22,26 @@ class Data;
 class CompUnit;
 
 class Visitor { // ir::Visitor
-  public:
-    virtual ~Visitor() = default;
+public:
+  virtual ~Visitor() = default;
 
-    virtual void visit(Const &node) = 0;
-    virtual void visit(Temp &node) = 0;
-    virtual void visit(Mem &node) = 0;
-    virtual void visit(Name &node) = 0;
-    virtual void visit(BinOp &node) = 0;
-    virtual void visit(ESeq &node) = 0;
-    virtual void visit(ECall &node) = 0;
-    virtual void visit(Move &node) = 0;
-    virtual void visit(CJump &node) = 0;
-    virtual void visit(Jump &node) = 0;
-    virtual void visit(Label &node) = 0;
-    virtual void visit(Return &node) = 0;
-    virtual void visit(SSeq &node) = 0;
-    virtual void visit(SCall &node) = 0;
-    virtual void visit(FuncDecl &node) = 0;
-    virtual void visit(Data &node) = 0;
-    virtual void visit(CompUnit &node) = 0;
+  virtual void visit(Const &node) = 0;
+  virtual void visit(Temp &node) = 0;
+  virtual void visit(Mem &node) = 0;
+  virtual void visit(Name &node) = 0;
+  virtual void visit(BinOp &node) = 0;
+  virtual void visit(ESeq &node) = 0;
+  virtual void visit(ECall &node) = 0;
+  virtual void visit(Move &node) = 0;
+  virtual void visit(CJump &node) = 0;
+  virtual void visit(Jump &node) = 0;
+  virtual void visit(Label &node) = 0;
+  virtual void visit(Return &node) = 0;
+  virtual void visit(SSeq &node) = 0;
+  virtual void visit(SCall &node) = 0;
+  virtual void visit(FuncDecl &node) = 0;
+  virtual void visit(Data &node) = 0;
+  virtual void visit(CompUnit &node) = 0;
 };
 } // namespace eta::ir
 
