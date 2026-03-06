@@ -1,14 +1,15 @@
 #pragma once
-#include <streambuf>
 #include <ostream>
+#include <streambuf>
 
 class NullBuffer : public std::streambuf {
-public:
+  public:
     int overflow(int c) override { return c; }
 };
 
 class NullStream : public std::ostream {
     NullBuffer nb;
-public:
+
+  public:
     NullStream() : std::ostream(&nb) {}
 };

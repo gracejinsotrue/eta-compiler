@@ -27,7 +27,9 @@ void TypeChecker::visit(ast::Num &node) {
 }
 void TypeChecker::visit(ast::Bool &node) { node.type = Bool::make(); }
 void TypeChecker::visit(ast::Char &node) { node.type = Int::make(); }
-void TypeChecker::visit(ast::Str &node) { node.type = Array::make(Int::make()); }
+void TypeChecker::visit(ast::Str &node) {
+    node.type = Array::make(Int::make());
+}
 
 void TypeChecker::visit(ast::Id &node) {
     if (node.name() == "_") {
@@ -88,12 +90,14 @@ void TypeChecker::visit(ast::BinaryExpr &node) {
     case ast::BinOp::GT:
     case ast::BinOp::GEQ: {
         if (!lt->equals(*Int::make())) {
-            error(node.left().loc,
-                  "Operands of " + ast::binop_tostring(node.op()) + " must be int");
+            error(node.left().loc, "Operands of " +
+                                       ast::binop_tostring(node.op()) +
+                                       " must be int");
         }
         if (!rt->equals(*Int::make())) {
-            error(node.right().loc,
-                  "Operands of " + ast::binop_tostring(node.op()) + " must be int");
+            error(node.right().loc, "Operands of " +
+                                        ast::binop_tostring(node.op()) +
+                                        " must be int");
         }
         node.type = Bool::make();
         return;
@@ -277,8 +281,8 @@ void TypeChecker::visit(ast::SubscriptLval &node) {
     node.index().accept(*this);
     Array *arr_t = dynamic_cast<Array *>(node.arr().type.get());
     if (arr_t == nullptr)
-        error(node.arr().loc,
-              "Expected an array type, but found " + node.arr().type->to_string());
+        error(node.arr().loc, "Expected an array type, but found " +
+                                  node.arr().type->to_string());
     IType *idx_t = node.index().type.get();
     if (!idx_t->equals(*Int::make()))
         error(node.index().loc, "Array index must be int");

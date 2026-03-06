@@ -81,7 +81,7 @@ static inline std::string escape_char(const std::string &s) {
 }
 
 class Printer : public Visitor { // astprinter inherits from astvisitor so
-                                    // it must implement each pure virtual
+                                 // it must implement each pure virtual
   private:
     somestream out_;
     int indent_ = 0; // current indent (number of spaces) for compact .parsed

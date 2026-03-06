@@ -74,6 +74,6 @@ class Visitor {
     virtual void visit(Interface &node) = 0;
     virtual void visit(Program &node) = 0;
 };
-} // namespace eta
+} // namespace eta::ast
 
 #endif // __ASTVISITOR_HPP___

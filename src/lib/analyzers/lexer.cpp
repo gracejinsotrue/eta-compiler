@@ -11,8 +11,8 @@ void Lexer::copy_location() {
     yylloc_->end.column = end_column_;
 }
 
-void Lexer::copy_value(const std::size_t leftTrim,
-                              const std::size_t rightTrim, const bool trimCr) {
+void Lexer::copy_value(const std::size_t leftTrim, const std::size_t rightTrim,
+                       const bool trimCr) {
     std::size_t endPos = yyleng - rightTrim;
     if (trimCr && endPos != 0 && yytext[endPos - 1] == '\r') {
         --endPos;
@@ -21,14 +21,19 @@ void Lexer::copy_value(const std::size_t leftTrim,
     // *yylval_ = std::string(yytext + leftTrim, yytext + endPos);
 }
 
-BisonParser::token::token_kind_type Lexer::dump_token( BisonParser::token::token_kind_type token_type, const std::string& text){
+BisonParser::token::token_kind_type
+Lexer::dump_token(BisonParser::token::token_kind_type token_type,
+                  const std::string &text) {
     display_text_ = text;
-    if(dump){
+    if (dump) {
         std::string token_string = type_to_string(token_type);
-        if(token_string.empty()){
-            yyout << std::format("{}:{} {}", start_line_, start_column_, text) << std::endl;
+        if (token_string.empty()) {
+            yyout << std::format("{}:{} {}", start_line_, start_column_, text)
+                  << std::endl;
         } else {
-            yyout << std::format("{}:{} {} {}", start_line_, start_column_, token_string, text) << std::endl;
+            yyout << std::format("{}:{} {} {}", start_line_, start_column_,
+                                 token_string, text)
+                  << std::endl;
         }
     }
     return token_type;

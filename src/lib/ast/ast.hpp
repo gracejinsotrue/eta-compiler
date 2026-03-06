@@ -1,9 +1,9 @@
 #ifndef __AST_HPP__
 #define __AST_HPP__
 
-#include "visitor.hpp"
 #include "location_t.hpp"
 #include "type.hpp"
+#include "visitor.hpp"
 #include <cassert>
 #include <cstdint>
 #include <memory>
