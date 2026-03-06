@@ -1,8 +1,10 @@
 #ifndef __IR_AST_HPP__
 #define __IR_AST_HPP__
 
+#include "ast/visitor.hpp"
 #include "visitor.hpp"
 #include <cstdint>
+#include <format>
 #include <map>
 #include <memory>
 #include <string>
@@ -11,9 +13,11 @@
 namespace eta::ir {
 
 #define WITH_ACCEPT_IR()                                                       \
-    void accept(Visitor &visitor) { visitor.visit(*this); }
+    void accept(Visitor &visitor) override { visitor.visit(*this); }
 
 class Node {
+    friend class IRTranslator;
+
   public:
     virtual ~Node() = default;
 
@@ -41,6 +45,8 @@ class Node {
     static std::unique_ptr<T> take_as(std::unique_ptr<Node> &ptr) {
         return std::unique_ptr<T>(static_cast<T *>(ptr.release()));
     }
+
+    virtual operator std::string();
 };
 
 class Expr : public Node {};
@@ -234,7 +240,8 @@ class Return : public Stmt {
   public:
     Return(std::vector<std::unique_ptr<Expr>> ret_vals)
         : ret_vals_(std::move(ret_vals)) {}
-    std::vector<std::unique_ptr<Expr>> &ret_vals() { return ret_vals_; }
+    std::vector<std::unique_ptr<Expr>> &ret_vals() { return ret_vals_; };
+    operator std::string() override;
     WITH_ACCEPT_IR()
 };
 
@@ -246,6 +253,7 @@ class SSeq : public Stmt {
     SSeq(std::vector<std::unique_ptr<Stmt>> stmts)
         : stmts_(std::move(stmts)) {};
     std::vector<std::unique_ptr<Stmt>> &stmts() { return stmts_; }
+    operator std::string() override;
     WITH_ACCEPT_IR()
 };
 
@@ -276,10 +284,11 @@ class FuncDecl : public Node {
         : name_(name), body_(std::move(body)) {}
     std::string name() { return name_; }
     Stmt &body() { return *body_; }
+    operator std::string() override;
     WITH_ACCEPT_IR()
 };
 
-class Data {
+class Data : public Node {
   private:
     std::string name_;
     std::vector<uint64_t> data_;
@@ -290,12 +299,17 @@ class Data {
 
     std::string name() { return name_; }
     std::vector<uint64_t> &data() { return data_; }
+    operator std::string() override;
+    WITH_ACCEPT_IR()
 };
 
 class CompUnit : public Node {
   private:
     std::string name_;
+    // [raw function name -> FuncDecl object]
     std::map<std::string, std::unique_ptr<FuncDecl>> functions_;
+    // [raw string value (string constant) | transformed global name (global
+    // var) -> Data object]
     std::map<std::string, Data> data_;
 
   public:
@@ -303,9 +317,14 @@ class CompUnit : public Node {
              decltype(data_) data)
         : name_(name), functions_(std::move(functions)),
           data_(std::move(data)) {}
+    CompUnit(std::string name)
+        : name_(name),
+          functions_(std::map<std::string, std::unique_ptr<FuncDecl>>()),
+          data_(std::map<std::string, Data>()) {};
     std::string name() { return name_; }
     decltype(functions_) &functions() { return functions_; }
     decltype(data_) &data() { return data_; }
+    operator std::string() override;
     WITH_ACCEPT_IR()
 };
 

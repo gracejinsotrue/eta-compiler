@@ -13,6 +13,7 @@
 #include "ast/ast.hpp"
 #include "ast/printer.hpp"
 #include "exceptions.hpp"
+#include "ir/translator.hpp"
 #include "lexer.hpp"
 #include "libcache.hpp"
 #include "nullstream.hpp"
@@ -123,6 +124,8 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
             ast_root->accept(ast_printer);
             parse_out << ast_printer.result() << std::endl;
             ast_root->accept(checker);
+            eta::ir::IRTranslator ir_translator(ast_root.get());
+            ir_translator.translate();
         } else if (interface_root) {
             interface_root->accept(ast_printer);
             parse_out << ast_printer.result() << std::endl;

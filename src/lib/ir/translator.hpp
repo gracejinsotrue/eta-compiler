@@ -30,12 +30,14 @@ class IRTranslator : ast::Visitor {
   private:
     std::unique_ptr<CompUnit> root;
     std::unique_ptr<Node> result;
+    ast::Program *program;
 
     size_t string_const_idx = 1;
     std::unordered_set<std::string> glob_names;
 
   public:
-    IRTranslator(ast::Program &program);
+    IRTranslator(ast::Program *program);
+    std::unique_ptr<CompUnit> translate();
 
     void visit(ast::Num &node) override;
     void visit(ast::Bool &node) override;

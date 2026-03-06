@@ -18,6 +18,7 @@ class Return;
 class SSeq;
 class SCall;
 class FuncDecl;
+class Data;
 class CompUnit;
 
 class Visitor { // ir::Visitor
@@ -39,6 +40,7 @@ class Visitor { // ir::Visitor
     virtual void visit(SSeq &node) = 0;
     virtual void visit(SCall &node) = 0;
     virtual void visit(FuncDecl &node) = 0;
+    virtual void visit(Data &node) = 0;
     virtual void visit(CompUnit &node) = 0;
 };
 } // namespace eta::ir

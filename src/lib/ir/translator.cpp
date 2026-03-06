@@ -3,11 +3,21 @@
 #include "ir.hpp"
 #include "type.hpp"
 #include <format>
+#include <iostream>
 #include <memory>
 #include <sstream>
 #include <utility>
 
 namespace eta::ir {
+
+IRTranslator::IRTranslator(ast::Program *node)
+    : root(std::make_unique<CompUnit>("test")), program(node) {}
+
+std::unique_ptr<CompUnit> IRTranslator::translate() {
+    program->accept(*this);
+    std::cout << std::string(*root) << std::endl;
+    return std::move(root);
+}
 
 void IRTranslator::visit(ast::Num &node) {
     result = std::make_unique<Const>(node.value());
@@ -29,7 +39,7 @@ void IRTranslator::visit(ast::Str &node) {
         data.push_back(c);
     }
     std::string data_name = std::format("string_const{}", string_const_idx);
-    root->data().emplace(data_name, Data(data_name, data));
+    root->data().emplace(node.value(), Data(data_name, data));
     string_const_idx += 1;
 };
 
@@ -98,13 +108,35 @@ void IRTranslator::visit(ast::IdLval &node) {};
 
 void IRTranslator::visit(ast::SubscriptLval &node) {};
 
-void IRTranslator::visit(ast::Return &node) {};
+void IRTranslator::visit(ast::Return &node) {
+    std::vector<std::unique_ptr<Expr>> ret_exprs;
+    for (auto &ret : node.values()) {
+        ret->accept(*this);
+        ret_exprs.push_back(Node::take_as<Expr>(result));
+    }
+    result = std::make_unique<Return>(std::move(ret_exprs));
+};
 
-void IRTranslator::visit(ast::Assignment &node) {};
+void IRTranslator::visit(ast::Assignment &node) {
+    if (node.has_init_vals()) {
+        for (auto &v : node.init_vals()) {
+            v->accept(*this);
+        }
+    }
+};
 
 void IRTranslator::visit(ast::CallStmt &node) {};
 
-void IRTranslator::visit(ast::GlobalDecl &node) {};
+void IRTranslator::visit(ast::GlobalDecl &node) {
+    std::string data_name = std::format("_{}", node.id().name());
+    glob_names.insert(data_name);
+    if (node.has_init_val()) {
+        node.init_val().accept(*this);
+        root->data().emplace(
+            data_name,
+            Data(data_name, {Node::take_as<Const>(result)->value()}));
+    }
+};
 
 void IRTranslator::visit(ast::Use &node) {};
 
@@ -166,6 +198,14 @@ void IRTranslator::visit(ast::FunctionDef &node) {
 void IRTranslator::visit(ast::MethodDecl &node) { std::unreachable(); };
 void IRTranslator::visit(ast::Interface &node) { std::unreachable(); };
 
-void IRTranslator::visit(ast::Program &node) {};
+void IRTranslator::visit(ast::Program &node) {
+    for (auto &decl : node.decls()) {
+        decl->accept(*this);
+        if (auto *fn = dynamic_cast<ast::FunctionDef *>(decl.get())) {
+            root->functions().emplace(fn->id().name(),
+                                      Node::take_as<FuncDecl>(result));
+        }
+    }
+};
 
 } // namespace eta::ir
