@@ -115,26 +115,26 @@ enum class OpType {
 
 // clang-format off
 static inline std::string optype_tostring(OpType op) {
-    switch (op) {
-        case OpType::ADD: return "ADD";
-        case OpType::SUB: return "SUB";
-        case OpType::MUL: return "MUL";
-        case OpType::HMUL: return "HMUL";
-        case OpType::MOD: return "MOD";
-        case OpType::AND: return "AND";
-        case OpType::OR: return "OR";
-        case OpType::XOR: return "XOR";
-        case OpType::LSHIFT: return "LSHIFT";
-        case OpType::RSHIFT: return "RSHIFT";
-        case OpType::ARSHIFT: return "ARSHIFT";
-        case OpType::EQ: return "EQ";
-        case OpType::NEQ: return "NEQ";
-        case OpType::LT: return "LT";
-        case OpType::ULT: return "ULT";
-        case OpType::GT: return "GT";
-        case OpType::LEQ: return "LEQ";
-        case OpType::GEQ: return "GEQ";
-    }
+  switch (op) {
+    case OpType::ADD: return "ADD";
+    case OpType::SUB: return "SUB";
+    case OpType::MUL: return "MUL";
+    case OpType::HMUL: return "HMUL";
+    case OpType::MOD: return "MOD";
+    case OpType::AND: return "AND";
+    case OpType::OR: return "OR";
+    case OpType::XOR: return "XOR";
+    case OpType::LSHIFT: return "LSHIFT";
+    case OpType::RSHIFT: return "RSHIFT";
+    case OpType::ARSHIFT: return "ARSHIFT";
+    case OpType::EQ: return "EQ";
+    case OpType::NEQ: return "NEQ";
+    case OpType::LT: return "LT";
+    case OpType::ULT: return "ULT";
+    case OpType::GT: return "GT";
+    case OpType::LEQ: return "LEQ";
+    case OpType::GEQ: return "GEQ";
+  }
 }
 // clang-format on
 
