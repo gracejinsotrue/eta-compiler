@@ -237,7 +237,7 @@ int main(int argc, char **argv) {
     /* ------- Temporary block for IR testing -------------- */
 
     if (!existing_ir.empty()) {
-        run_java_interpreter("./java-interpreter/pa4_student_build",
+        run_java_interpreter("./vendor/java-interpreter/pa4_student_build",
                              existing_ir);
         return 0;
     }
@@ -310,7 +310,7 @@ int main(int argc, char **argv) {
         if (irrun) {
             ir_out.flush();
             ir_ofs.close();
-            run_java_interpreter("./java-interpreter/pa4_student_build",
+            run_java_interpreter("./vendor/java-interpreter/pa4_student_build",
                                  irgen_file.string());
         }
 
