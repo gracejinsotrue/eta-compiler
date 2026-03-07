@@ -359,12 +359,12 @@ void IRTranslator::visit(ast::UnaryExpr &node) {
 };
 
 std::unique_ptr<Expr> IRTranslator::resolve_expr(bool forward_stmts) {
+  if (forward_stmts) {
+    maybe_gen_seq_tempvar();
+  }
   std::unique_ptr<Expr> expr;
   if (lval_expr) {
     expr = std::move(lval_expr);
-    if (forward_stmts) {
-      stmts.emplace_back(Node::take_as<SSeq>(result));
-    }
     lval_expr = nullptr;
   } else {
     expr = Node::take_as<Expr>(result);
@@ -376,8 +376,7 @@ void IRTranslator::visit_call(ast::FunctionCall &node) {
   std::vector<std::unique_ptr<Expr>> args;
   for (auto &a : node.args()) {
     a->accept(*this);
-    maybe_gen_seq_tempvar();
-    std::unique_ptr<Expr> arg = resolve_expr(false);
+    std::unique_ptr<Expr> arg = resolve_expr();
     args.emplace_back(Node::take_as<Expr>(arg));
   }
 
@@ -614,17 +613,9 @@ void IRTranslator::visit(ast::Assignment &node) {
         break; // if we're destructuring a function call, it must be the only
                // rvalue
       }
-      maybe_gen_seq_tempvar();
-      auto rval = Node::take_as<Expr>(result);
+      auto rval = resolve_expr();
       node.lhs()[i]->accept(*this);
-      std::unique_ptr<Expr> dest;
-      maybe_gen_seq_tempvar();
-      if (lval_expr != nullptr) {
-        dest = std::move(lval_expr);
-        lval_expr = nullptr;
-      } else {
-        dest = Node::take_as<Expr>(result);
-      }
+      std::unique_ptr<Expr> dest = resolve_expr();
       stmts.emplace_back(
           std::make_unique<Move>(std::move(dest), std::move(rval)));
     }
