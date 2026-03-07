@@ -117,6 +117,7 @@ enum class OpType {
   HMUL,
   MOD,
   AND,
+  DIV,
   OR,
   XOR,
   LSHIFT,
@@ -138,6 +139,7 @@ static inline std::string optype_tostring(OpType op) {
     case OpType::SUB: return "SUB";
     case OpType::MUL: return "MUL";
     case OpType::HMUL: return "HMUL";
+    case OpType::DIV: return "DIV";
     case OpType::MOD: return "MOD";
     case OpType::AND: return "AND";
     case OpType::OR: return "OR";
@@ -264,6 +266,9 @@ public:
   Jump(std::unique_ptr<Expr> label_dest) : label_dest_(std::move(label_dest)) {}
   Expr &label_dest() { return *label_dest_; }
   std::string to_string(size_t depth = 0) override;
+  static std::unique_ptr<Jump> make(decltype(label_dest_) label_dest) {
+    return std::make_unique<Jump>(std::move(label_dest));
+  }
   WITH_ACCEPT_IR()
 };
 class Return : public Stmt {

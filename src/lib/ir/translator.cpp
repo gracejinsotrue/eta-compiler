@@ -2,9 +2,11 @@
 #include "ast/ast.hpp"
 #include "ir.hpp"
 #include "type.hpp"
+#include <algorithm>
 #include <cstdint>
 #include <format>
 #include <iostream>
+#include <iterator>
 #include <memory>
 #include <ranges>
 #include <sstream>
@@ -129,7 +131,209 @@ void IRTranslator::visit(ast::Id &node) {
   }
 };
 
-void IRTranslator::visit(ast::BinaryExpr &node) {};
+void IRTranslator::visit(ast::BinaryExpr &node) {
+  node.left().accept(*this);
+  std::unique_ptr<Node> le = std::move(result);
+  node.right().accept(*this);
+  std::unique_ptr<Node> re = std::move(result);
+
+  switch (node.op()) {
+  case ast::BinOp::PLUS: {
+    if (dynamic_cast<Array *>(node.left().type.get())) {
+      // they have to both be arrays now, guaranteed by type checker
+
+      // TODO: i need someone else to do this i cant deal with ts rn
+      std::unique_ptr<Expr> lbase, rbase;
+      if (le->is<Expr>()) {
+        lbase = Node::take_as<Expr>(le);
+      } else {
+        result = std::move(le);
+        maybe_gen_seq_tempvar();
+        lbase = Node::take_as<Expr>(result);
+      }
+      if (re->is<Expr>()) {
+        rbase = Node::take_as<Expr>(re);
+      } else {
+        result = std::move(re);
+        maybe_gen_seq_tempvar();
+        rbase = Node::take_as<Expr>(result);
+      }
+      // std::vector<std::unique_ptr<Expr>> alloc_args;
+      // auto l_len = make_tempvar();
+      // size_t l_len_id = tempvar_idx - 1;
+      // auto r_len = make_tempvar();
+      // size_t r_len_id = tempvar_idx - 1;
+      // stmts.emplace_back(Move::make(
+      //     std::move(l_len), Mem::make(BinOp::make(OpType::SUB,
+      //     std::move(lbase),
+      //                                             Const::make(8)))));
+      // stmts.emplace_back(Move::make(
+      //     std::move(r_len), Mem::make(BinOp::make(OpType::SUB,
+      //     std::move(rbase),
+      //                                             Const::make(8)))));
+      // alloc_args.emplace_back(BinOp::make(
+      //     OpType::ADD, Const::make(8),
+      //     BinOp::make(OpType::MUL,
+      //                 BinOp::make(OpType::ADD, make_tempvar(l_len_id),
+      //                             make_tempvar(r_len_id)),
+      //                 Const::make(8))));
+      // stmts.emplace_back(
+      //     SCall::make(1, Name::make("_eta_alloc"), std::move(alloc_args)));
+      // stmts.emplace_back(Move::make(make_tempvar(), Temp::make("_RV1")));
+      // size_t base = tempvar_idx - 1;
+      // stmts.emplace_back(
+      //     Move::make(Mem::make(make_tempvar(base)),
+      //                BinOp::make(OpType::ADD, make_tempvar(l_len_id),
+      //                            make_tempvar(r_len_id))));
+
+      // // emit a loop to copy l into the new array
+      // auto i = make_tempvar();
+      // size_t i_id = tempvar_idx - 1;
+      // stmts.emplace_back(Move::make(std::move(i), Const::make(0)));
+      // auto copy_a = make_unique_label(), ok_a = make_unique_label(),
+      //      done_a = make_unique_label();
+      // auto copy_a_ptr = copy_a.get();
+      // stmts.emplace_back(std::move(copy_a));
+      // stmts.emplace_back(CJump::make(
+      //     BinOp::make(OpType::LT, make_tempvar(i_id),
+      //     make_tempvar(l_len_id)), ok_a->name(),
+      //     std::make_optional<std::string>(done_a->name())));
+      // stmts.emplace_back(std::move(ok_a));
+      // stmts.emplace_back(Move::make(
+      //     Mem::make(BinOp::make(
+      //         OpType::ADD, make_tempvar(base),
+      //         BinOp::make(
+      //             OpType::MUL,
+      //             BinOp::make(OpType::ADD, make_tempvar(i_id),
+      //             Const::make(1)), Const::make(8)))),
+      //     Mem::make(BinOp::make(
+      //         OpType::ADD, make_tempvar(l_len_id),
+      //         BinOp::make(
+      //             OpType::MUL,
+      //             BinOp::make(OpType::ADD, make_tempvar(i_id),
+      //             Const::make(1)), Const::make(8))))));
+      // stmts.emplace_back(Move::make(
+      //     make_tempvar(i_id),
+      //     BinOp::make(OpType::ADD, make_tempvar(i_id), Const::make(1))));
+      // stmts.emplace_back(Jump::make(Name::make(copy_a_ptr->name())));
+      // stmts.emplace_back(std::move(done_a));
+
+      // // emit a loop to copy r into the new array after l
+      // auto j = make_tempvar();
+      // size_t j_id = tempvar_idx - 1;
+      // stmts.emplace_back(Move::make(std::move(j), Const::make(0)));
+      // auto copy_b = make_unique_label(), ok_b = make_unique_label(),
+      //      done_b = make_unique_label();
+      // auto copy_b_ptr = copy_b.get();
+      // stmts.emplace_back(std::move(copy_b));
+      // stmts.emplace_back(CJump::make(
+      //     BinOp::make(OpType::LT, make_tempvar(j_id),
+      //     make_tempvar(r_len_id)), ok_b->name(),
+      //     std::make_optional<std::string>(done_b->name())));
+      // stmts.emplace_back(std::move(ok_b));
+      // stmts.emplace_back(Move::make(
+      //     Mem::make(BinOp::make(
+      //         OpType::ADD, make_tempvar(base),
+      //         BinOp::make(
+      //             OpType::MUL,
+      //             BinOp::make(OpType::ADD,
+      //                         BinOp::make(OpType::ADD,
+      //                         make_tempvar(l_len_id),
+      //                                     make_tempvar(j_id)),
+      //                         Const::make(1)),
+      //             Const::make(8)))),
+      //     Mem::make(BinOp::make(
+      //         OpType::ADD, make_tempvar(r_len_id),
+      //         BinOp::make(
+      //             OpType::MUL,
+      //             BinOp::make(OpType::ADD, make_tempvar(j_id),
+      //             Const::make(1)), Const::make(8))))));
+      // stmts.emplace_back(Move::make(
+      //     make_tempvar(i_id),
+      //     BinOp::make(OpType::ADD, make_tempvar(j_id), Const::make(1))));
+      // stmts.emplace_back(Jump::make(Name::make(copy_b_ptr->name())));
+      // stmts.emplace_back(std::move(done_b));
+      // stmts.emplace_back(Move::make(
+      //     make_tempvar(),
+      //     BinOp::make(OpType::ADD, make_tempvar(base), Const::make(8))));
+
+      // result = pop_seq();
+      // return;
+    } else {
+      result = BinOp::make(OpType::ADD, Node::take_as<Expr>(le),
+                           Node::take_as<Expr>(re));
+      return;
+    }
+  }
+  case ast::BinOp::MINUS: {
+    result = BinOp::make(OpType::SUB, Node::take_as<Expr>(le),
+                         Node::take_as<Expr>(re));
+    return;
+  }
+  case ast::BinOp::TIMES: {
+    result = BinOp::make(OpType::MUL, Node::take_as<Expr>(le),
+                         Node::take_as<Expr>(re));
+    return;
+  }
+  case ast::BinOp::HIGH_MULT: {
+    result = BinOp::make(OpType::HMUL, Node::take_as<Expr>(le),
+                         Node::take_as<Expr>(re));
+    return;
+  }
+  case ast::BinOp::DIV: {
+    result = BinOp::make(OpType::DIV, Node::take_as<Expr>(le),
+                         Node::take_as<Expr>(re));
+    return;
+  }
+  case ast::BinOp::MOD: {
+    result = BinOp::make(OpType::MOD, Node::take_as<Expr>(le),
+                         Node::take_as<Expr>(re));
+    return;
+  }
+  case ast::BinOp::EQ: {
+    result = BinOp::make(OpType::EQ, Node::take_as<Expr>(le),
+                         Node::take_as<Expr>(re));
+    return;
+  }
+  case ast::BinOp::NEQ: {
+    result = BinOp::make(OpType::NEQ, Node::take_as<Expr>(le),
+                         Node::take_as<Expr>(re));
+    return;
+  }
+  case ast::BinOp::LT: {
+    result = BinOp::make(OpType::LT, Node::take_as<Expr>(le),
+                         Node::take_as<Expr>(re));
+    return;
+  }
+  case ast::BinOp::LEQ: {
+    result = BinOp::make(OpType::LEQ, Node::take_as<Expr>(le),
+                         Node::take_as<Expr>(re));
+    return;
+  }
+  case ast::BinOp::GEQ: {
+    result = BinOp::make(OpType::GEQ, Node::take_as<Expr>(le),
+                         Node::take_as<Expr>(re));
+    return;
+  }
+  case ast::BinOp::GT: {
+    result = BinOp::make(OpType::GT, Node::take_as<Expr>(le),
+                         Node::take_as<Expr>(re));
+    return;
+  }
+  case ast::BinOp::AND: {
+    // TODO: this should be optimized to short circuit iirc
+    result = BinOp::make(OpType::AND, Node::take_as<Expr>(le),
+                         Node::take_as<Expr>(re));
+    return;
+  }
+  case ast::BinOp::OR: {
+    // TODO: this should be optimized to short circuit iirc
+    result = BinOp::make(OpType::OR, Node::take_as<Expr>(le),
+                         Node::take_as<Expr>(re));
+    return;
+  }
+  }
+};
 
 void IRTranslator::visit(ast::UnaryExpr &node) {
   node.operand().accept(*this);
@@ -198,17 +402,18 @@ void IRTranslator::visit(ast::FunctionCall &node) {
   visit_call(node);
 };
 
-void IRTranslator::visit(ast::Array &node) {
+std::unique_ptr<SSeq>
+IRTranslator::generate_array(std::vector<ast::Expr *> elements) {
   std::vector<std::unique_ptr<Expr>> alloc_args;
-  alloc_args.emplace_back(Const::make(node.elements().size() * 8 + 8));
+  alloc_args.emplace_back(Const::make(elements.size() * 8 + 8));
   stmts.emplace_back(
       SCall::make(1, Name::make("_eta_alloc"), std::move(alloc_args)));
   stmts.emplace_back(Move::make(make_tempvar(), Temp::make("_RV1")));
   size_t start_tmpvar = tempvar_idx - 1;
   stmts.emplace_back(Move::make(Mem::make(make_tempvar(start_tmpvar)),
-                                Const::make(node.elements().size())));
-  for (size_t i = 0; i < node.elements().size(); i++) {
-    node.elements()[i]->accept(*this);
+                                Const::make(elements.size())));
+  for (size_t i = 0; i < elements.size(); i++) {
+    elements[i]->accept(*this);
     maybe_gen_seq_tempvar();
     stmts.emplace_back(Move::make(
         Mem::make(BinOp::make(OpType::ADD, make_tempvar(start_tmpvar),
@@ -218,7 +423,17 @@ void IRTranslator::visit(ast::Array &node) {
   stmts.emplace_back(Move::make(
       make_tempvar(),
       BinOp::make(OpType::ADD, make_tempvar(start_tmpvar), Const::make(8))));
-  result = pop_seq();
+  return pop_seq();
+}
+
+void IRTranslator::visit(ast::Array &node) {
+  std::vector<ast::Expr *> elements;
+  elements.reserve(node.elements().size());
+  std::transform(
+      node.elements().begin(), node.elements().end(),
+      std::back_inserter(elements),
+      [](const std::unique_ptr<ast::Expr> &ele) { return ele.get(); });
+  result = generate_array(elements);
 };
 
 void IRTranslator::visit(ast::Block &node) {

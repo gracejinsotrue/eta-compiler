@@ -81,6 +81,7 @@ private:
    * want to load a new tempvar (which maybe_gen_seq_tempvar does do)
    */
   std::unique_ptr<Expr> resolve_expr(bool forward_stmts = true);
+  std::unique_ptr<SSeq> generate_array(std::vector<ast::Expr *> elements);
 
 public:
   IRTranslator(ast::Program *program, Context *context, uint16_t unit_id);
