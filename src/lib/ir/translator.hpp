@@ -42,6 +42,7 @@ private:
   size_t tempvar_idx = 0;
   std::unique_ptr<Temp>
   make_tempvar(std::optional<size_t> at_idx = std::nullopt);
+  void visit_call(ast::FunctionCall &node);
 
 public:
   IRTranslator(ast::Program *program, Context *context, uint16_t unit_id);

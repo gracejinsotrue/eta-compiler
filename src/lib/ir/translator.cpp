@@ -1,7 +1,6 @@
 #include "translator.hpp"
 #include "ast/ast.hpp"
 #include "ir.hpp"
-#include "libcache.hpp"
 #include "type.hpp"
 #include <cstdint>
 #include <format>
@@ -134,7 +133,43 @@ void IRTranslator::visit(ast::UnaryExpr &node) {
   }
 };
 
-void IRTranslator::visit(ast::FunctionCall &node) {};
+void IRTranslator::visit_call(ast::FunctionCall &node) {
+  std::vector<std::unique_ptr<Stmt>> call_body;
+  std::vector<std::unique_ptr<Expr>> args;
+  for (auto &a : node.args()) {
+    a->accept(*this);
+    auto *fnode = dynamic_cast<ast::FunctionCall *>(a.get());
+    if (dynamic_cast<ast::Str *>(a.get())) {
+      call_body.emplace_back(Node::take_as<SSeq>(result));
+      args.emplace_back(make_tempvar(tempvar_idx - 1));
+    } else if (fnode) {
+      call_body.emplace_back(Node::take_as<SSeq>(result));
+      args.emplace_back(make_tempvar(tempvar_idx - 1));
+    } else {
+      args.emplace_back(Node::take_as<Expr>(result));
+    }
+  }
+
+  Function *ft = static_cast<Function *>(context->lookup(node.id().name()));
+  size_t num_retvals = ft->num_returns();
+  call_body.emplace_back(std::make_unique<SCall>(
+      num_retvals,
+      std::make_unique<Name>(mangle_fname(
+          node.id(),
+          static_cast<Function *>(context->lookup(node.id().name())))),
+      std::move(args)));
+  for (size_t i = 0; i < num_retvals; i++) {
+    call_body.emplace_back(std::make_unique<Move>(
+        make_tempvar(), std::make_unique<Temp>(std::format("_RV{}", i + 1))));
+  }
+  result = std::make_unique<SSeq>(std::move(call_body));
+}
+
+void IRTranslator::visit(ast::FunctionCall &node) {
+  // function calls actually have the exact same behavior as a call stmt, except
+  // they actually set their retval count
+  visit_call(node);
+};
 
 void IRTranslator::visit(ast::Array &node) {
   // build Call[_eta_alloc, node.size() + 1] (+1 to account for the array
@@ -147,6 +182,24 @@ void IRTranslator::visit(ast::Array &node) {
   // annotation nodes for a size initialiser)
 
   // return a reference to the location of the returned address + 8
+  // std::vector<std::unique_ptr<Expr>> data = {node.elements().size()};
+  // for (auto &e : node.elements()) {
+  //   e->accept(*this);
+  //   data.emplace_back(Node::take_as<Expr>(result));
+  // }
+  // std::string data_name = std::format("string_const{}", string_const_idx);
+  // root->constants().emplace(data_name, Data(data_name, data));
+  // string_const_idx += 1;
+
+  // std::vector<std::unique_ptr<Stmt>> ref_seq;
+  // size_t raw_tidx = tempvar_idx;
+  // ref_seq.emplace_back(std::make_unique<Move>(
+  //     make_tempvar(), std::make_unique<Name>(data_name)));
+  // ref_seq.emplace_back(std::make_unique<Move>(
+  //     make_tempvar(),
+  //     std::make_unique<BinOp>(OpType::ADD, make_tempvar(raw_tidx),
+  //                             std::make_unique<Const>(8))));
+  // result = std::make_unique<SSeq>(std::move(ref_seq));
 };
 
 void IRTranslator::visit(ast::Block &node) {
@@ -182,9 +235,9 @@ void IRTranslator::visit(ast::Return &node) {
   for (size_t i = 0; i < node.values().size(); i++) {
     auto &ret = node.values()[i];
     ret->accept(*this);
-    ret_seq.push_back(
-        std::make_unique<Move>(std::make_unique<Temp>(std::format("_RV{}", i)),
-                               Node::take_as<Expr>(result)));
+    ret_seq.push_back(std::make_unique<Move>(
+        std::make_unique<Temp>(std::format("_RV{}", i + 1)),
+        Node::take_as<Expr>(result)));
   }
   ret_seq.emplace_back(std::make_unique<Return>());
   result = std::make_unique<SSeq>(std::move(ret_seq));
@@ -196,17 +249,22 @@ void IRTranslator::visit(ast::Assignment &node) {
   if (node.has_init_vals()) {
     for (size_t i = 0; i < node.init_vals().size(); i++) {
       auto v = node.init_vals()[i].get();
-      if (auto *tt = dynamic_cast<Tuple *>(v->type.get())) {
-        for (size_t j = 0; j < tt->element_types()->size(); j++) {
+      v->accept(*this);
+
+      auto *fnode = dynamic_cast<ast::FunctionCall *>(v);
+      if (fnode) {
+        Function *ft =
+            static_cast<Function *>(context->lookup(fnode->id().name()));
+        assignments.emplace_back(Node::take_as<Stmt>(result));
+        for (size_t j = 0; j < ft->num_returns(); j++) {
           node.lhs()[j]->accept(*this);
           assignments.emplace_back(std::make_unique<Move>(
               Node::take_as<Expr>(result),
-              std::make_unique<Temp>(std::format("_RV{}", j + 1))));
+              make_tempvar(tempvar_idx - ft->num_returns())));
         }
         break; // if we're destructuring a function call, it must be the only
                // rvalue
       }
-      v->accept(*this);
       auto rval = Node::take_as<Expr>(result);
       node.lhs()[i]->accept(*this);
       auto dest = Node::take_as<Expr>(result);
@@ -217,26 +275,7 @@ void IRTranslator::visit(ast::Assignment &node) {
   result = std::make_unique<SSeq>(std::move(assignments));
 };
 
-void IRTranslator::visit(ast::CallStmt &node) {
-  std::vector<std::unique_ptr<Stmt>> call_body;
-  std::vector<std::unique_ptr<Expr>> args;
-  for (auto &a : node.call().args()) {
-    a->accept(*this);
-    if (dynamic_cast<ast::Str *>(a.get())) {
-      call_body.emplace_back(Node::take_as<SSeq>(result));
-      args.emplace_back(make_tempvar(tempvar_idx - 1));
-    } else {
-      args.emplace_back(Node::take_as<Expr>(result));
-    }
-  }
-  call_body.emplace_back(std::make_unique<SCall>(
-      0,
-      std::make_unique<Name>(mangle_fname(
-          node.call().id(),
-          static_cast<Function *>(context->lookup(node.call().id().name())))),
-      std::move(args)));
-  result = std::make_unique<SSeq>(std::move(call_body));
-};
+void IRTranslator::visit(ast::CallStmt &node) { visit_call(node.call()); };
 
 void IRTranslator::visit(ast::GlobalDecl &node) {
   std::string data_name = mangle_idname(node.id().name());

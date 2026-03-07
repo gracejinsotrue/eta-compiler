@@ -87,8 +87,9 @@ std::string SSeq::to_string(size_t depth) {
 }
 
 std::string SCall::to_string(size_t depth) {
-  return ADD_DEPTH(std::format("(CALL_STMT {} {} {})", n_rets_,
-                               target_->to_string(), join(args_, " ")));
+  return ADD_DEPTH(std::format("(CALL_STMT {} {}{})", n_rets_,
+                               target_->to_string(),
+                               args_.empty() ? "" : " " + join(args_, " ")));
 }
 
 std::string Data::to_string(size_t depth) {
