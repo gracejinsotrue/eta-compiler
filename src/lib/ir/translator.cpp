@@ -1,7 +1,9 @@
 #include "translator.hpp"
 #include "ast/ast.hpp"
 #include "ir.hpp"
+#include "libcache.hpp"
 #include "type.hpp"
+#include <cstdint>
 #include <format>
 #include <iostream>
 #include <memory>
@@ -60,9 +62,10 @@ std::string mangle_idname(std::string name) { return std::format("_{}", name); }
   return name.str();
 }
 
-IRTranslator::IRTranslator(ast::Program *node, Context *context)
-    : root(std::make_unique<CompUnit>("test")), program(node),
-      context(context) {}
+IRTranslator::IRTranslator(ast::Program *node, Context *context,
+                           uint16_t unit_id)
+    : root(std::make_unique<CompUnit>(location_t::get_filename_by_id(unit_id))),
+      program(node), context(context) {}
 
 std::unique_ptr<Temp> IRTranslator::make_tempvar(std::optional<size_t> at_idx) {
   return std::make_unique<Temp>(std::format(

@@ -44,7 +44,7 @@ private:
   make_tempvar(std::optional<size_t> at_idx = std::nullopt);
 
 public:
-  IRTranslator(ast::Program *program, Context *context);
+  IRTranslator(ast::Program *program, Context *context, uint16_t unit_id);
   std::unique_ptr<CompUnit> translate();
 
   void visit(ast::Num &node) override;
