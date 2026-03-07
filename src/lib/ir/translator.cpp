@@ -133,8 +133,10 @@ void IRTranslator::visit(ast::Id &node) {
 
 void IRTranslator::visit(ast::BinaryExpr &node) {
   node.left().accept(*this);
+  maybe_gen_seq_tempvar();
   std::unique_ptr<Node> le = std::move(result);
   node.right().accept(*this);
+  maybe_gen_seq_tempvar();
   std::unique_ptr<Node> re = std::move(result);
 
   switch (node.op()) {
@@ -466,7 +468,9 @@ std::unique_ptr<SSeq> IRTranslator::transform_condition(ast::Expr &cond,
   } else if (auto *neg = dynamic_cast<ast::UnaryExpr *>(&cond);
              neg != nullptr && neg->op() == ast::UnOp::NOT) {
     return transform_condition(neg->operand(), std::move(lf), std::move(lt));
-  } else if (auto *bin = dynamic_cast<ast::BinaryExpr *>(&cond)) {
+  } else if (auto *bin = dynamic_cast<ast::BinaryExpr *>(&cond);
+             bin != nullptr &&
+             (bin->op() == ast::BinOp::AND || bin->op() == ast::BinOp::OR)) {
     if (bin->op() == ast::BinOp::AND) {
       std::unique_ptr<Label> l1 = make_unique_label();
       stmts.emplace_back(transform_condition(bin->left(), l1->name(), lf));
