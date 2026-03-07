@@ -1,2 +1,0 @@
-/usr/bin/ar qc libsemantics.a CMakeFiles/semantics.dir/context.cpp.o CMakeFiles/semantics.dir/type.cpp.o CMakeFiles/semantics.dir/typechecker.cpp.o
-/usr/bin/ranlib libsemantics.a

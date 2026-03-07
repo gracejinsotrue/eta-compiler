@@ -1,2 +1,0 @@
-/usr/bin/ar qc libanalyzers.a CMakeFiles/analyzers.dir/lexer.cpp.o CMakeFiles/analyzers.dir/lex.yy.cpp.o CMakeFiles/analyzers.dir/parser.tab.cpp.o
-/usr/bin/ranlib libanalyzers.a

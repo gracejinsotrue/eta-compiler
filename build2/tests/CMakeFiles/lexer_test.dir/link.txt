@@ -1,1 +1,0 @@
-/usr/bin/g++-13 -Wall -g "CMakeFiles/lexer_test.dir/lexer-legacy/lexer_test.cpp.o" -o lexer_test  ../src/lib/ir/libir.a ../src/lib/analyzers/libanalyzers.a ../src/lib/semantics/libsemantics.a ../src/lib/analyzers/libanalyzers.a ../src/lib/semantics/libsemantics.a 
