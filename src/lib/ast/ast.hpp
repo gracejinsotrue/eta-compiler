@@ -56,21 +56,21 @@ public:
 
 class Char : public Literal {
 private:
-  std::string value_; // Display form (e.g. "\\n", "\\t") matching lexer output
+  uint64_t value_; // Display form (e.g. "\\n", "\\t") matching lexer output
 
 public:
-  explicit Char(std::string value) : value_(std::move(value)) {};
-  std::string &value() { return value_; }
+  explicit Char(uint64_t value) : value_(value) {};
+  uint64_t &value() { return value_; }
   WITH_ACCEPT()
 };
 
 class Str : public Literal {
 private:
-  std::string value_;
+  std::vector<uint64_t> value_;
 
 public:
-  explicit Str(std::string value) : value_(value) {};
-  std::string value() { return value_; }
+  explicit Str(std::vector<uint64_t> value) : value_(value) {};
+  std::vector<uint64_t> value() { return value_; }
   WITH_ACCEPT()
 };
 

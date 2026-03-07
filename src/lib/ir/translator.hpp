@@ -33,6 +33,7 @@ private:
   ast::Program *program;
 
   size_t string_const_idx = 1;
+  size_t char_const_idx = 1;
   std::unordered_set<std::string> glob_names;
 
 public:

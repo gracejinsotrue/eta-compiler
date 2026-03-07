@@ -59,6 +59,7 @@ private:
 public:
   Const(uint64_t value) : value_(value) {};
   uint64_t value() { return value_; }
+  operator std::string() override;
   WITH_ACCEPT_IR()
 };
 
@@ -305,6 +306,7 @@ private:
   std::map<std::string, std::unique_ptr<FuncDecl>> functions_;
   // [raw string value (string constant) | transformed global name (global
   // var) -> Data object]
+  std::map<std::vector<uint64_t>, Data> constants_;
   std::map<std::string, Data> data_;
 
 public:
@@ -318,6 +320,7 @@ public:
   std::string name() { return name_; }
   decltype(functions_) &functions() { return functions_; }
   decltype(data_) &data() { return data_; }
+  decltype(constants_) &constants() { return constants_; }
   operator std::string() override;
   WITH_ACCEPT_IR()
 };

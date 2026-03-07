@@ -5,6 +5,7 @@
 
 #include "ast.hpp"
 #include "visitor.hpp"
+#include <format>
 #include <sstream>
 #include <string>
 
@@ -30,54 +31,32 @@ public:
   std::string str() const { return baseout.str(); }
 };
 
+// Escape character literal for .parsed output (e.g. '\n', '\'').
+static inline std::string escape_char(const uint64_t &c) {
+  if (c >= 32 && c <= 128) {
+    return std::string(1, c);
+  }
+  if (c == '\\')
+    return "\\\\";
+  if (c == '\'')
+    return "\\'";
+  if (c == '\n')
+    return "\\n";
+  if (c == '\r')
+    return "\\r";
+  if (c == '\t')
+    return "\\t";
+  return std::format("\\x{{{:02X}}}", c);
+}
+
 // Escape string content for .parsed output (e.g. "Hello, World!\n").
-static inline std::string escape_string(const std::string &s) {
+static inline std::string escape_string(const std::vector<uint64_t> &s) {
   std::string r;
   r.reserve(s.size() + 8);
   for (size_t i = 0; i < s.size(); ++i) {
-    char c = s[i];
-    if (c == '\\' && i + 1 < s.size()) {
-      char n = s[i + 1];
-      if (n == 'n' || n == 't' || n == 'r' || n == '"' || n == '\'' ||
-          n == '\\') {
-        r += '\\';
-        r += n;
-        ++i;
-        continue;
-      }
-    }
-    if (c == '"')
-      r += "\\\"";
-    else if (c == '\n')
-      r += "\\n";
-    else if (c == '\r')
-      r += "\\r";
-    else if (c == '\t')
-      r += "\\t";
-    else if (c == '\\')
-      r += "\\\\";
-    else
-      r += c;
+    r += escape_char(s[i]);
   }
   return r;
-}
-
-// Escape character literal for .parsed output (e.g. '\n', '\'').
-static inline std::string escape_char(const std::string &s) {
-  if (s.size() == 1) {
-    char c = s[0];
-    if (c == '\\')
-      return "\\\\";
-    if (c == '\'')
-      return "\\'";
-    if (c == '\n')
-      return "\\n";
-    if (c == '\r')
-      return "\\r";
-    if (c == '\t')
-      return "\\t";
-  }
-  return s;
 }
 
 class Printer : public Visitor { // astprinter inherits from astvisitor so

@@ -91,7 +91,9 @@
 
 /* --- Token Definitions --- */
 %token <uint64_t> INTEGER
-%token <std::string> IDENTIFIER STRING CHAR
+%token <std::string> IDENTIFIER
+%token <uint64_t> CHAR
+%token <std::vector<uint64_t>> STRING
 
 /* Start tokens: first token sent to parser to distinguish .eta vs .eti */
 %token ETA_START ETI_START

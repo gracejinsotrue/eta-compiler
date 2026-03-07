@@ -72,33 +72,22 @@
 
     struct StringBuffer {
         std::string display_text;
-        std::string text;
+        std::vector<uint64_t> codepoints;
 
-        StringBuffer() : display_text(""), text("") {}
+        StringBuffer() : display_text(""), codepoints({}) {}
 
-        void append(std::string s) {
-            display_text.append(s);
-            text.append(s);
-        }
-
-        void append(std::string s, std::string ds){
+        void append(uint64_t s, std::string ds){
+            codepoints.push_back(s);
             display_text.append(ds);
-            text.append(s);
         }
 
-
-        void set(std::string s) {
-            display_text = s;
-            text = s;
-        }
-
-        void set(std::string s, std::string ds){
+        void set(uint64_t s, std::string ds){
             display_text = ds;
-            text = s;
+            codepoints = {s};
         }
 
         void clear(){
-            text.clear();
+            codepoints.clear();
             display_text.clear();
         }
     };
@@ -191,39 +180,39 @@ Comment       "//"[^\n]*
     }
 
     \\\\ {
-        string_buf.set("\\", "\\\\");
+        string_buf.set('\\', "\\\\");
         BEGIN(CHAR_END);
     }
 
     \\n {
-        string_buf.set("\n", "\\n");
+        string_buf.set('\n', "\\n");
         BEGIN(CHAR_END);
     }
 
     \\' {
-        string_buf.set("'", "\\'");
+        string_buf.set('\'', "\\'");
         BEGIN(CHAR_END);
     }
 
     \\0 {
-        string_buf.set("\0", "\\0");
+        string_buf.set('\0', "\\0");
         BEGIN(CHAR_END);
     }
 
     \\t {
-        string_buf.set("\t", "\\t");
+        string_buf.set('\t', "\\t");
         BEGIN(CHAR_END);
     }
 
     \" {
         /* matches '"' and outputs character " */
-        string_buf.set("\"");
+        string_buf.set('"', "\"");
         BEGIN(CHAR_END);
     }
 
     \\\" { 
         /* matches '\"' and outputs character \" */
-            string_buf.set("\"", "\\\""); 
+            string_buf.set('\"', "\\\""); 
             BEGIN(CHAR_END); 
         }
 
@@ -237,9 +226,11 @@ Comment       "//"[^\n]*
         auto char_val = encode_utf8(codepoint);
         if (codepoint > std::numeric_limits<uint8_t>::max() ||
             !std::isprint(codepoint)) {
-            string_buf.append(char_val, std::format("\\x{{{:02X}}}", codepoint));
+            string_buf.set(codepoint, std::format("\\x{{{:02X}}}", codepoint));
+            // string_buf.append(char_val, std::format("\\x{{{:02X}}}", codepoint));
         } else {
-            string_buf.append(encode_utf8(codepoint));
+            string_buf.set(codepoint, encode_utf8(codepoint));
+            // string_buf.append(encode_utf8(codepoint));
         }
         BEGIN(CHAR_END);
     }
@@ -247,7 +238,7 @@ Comment       "//"[^\n]*
     {Char} {
         /* Reference compiler displays two bytes character using octal representation, 
         but we choose to just display it as is written in source code.*/
-        string_buf.set(yytext);
+        string_buf.set(yytext[0], yytext);
         BEGIN(CHAR_END);
     }
 
@@ -272,7 +263,7 @@ Comment       "//"[^\n]*
         /* yylval_->emplace<std::string>(string_buf.text);*/ 
         /* .text stores raw bytes therefore \n is the actual newline byte, but if we have a char literal, it breaks the output because newline splits that char and then char is unreadable */
        /* .display_text contains the actual espaced form \n as 2 characters (it does not break char into a split newline) */
-        yylval_->emplace<std::string>(string_buf.display_text);
+        yylval_->emplace<uint64_t>(string_buf.codepoints[0]);
         return Token::CHAR;
     }
 
@@ -311,23 +302,23 @@ Comment       "//"[^\n]*
     }
     
     \\\\ {
-        string_buf.append("\\", "\\\\");
+        string_buf.append('\\', "\\\\");
     }
 
     \\n {
-        string_buf.append("\n", "\\n");
+        string_buf.append('\n', "\\n");
     }
 
     \\\" {
-        string_buf.append("\"" , "\\\"");
+        string_buf.append('\"' , "\\\"");
     }
 
     \\0 {
-        string_buf.append("\0", "\\0");
+        string_buf.append('\0', "\\0");
     }
 
     \\t {
-        string_buf.append("\t", "\\t");
+        string_buf.append('\t', "\\t");
     }
 
     {UnicodeLiteral} {
@@ -339,16 +330,17 @@ Comment       "//"[^\n]*
         auto char_val = encode_utf8(codepoint);
         if (codepoint > std::numeric_limits<uint8_t>::max() ||
             !std::isprint(codepoint)) {
+            string_buf.append(codepoint, std::format("\\x{{{:02X}}}", codepoint));
             // TODO: we need to add the diagnostic of the raw literal here:
             // std::format("\\x{{{:02X}}}", codepoint)
-            string_buf.append(char_val, std::format("\\x{{{:02X}}}", codepoint));
+            // string_buf.append(char_val, std::format("\\x{{{:02X}}}", codepoint));
         } else {
-            string_buf.append(encode_utf8(codepoint));
+            string_buf.append(codepoint, encode_utf8(codepoint));
         }
     }
 
     {StringLiteral} {
-        string_buf.append(yytext);
+        string_buf.append(yytext[0], yytext);
     }
 
     \" {
@@ -356,7 +348,7 @@ Comment       "//"[^\n]*
         dump_token(Token::STRING, string_buf.display_text);
         /* yylval_->emplace<std::string>(string_buf.text); */
         /* printing with raw newline bytre (with .text) will break output oops*/
-        yylval_->emplace<std::string>(string_buf.display_text);
+        yylval_->emplace<std::vector<uint64_t>>(string_buf.codepoints);
         return Token::STRING;
     }
 

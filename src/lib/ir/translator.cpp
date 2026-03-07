@@ -28,6 +28,15 @@ void IRTranslator::visit(ast::Bool &node) {
 };
 
 void IRTranslator::visit(ast::Char &node) {
+  auto c = std::make_unique<Const>(node.value());
+  std::cout << std::string(*c) << std::endl;
+  // std::vector<uint64_t> data = {node.value().size()};
+  // for (const uint64_t c : node.value()) {
+  //   data.push_back(c);
+  // }
+  // std::string data_name = std::format("char_const{}", char_const_idx);
+  // root->data().emplace(node.value(), Data(data_name, data));
+  // char_const_idx += 1;
   // TODO: the nodes?? arent storing??? the real value???? that makes like no
   // sense
   // result = std::make_unique<Const>(node.value());
@@ -39,7 +48,7 @@ void IRTranslator::visit(ast::Str &node) {
     data.push_back(c);
   }
   std::string data_name = std::format("string_const{}", string_const_idx);
-  root->data().emplace(node.value(), Data(data_name, data));
+  root->constants().emplace(node.value(), Data(data_name, data));
   string_const_idx += 1;
 };
 

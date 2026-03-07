@@ -39,6 +39,8 @@ template <Joinable R> std::string join(R &&iterable, std::string delim = ",") {
 namespace eta::ir {
 Node::operator std::string() { return "NODE"; }
 
+Const::operator std::string() { return std::format("(CONST {})", value_); }
+
 FuncDecl::operator std::string() {
   return std::format("(FUNC {} {})", name_, std::string(*body_));
 }
@@ -56,14 +58,20 @@ Data::operator std::string() {
 CompUnit::operator std::string() {
   std::vector<Data *> data;
   std::vector<FuncDecl *> funcs;
+  std::vector<Data *> consts;
 
   for (auto &[_, d] : data_) {
     data.push_back(&d);
   }
+  for (auto &[_, c] : constants_) {
+    consts.push_back(&c);
+  }
   for (auto &[_, f] : functions_) {
     funcs.push_back(f.get());
   }
-  return std::format("(COMPUNIT {}\n{}\n{})", name_, join(data, "\n"),
-                     join(funcs, "\n"));
+  return std::format("(COMPUNIT {}{}{}{})", name_,
+                     data.empty() ? "" : "\n" + join(data, "\n"),
+                     consts.empty() ? "" : "\n" + join(consts, "\n"),
+                     funcs.empty() ? "" : "\n" + join(funcs, "\n"));
 }
 } // namespace eta::ir
