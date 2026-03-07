@@ -278,7 +278,21 @@ void IRTranslator::visit(ast::If &node) {
   result = pop_seq();
 };
 
-void IRTranslator::visit(ast::While &node) {};
+void IRTranslator::visit(ast::While &node) {
+  auto lh = make_unique_label();
+  auto lh_ptr = lh.get();
+  auto lt = make_unique_label();
+  auto lf = make_unique_label();
+  stmts.emplace_back(std::move(lh));
+  stmts.emplace_back(transform_condition(node.test(), lt->name(), lf->name()));
+  stmts.emplace_back(std::move(lt));
+  node.body().accept(*this);
+  stmts.emplace_back(Node::take_as<Stmt>(result));
+  stmts.emplace_back(
+      std::make_unique<Jump>(std::make_unique<Name>(lh_ptr->name())));
+  stmts.emplace_back(std::move(lf));
+  result = pop_seq();
+};
 
 void IRTranslator::visit(ast::SubscriptExpr &node) {};
 
