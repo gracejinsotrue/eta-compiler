@@ -133,7 +133,8 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
     type_out << "Valid Eta Program";
 
     if (ast_root) {
-      eta::ir::IRTranslator ir_translator(ast_root.get(), checker.context(), file_id);
+      eta::ir::IRTranslator ir_translator(ast_root.get(), checker.context(),
+                                          file_id);
       std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.translate();
       ir_out << unit->to_string() << std::endl;
     }
@@ -262,8 +263,8 @@ int main(int argc, char **argv) {
     const bool is_eta = src_file.extension().string() == ".eta";
     uint16_t id = eta::location_t::register_file(filename.string());
 
-    if (!std::filesystem::exists(full_src_path) ||
-        !std::filesystem::is_regular_file(full_src_path)) {
+    if (!std::filesystem::exists(full_src_path)
+        || !std::filesystem::is_regular_file(full_src_path)) {
       std::cerr << "Error: Source file does not exist: " << full_src_path
                 << std::endl;
       return ExitCode::FileError;

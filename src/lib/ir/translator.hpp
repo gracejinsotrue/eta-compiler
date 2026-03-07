@@ -45,8 +45,8 @@ private:
   size_t tempvar_idx = 0;
   /** Creates a new unique tempvar based on tempvar_idx
    */
-  std::unique_ptr<Temp>
-  make_tempvar(std::optional<size_t> at_idx = std::nullopt);
+  std::unique_ptr<Temp> make_tempvar(std::optional<size_t> at_idx
+                                     = std::nullopt);
   /** Logic for visiting an ast::FunctionCall. Used for both normal functions
    * and procedure calls */
   void visit_call(ast::FunctionCall &node);

@@ -127,8 +127,8 @@ std::unique_ptr<SSeq> IRTranslator::transform_condition(ast::Expr &cond,
              neg != nullptr && neg->op() == ast::UnOp::NOT) {
     return transform_condition(neg->operand(), std::move(lf), std::move(lt));
   } else if (auto *bin = dynamic_cast<ast::BinaryExpr *>(&cond);
-             bin != nullptr &&
-             (bin->op() == ast::BinOp::AND || bin->op() == ast::BinOp::OR)) {
+             bin != nullptr
+             && (bin->op() == ast::BinOp::AND || bin->op() == ast::BinOp::OR)) {
     if (bin->op() == ast::BinOp::AND) {
       std::unique_ptr<Label> l1 = make_unique_label();
       stmts.emplace_back(transform_condition(bin->left(), l1->name(), lf));
@@ -619,8 +619,8 @@ void IRTranslator::visit(ast::Assignment &node) {
 
       auto *fnode = dynamic_cast<ast::FunctionCall *>(v);
       if (fnode) {
-        Function *ft =
-            static_cast<Function *>(context->lookup(fnode->id().name()));
+        Function *ft
+            = static_cast<Function *>(context->lookup(fnode->id().name()));
         stmts.emplace_back(Node::take_as<Stmt>(result));
         for (size_t j = 0; j < ft->num_returns(); j++) {
           node.lhs()[j]->accept(*this);

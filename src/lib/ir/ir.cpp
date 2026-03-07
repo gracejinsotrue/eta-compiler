@@ -4,23 +4,23 @@
 #include <ranges>
 #include <sstream>
 
+template <typename T>
+concept JoinableElement = std::constructible_from<std::string, T>
+                          || std::integral<T> || requires(T t) {
+                               { *t } -> std::convertible_to<std::string>;
+                             } || requires(T t) {
+                               {
+                                 t->to_string(0)
+                               } -> std::convertible_to<std::string>;
+                             };
 template <typename R>
-concept Joinable =
-    std::ranges::range<R> && std::ranges::sized_range<R> &&
-    requires(R r, std::size_t i) {
-      { r[i] };
-      { r.size() };
-    } &&
-    (std::constructible_from<std::string, std::ranges::range_value_t<R>> ||
-     requires(std::ranges::range_value_t<R> t) {
-       { *t } -> std::convertible_to<std::string>;
-     } || std::integral<std::ranges::range_value_t<R>> || 
-     requires(std::ranges::range_value_t<R> t) {
-       { t->to_string(0) } -> std::convertible_to<std::string>; 
-     });
+concept Joinable
+    = std::ranges::random_access_range<R> && std::ranges::sized_range<R>
+      && JoinableElement<std::ranges::range_value_t<R>>;
 
-/** Join a vector-like object whose elements can be directly converted to a
- * string, or can be converted to a string when dereferenced. */
+/** Join a vector-like object whose elements can be directly
+ * converted to a string, or can be converted to a string
+ * when dereferenced. */
 template <Joinable R>
 std::string join(R &&iterable, std::string delim = ",", size_t depth = 0) {
   std::ostringstream os;

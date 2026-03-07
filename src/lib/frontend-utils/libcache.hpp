@@ -54,15 +54,15 @@ public:
     std::filesystem::path user_path = libpath_ / filename;
     std::filesystem::path std_path = stdlibpath_ / filename;
 
-    if (std::filesystem::exists(user_path) &&
-        std::filesystem::is_regular_file(user_path)) {
+    if (std::filesystem::exists(user_path)
+        && std::filesystem::is_regular_file(user_path)) {
       full_path = user_path;
-    } else if (!stdlibpath_.empty() && std::filesystem::exists(std_path) &&
-               std::filesystem::is_regular_file(std_path)) {
+    } else if (!stdlibpath_.empty() && std::filesystem::exists(std_path)
+               && std::filesystem::is_regular_file(std_path)) {
       full_path = std_path;
     } else {
-      throw FileNotFoundError("Could not find file '" + filename +
-                              "' in libpath or stdlibpath.");
+      throw FileNotFoundError("Could not find file '" + filename
+                              + "' in libpath or stdlibpath.");
     }
 
     std::ifstream ifs{full_path};

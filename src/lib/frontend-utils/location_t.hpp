@@ -48,9 +48,9 @@ public:
       : file_id(file_id), start({a, b}), end({c, d}) {}
 
   bool equals(const location_t &other) const {
-    return file_id == other.file_id && start.line == other.start.line &&
-           start.column == other.start.column && end.line == other.end.line &&
-           end.column == other.end.column;
+    return file_id == other.file_id && start.line == other.start.line
+           && start.column == other.start.column && end.line == other.end.line
+           && end.column == other.end.column;
   }
 
   std::string to_string() const {

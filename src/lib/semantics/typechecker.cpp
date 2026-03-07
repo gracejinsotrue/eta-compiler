@@ -64,8 +64,8 @@ void TypeChecker::visit(ast::BinaryExpr &node) {
     } else {
       if (dynamic_cast<const Array *>(lt) || dynamic_cast<const Array *>(rt)) {
         if (!lt->equals(*rt)) {
-          error(node.loc, "Cannot concatenate " + lt->to_string() + " and " +
-                              rt->to_string());
+          error(node.loc, "Cannot concatenate " + lt->to_string() + " and "
+                              + rt->to_string());
         }
       }
       error(node.loc, "Operands of + must be int or matching arrays");
@@ -77,8 +77,8 @@ void TypeChecker::visit(ast::BinaryExpr &node) {
   case ast::BinOp::HIGH_MULT:
   case ast::BinOp::DIV:
   case ast::BinOp::MOD: {
-    const std::string fail_with =
-        "Operands of " + ast::binop_tostring(node.op()) + " must be int";
+    const std::string fail_with
+        = "Operands of " + ast::binop_tostring(node.op()) + " must be int";
     if (!lt->equals(*Int::make()))
       error(node.left().loc, fail_with);
     if (!rt->equals(*Int::make()))
@@ -120,8 +120,8 @@ void TypeChecker::visit(ast::BinaryExpr &node) {
   }
   case ast::BinOp::AND:
   case ast::BinOp::OR: {
-    const std::string fail_with =
-        "Operands of " + ast::binop_tostring(node.op()) + " must be bool";
+    const std::string fail_with
+        = "Operands of " + ast::binop_tostring(node.op()) + " must be bool";
     if (!lt->equals(*Bool::make()))
       error(node.left().loc, fail_with);
     if (!rt->equals(*Bool::make()))
@@ -188,8 +188,9 @@ void TypeChecker::visit(ast::FunctionCall &node) {
   auto params = f->param_types();
   auto &args = node.args();
   if (args.size() != params->size()) {
-    error(node.loc, "Expected " + std::to_string(params->size()) +
-                        " arguments, but found " + std::to_string(args.size()));
+    error(node.loc, "Expected " + std::to_string(params->size())
+                        + " arguments, but found "
+                        + std::to_string(args.size()));
   }
 
   for (size_t i = 0; i < args.size(); i++) {
@@ -197,8 +198,8 @@ void TypeChecker::visit(ast::FunctionCall &node) {
     a_node->accept(*this);
     IType *a_type = a_node->type.get();
     if (!a_type->equals(*params->at(i)))
-      error(args[i]->loc, "Expected " + params->at(i)->to_string() +
-                              ", but found " + a_type->to_string());
+      error(args[i]->loc, "Expected " + params->at(i)->to_string()
+                              + ", but found " + a_type->to_string());
   }
 
   node.type = f->return_type()->clone();
@@ -221,8 +222,8 @@ void TypeChecker::visit(ast::Array &node) {
     // first pass: unify elem_t with the whole array
     elems[i]->accept(*this);
     if (!elems[i]->type.get()->equals(*elem_t))
-      error(elems[i]->loc, "Expected " + elem_t->to_string() + ", but found " +
-                               elems[i]->type.get()->to_string());
+      error(elems[i]->loc, "Expected " + elem_t->to_string() + ", but found "
+                               + elems[i]->type.get()->to_string());
     elems[i]->type = elem_t->unify(*elems[i]->type);
     elem_t = elems[i]->type.get();
   }
@@ -364,16 +365,16 @@ void TypeChecker::visit(ast::Return &node) {
   auto &vals = node.values();
 
   if (vals.size() != current_return_types_.size())
-    error(node.loc, "Expected " + std::to_string(current_return_types_.size()) +
-                        " return values, but found " +
-                        std::to_string(vals.size()));
+    error(node.loc, "Expected " + std::to_string(current_return_types_.size())
+                        + " return values, but found "
+                        + std::to_string(vals.size()));
 
   for (size_t i = 0; i < vals.size(); i++) {
     vals[i]->accept(*this);
     IType *val_t = vals[i]->type.get();
     if (!val_t->equals(*current_return_types_[i]))
-      error(vals[i]->loc, "Expected " + current_return_types_[i]->to_string() +
-                              ", but found " + val_t->to_string());
+      error(vals[i]->loc, "Expected " + current_return_types_[i]->to_string()
+                              + ", but found " + val_t->to_string());
   }
   node.type = Void::make();
 }
@@ -389,14 +390,14 @@ Function *TypeChecker::check_fn_call(ast::FunctionCall *call) {
   auto params = ft->param_types();
   auto &args = call->args();
   if (args.size() != params->size())
-    error(call->loc, "Expected " + std::to_string(params->size()) +
-                         " arguments, but found " +
-                         std::to_string(args.size()));
+    error(call->loc, "Expected " + std::to_string(params->size())
+                         + " arguments, but found "
+                         + std::to_string(args.size()));
   for (size_t i = 0; i < args.size(); i++) {
     args[i]->accept(*this);
     if (!args[i]->type->equals(*params->at(i)))
-      error(args[i]->loc, "Expected " + params->at(i)->to_string() +
-                              ", but found " + args[i]->type->to_string());
+      error(args[i]->loc, "Expected " + params->at(i)->to_string()
+                              + ", but found " + args[i]->type->to_string());
   }
   return ft;
 }
@@ -405,8 +406,8 @@ bool TypeChecker::check_assignment(ast::Node *node, const IType *expect_t) {
   if (auto *decl = dynamic_cast<ast::Decl *>(node)) {
     IType *dt = decl->annotation().type.get();
     if (!dt->equals(*expect_t))
-      error(decl->loc, "Expected " + expect_t->to_string() + ", but found " +
-                           dt->to_string());
+      error(decl->loc, "Expected " + expect_t->to_string() + ", but found "
+                           + dt->to_string());
   } else if (auto *idlv = dynamic_cast<ast::IdLval *>(node)) {
     if (idlv->id().name() == "_")
       return false;
@@ -415,13 +416,13 @@ bool TypeChecker::check_assignment(ast::Node *node, const IType *expect_t) {
       error(idlv->id().loc,
             "Name " + idlv->id().name() + " cannot be resolved");
     if (!vt->equals(*expect_t))
-      error(idlv->loc, "Expected " + expect_t->to_string() + ", but found " +
-                           vt->to_string());
+      error(idlv->loc, "Expected " + expect_t->to_string() + ", but found "
+                           + vt->to_string());
   } else if (auto *sub = dynamic_cast<ast::SubscriptLval *>(node)) {
     IType *lval_t = sub->type.get();
     if (!lval_t->equals(*expect_t))
-      error(sub->loc, "Expected " + expect_t->to_string() + ", but found " +
-                          lval_t->to_string());
+      error(sub->loc, "Expected " + expect_t->to_string() + ", but found "
+                          + lval_t->to_string());
   }
   return true;
 }
@@ -493,9 +494,9 @@ void TypeChecker::visit(ast::Assignment &node) {
     // MultiAssign inference rule
     if (rhs.size() != lhs.size()) {
       location_t err_loc = rhs.empty() ? lhs[0]->loc : rhs[0]->loc;
-      error(err_loc, "Inconsistent number of values to unpack, expected " +
-                         std::to_string(lhs.size()) + " got " +
-                         std::to_string(rhs.size()));
+      error(err_loc, "Inconsistent number of values to unpack, expected "
+                         + std::to_string(lhs.size()) + " got "
+                         + std::to_string(rhs.size()));
     }
 
     for (size_t i = 0; i < lhs.size(); i++) {
@@ -533,15 +534,16 @@ void TypeChecker::visit(ast::CallStmt &node) {
   auto params = f->param_types();
   auto &args = call.args();
   if (args.size() != params->size()) {
-    error(call.loc, "Expected " + std::to_string(params->size()) +
-                        " arguments, but found " + std::to_string(args.size()));
+    error(call.loc, "Expected " + std::to_string(params->size())
+                        + " arguments, but found "
+                        + std::to_string(args.size()));
   }
   for (size_t i = 0; i < args.size(); i++) {
     args[i]->accept(*this);
     IType *arg_t = args[i]->type.get();
     if (!arg_t->equals(*params->at(i)))
-      error(args[i]->loc, "Expected " + params->at(i)->to_string() +
-                              ", but found " + arg_t->to_string());
+      error(args[i]->loc, "Expected " + params->at(i)->to_string()
+                              + ", but found " + arg_t->to_string());
   }
   node.type = Unit::make();
 }
@@ -549,8 +551,9 @@ void TypeChecker::visit(ast::CallStmt &node) {
 // VARDECL / ARRAYDECL rule: bare declaration without initialization
 // (e.g. `x:int` or `a:int[n][]`). Inserts the variable into the context.
 void TypeChecker::visit(ast::Decl &node) {
-  if (current_ctx_->contains(node.id().name()) ||
-      (write_ctx_ != nullptr && write_ctx_->contains_local(node.id().name()))) {
+  if (current_ctx_->contains(node.id().name())
+      || (write_ctx_ != nullptr
+          && write_ctx_->contains_local(node.id().name()))) {
     error(node.loc, "Duplicate variable " + node.id().name());
   }
   node.annotation().accept(*this);
@@ -589,8 +592,8 @@ void TypeChecker::visit(ast::GlobalDecl &node) {
 void TypeChecker::visit(ast::Use &node) {
   auto eti_name = node.id().name();
   try {
-    eta::ast::Interface *inode =
-        eta::LibCache::get_instance().load(eti_name + ".eti");
+    eta::ast::Interface *inode
+        = eta::LibCache::get_instance().load(eti_name + ".eti");
     in_interface_ = true;
     current_eti_ = eti_name;
     inode->accept(*this);
@@ -617,8 +620,8 @@ void TypeChecker::visit(ast::FunctionDef &node) {
       param->annotation().accept(*this);
     }
     // Should be "contains" to check interface file
-    if (outer->contains(param->id().name()) ||
-        current_ctx_->contains(param->id().name())) {
+    if (outer->contains(param->id().name())
+        || current_ctx_->contains(param->id().name())) {
       error(param->loc,
             "Parameter " + param->id().name() + " shadows existing name");
     }
@@ -662,8 +665,8 @@ template <FunctionalNode T>
     r->accept(*this);
     ret_types.push_back(r->type->clone());
   }
-  std::unique_ptr<Function> fn_type =
-      Function::make(std::move(param_types), Tuple::make(std::move(ret_types)));
+  std::unique_ptr<Function> fn_type = Function::make(
+      std::move(param_types), Tuple::make(std::move(ret_types)));
   return fn_type;
 }
 
@@ -740,8 +743,8 @@ void TypeChecker::visit(ast::Program &node) {
         IType *g_t = gd->annotation().type.get();
         IType *i_t = gd->init_val().type.get();
         if (!g_t->equals(*i_t)) {
-          error(gd->init_val().loc, "Cannot assign " + i_t->to_string() +
-                                        " to " + g_t->to_string());
+          error(gd->init_val().loc, "Cannot assign " + i_t->to_string() + " to "
+                                        + g_t->to_string());
         }
       }
     }
