@@ -108,7 +108,7 @@ std::string CJump::to_string(size_t depth) {
 }
 
 std::string Data::to_string(size_t depth) {
-  return ADD_DEPTH(std::format("(DATA {} \n({}))", name_, join(data_, " ")));
+  return ADD_DEPTH(std::format("(DATA {} ({}))", name_, join(data_, " ")));
 }
 
 std::string CompUnit::to_string(size_t depth) {
