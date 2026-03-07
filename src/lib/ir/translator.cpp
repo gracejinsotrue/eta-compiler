@@ -144,8 +144,12 @@ void IRTranslator::visit(ast::UnaryExpr &node) {
                                      std::make_unique<Const>(1));
     return;
   }
+  case ast::UnOp::LENGTH: {
+    result = Mem::make(
+        BinOp::make(OpType::SUB, Node::take_as<Expr>(result), Const::make(8)));
+    return;
+  }
   default:
-    // TODO: add the other cases
     std::unreachable();
   }
 };
