@@ -657,6 +657,9 @@ void IRTranslator::visit(ast::Use &node) { std::unreachable(); };
 
 void IRTranslator::visit(ast::Decl &node) {
   node.id().accept(*this);
+  // TODO: need to have a handler for the case where the decl is initialised
+  // with a (possibly arbitrarily-nested) size
+  //
   // no need to update result bc its updated in id visitor
 };
 
