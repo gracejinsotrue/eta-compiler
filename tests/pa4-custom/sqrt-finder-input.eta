@@ -9,7 +9,7 @@ abs(n: int): int {
 }
 
 // Recursive square root function
-// Eta requires 'return' to be the last statement in its block[cite: 53, 231].
+// Eta requires 'return' to be the last statement in its block
 iterate_sqrt(S: int, x_n: int, precision: int): int {
     next_x: int = (x_n + (S / x_n)) / 2
     

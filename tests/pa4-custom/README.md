@@ -22,5 +22,6 @@ echo "2147483647" | ./etac --irrun --irgen ../tests/pa4-custom/sqrt_finder.eta
 echo "2147483648" | ./etac --irrun --irgen ../tests/pa4-custom/sqrt_finder.eta
 echo "67" | ./etac --irrun --irgen ../tests/pa4-custom/primes-input.eta  
 echo "5" | ./etac --irrun --irgen ../tests/pa4-custom/factorial-input.eta
+./etac --irrun --irgen ../tests/pa4-custom/merge-sort-input.eta
 
 ##### Passing

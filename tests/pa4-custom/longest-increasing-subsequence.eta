@@ -21,10 +21,10 @@ lower_bound(tails: int[], size: int, x: int): int {
 // The core LIS algorithm
 // Returns the length of the longest increasing subsequence
 calculate_lis(nums: int[]): int {
-    n: int = length(nums) // [cite: 135]
+    n: int = length(nums) 
     if n == 0 { return 0 }
     
-    // Create an uninitialized array for our 'tails' [cite: 177]
+    // Create an uninitialized array for our 'tails'
     tails: int[n] 
     size: int = 0
     
@@ -49,7 +49,7 @@ main(args: int[][]) {
     println("=== Eta LeetCode Challenge: Longest Increasing Subsequence ===")
     println("Enter a sequence of numbers separated by spaces (e.g., 10 9 2 5 3 7 101 18):")
     
-    // In Eta, strings are int[] [cite: 20]
+    // In Eta, strings are int[] 
     input: int[] = readln() 
     
     // Since Eta doesn't have a 'split' function, we'll simulate a 

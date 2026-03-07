@@ -28,7 +28,7 @@ count_neighbors(grid: int[][], r: int, c: int): int {
             if !(dr == 0 & dc == 0) {
                 nr: int = r + dr
                 nc: int = c + dc
-                // Boundary check: ensure we stay within the array length [cite: 133]
+                // Boundary check: ensure we stay within the array length
                 if nr >= 0 & nr < height & nc >= 0 & nc < width {
                     if grid[nr][nc] == 1 {
                         count = count + 1
@@ -50,7 +50,7 @@ render(grid: int[][]) {
         c: int = 0
         while c < width {
             if grid[r][c] == 1 {
-                line = line + "O" // Array concatenation for strings [cite: 197]
+                line = line + "O" // Array concatenation for strings
             } else {
                 line = line + "."
             }

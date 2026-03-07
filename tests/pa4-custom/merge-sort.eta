@@ -32,7 +32,7 @@ merge(a: int[], temp: int[], left: int, mid: int, right: int) {
 main(args: int[][]) {
     nums: int[] = {64, 34, 25, 12, 22, 11, 90}
     n: int = length(nums)
-    temp: int[n] // Allocate once on the heap [cite: 177]
+    temp: int[n] // Allocate once on the heap
 
     width: int = 1
     while width < n {
