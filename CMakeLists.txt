@@ -25,6 +25,7 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src/lib)
 add_executable(etac ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
 # define any preprocessor replacements that are annoying to do in code
 target_compile_definitions(etac PRIVATE ETA_STDLIB_DIR="${CMAKE_CURRENT_SOURCE_DIR}/eta-stdlib")
+target_compile_definitions(etac PRIVATE ETA_JAVA_INTERPRETER="${CMAKE_CURRENT_SOURCE_DIR}/vendor/java-interpreter/pa4_student_build")
 # link CLI11 and libeta to etac
 target_link_libraries(etac PRIVATE CLI11 JNI::JNI libeta)
 

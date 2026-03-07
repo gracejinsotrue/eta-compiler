@@ -14,11 +14,15 @@ concept Joinable =
     (std::constructible_from<std::string, std::ranges::range_value_t<R>> ||
      requires(std::ranges::range_value_t<R> t) {
        { *t } -> std::convertible_to<std::string>;
-     } || std::integral<std::ranges::range_value_t<R>>);
+     } || std::integral<std::ranges::range_value_t<R>> || 
+     requires(std::ranges::range_value_t<R> t) {
+       { t->to_string(0) } -> std::convertible_to<std::string>; 
+     });
 
 /** Join a vector-like object whose elements can be directly converted to a
  * string, or can be converted to a string when dereferenced. */
-template <Joinable R> std::string join(R &&iterable, std::string delim = ",") {
+template <Joinable R>
+std::string join(R &&iterable, std::string delim = ",", size_t depth = 0) {
   std::ostringstream os;
   for (size_t i = 0; i < iterable.size(); i++) {
     if (i > 0)
@@ -28,6 +32,8 @@ template <Joinable R> std::string join(R &&iterable, std::string delim = ",") {
     } else if constexpr (std::integral<
                              std::remove_cvref_t<decltype(iterable[i])>>) {
       os << std::to_string(iterable[i]);
+    } else if constexpr (requires { iterable[i]->to_string(0); }) {
+      os << iterable[i]->to_string(depth);
     } else if constexpr (requires { *iterable[i]; }) {
       if (iterable[i])
         os << std::string(*iterable[i]);
@@ -37,25 +43,59 @@ template <Joinable R> std::string join(R &&iterable, std::string delim = ",") {
 };
 
 namespace eta::ir {
-Node::operator std::string() { return "NODE"; }
 
-Const::operator std::string() { return std::format("(CONST {})", value_); }
+#define ADD_DEPTH(e) std::string(depth * 2, ' ') + e
 
-FuncDecl::operator std::string() {
-  return std::format("(FUNC {} {})", name_, std::string(*body_));
+std::string Node::to_string(size_t depth) { return ADD_DEPTH("NODE"); }
+
+std::string Const::to_string(size_t depth) {
+  return ADD_DEPTH(std::format("(CONST {})", value_));
 }
 
-Return::operator std::string() { return "(RETURN something idk)"; }
-
-SSeq::operator std::string() {
-  return std::format("(SEQ {})", join(stmts_, "\n"));
+std::string Mem::to_string(size_t depth) {
+  return ADD_DEPTH(std::format("(MEM {})", expr_->to_string()));
 }
 
-Data::operator std::string() {
-  return std::format("(DATA {} ({}))", name_, join(data_, " "));
+std::string BinOp::to_string(size_t depth) {
+  return ADD_DEPTH(std::format("({} {} {})", optype_tostring(op_type_),
+                               left_->to_string(), right_->to_string()));
 }
 
-CompUnit::operator std::string() {
+std::string Temp::to_string(size_t depth) {
+  return ADD_DEPTH(std::format("(TEMP {})", name_));
+}
+
+std::string Name::to_string(size_t depth) {
+  return ADD_DEPTH(std::format("(NAME {})", name_));
+}
+
+std::string Move::to_string(size_t depth) {
+  return ADD_DEPTH(
+      std::format("(MOVE {} {})", dest_->to_string(), source_->to_string()));
+}
+
+std::string FuncDecl::to_string(size_t depth) {
+  return ADD_DEPTH(
+      std::format("(FUNC {} \n{})", name_, body_->to_string(depth + 1)));
+}
+
+std::string Return::to_string(size_t depth) { return ADD_DEPTH("(RETURN)"); }
+
+std::string SSeq::to_string(size_t depth) {
+  return ADD_DEPTH(std::format(
+      "(SEQ {})", stmts_.empty() ? "" : "\n" + join(stmts_, "\n", depth + 1)));
+}
+
+std::string SCall::to_string(size_t depth) {
+  return ADD_DEPTH(std::format("(CALL_STMT {} {} {})", n_rets_,
+                               target_->to_string(), join(args_, " ")));
+}
+
+std::string Data::to_string(size_t depth) {
+  return ADD_DEPTH(std::format("(DATA {} ({}))", name_, join(data_, " ")));
+}
+
+std::string CompUnit::to_string(size_t depth) {
   std::vector<Data *> data;
   std::vector<FuncDecl *> funcs;
   std::vector<Data *> consts;
@@ -69,9 +109,10 @@ CompUnit::operator std::string() {
   for (auto &[_, f] : functions_) {
     funcs.push_back(f.get());
   }
-  return std::format("(COMPUNIT {}{}{}{})", name_,
-                     data.empty() ? "" : "\n" + join(data, "\n"),
-                     consts.empty() ? "" : "\n" + join(consts, "\n"),
-                     funcs.empty() ? "" : "\n" + join(funcs, "\n"));
+  return ADD_DEPTH(
+      std::format("(COMPUNIT {}{}{}{})", name_,
+                  data.empty() ? "" : "\n" + join(data, "\n", depth + 1),
+                  consts.empty() ? "" : "\n" + join(consts, "\n", depth + 1),
+                  funcs.empty() ? "" : "\n" + join(funcs, "\n", depth + 1)));
 }
 } // namespace eta::ir

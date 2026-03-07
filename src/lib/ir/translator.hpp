@@ -2,7 +2,9 @@
 #define __TRANSLATOR_HPP__
 
 #include "ast/visitor.hpp"
+#include "context.hpp"
 #include "ir.hpp"
+#include <optional>
 #include <unordered_set>
 
 namespace eta::ir {
@@ -31,13 +33,18 @@ private:
   std::unique_ptr<CompUnit> root;
   std::unique_ptr<Node> result;
   ast::Program *program;
+  Context *context;
 
   size_t string_const_idx = 1;
   size_t char_const_idx = 1;
   std::unordered_set<std::string> glob_names;
 
+  size_t tempvar_idx = 0;
+  std::unique_ptr<Temp>
+  make_tempvar(std::optional<size_t> at_idx = std::nullopt);
+
 public:
-  IRTranslator(ast::Program *program);
+  IRTranslator(ast::Program *program, Context *context);
   std::unique_ptr<CompUnit> translate();
 
   void visit(ast::Num &node) override;

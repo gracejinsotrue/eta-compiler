@@ -202,5 +202,11 @@ std::unique_ptr<IType> Function::clone() const {
   }
   return Function::make(std::move(cloned_params), return_type_->clone());
 }
+size_t Function::num_returns() {
+  if (auto *tt = dynamic_cast<Tuple *>(return_type_.get())) {
+    return tt->element_types()->size();
+  }
+  return 1;
+}
 
 } // namespace eta

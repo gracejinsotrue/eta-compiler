@@ -47,6 +47,8 @@ public:
   void build(ast::Interface &interface);
   void check(ast::Program &program);
 
+  Context *context();
+
   void visit(ast::Num &node) override;
   void visit(ast::Bool &node) override;
   void visit(ast::Char &node) override;

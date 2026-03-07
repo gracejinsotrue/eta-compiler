@@ -17,6 +17,8 @@ void TypeChecker::error(const location_t &loc, const std::string &msg) {
   throw SemanticError(loc, msg);
 }
 
+Context *TypeChecker::context() { return current_ctx_; }
+
 // =========== Expression visitors ===========
 
 void TypeChecker::visit(ast::Num &node) {
@@ -455,8 +457,8 @@ void TypeChecker::visit(ast::Assignment &node) {
   if (auto *call = dynamic_cast<ast::FunctionCall *>(rhs[0].get());
       rhs.size() == 1 && call != nullptr) {
     // MultiAssignCall inference rule
-    Function *ft = check_fn_call(call);
-    auto ret = ft->return_type();
+    call->accept(*this);
+    auto ret = call->type.get();
 
     if (auto *tup_ret = dynamic_cast<const Tuple *>(ret); tup_ret != nullptr) {
       auto ret_elems = tup_ret->element_types();

@@ -121,6 +121,7 @@ public:
 
   const std::vector<std::unique_ptr<IType>> *param_types() const;
   const IType *return_type() const;
+  size_t num_returns();
 
   // Factory method for creating a new `unique_ptr` of a `Function`
   static std::unique_ptr<Function>

@@ -4,10 +4,11 @@
 #include "ast/visitor.hpp"
 #include "visitor.hpp"
 #include <cstdint>
-#include <format>
 #include <map>
 #include <memory>
 #include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace eta::ir {
@@ -44,7 +45,7 @@ public:
     return std::unique_ptr<T>(static_cast<T *>(ptr.release()));
   }
 
-  virtual operator std::string();
+  virtual std::string to_string(size_t depth = 0);
 };
 
 class Expr : public Node {};
@@ -59,7 +60,7 @@ private:
 public:
   Const(uint64_t value) : value_(value) {};
   uint64_t value() { return value_; }
-  operator std::string() override;
+  std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
 
@@ -70,6 +71,7 @@ private:
 public:
   Temp(std::string name) : name_(name) {};
   std::string &name() { return name_; }
+  std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
 
@@ -80,6 +82,7 @@ private:
 public:
   Mem(std::unique_ptr<Expr> expr) : expr_(std::move(expr)) {};
   Expr &expr() { return *expr_; }
+  std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
 
@@ -90,6 +93,7 @@ private:
 public:
   Name(std::string name) : name_(name) {};
   std::string name() { return name_; }
+  std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
 
@@ -135,6 +139,7 @@ static inline std::string optype_tostring(OpType op) {
     case OpType::GT: return "GT";
     case OpType::LEQ: return "LEQ";
     case OpType::GEQ: return "GEQ";
+    default: std::unreachable();
   }
 }
 // clang-format on
@@ -151,6 +156,7 @@ public:
   OpType op_type() { return op_type_; }
   Expr &left() { return *left_; }
   Expr &right() { return *right_; }
+  std::string to_string(size_t depth) override;
   WITH_ACCEPT_IR()
 };
 
@@ -192,6 +198,7 @@ public:
       : dest_(std::move(dest)), source_(std::move(source)) {}
   Expr &dest() { return *dest_; }
   Expr &source() { return *source_; }
+  std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
 
@@ -231,14 +238,9 @@ public:
 };
 
 class Return : public Stmt {
-private:
-  std::vector<std::unique_ptr<Expr>> ret_vals_;
-
 public:
-  Return(std::vector<std::unique_ptr<Expr>> ret_vals)
-      : ret_vals_(std::move(ret_vals)) {}
-  std::vector<std::unique_ptr<Expr>> &ret_vals() { return ret_vals_; };
-  operator std::string() override;
+  Return() {};
+  std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
 
@@ -249,7 +251,7 @@ private:
 public:
   SSeq(std::vector<std::unique_ptr<Stmt>> stmts) : stmts_(std::move(stmts)) {};
   std::vector<std::unique_ptr<Stmt>> &stmts() { return stmts_; }
-  operator std::string() override;
+  std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
 
@@ -265,6 +267,7 @@ public:
   Expr &target() { return *target_; }
   decltype(args_) &args() { return args_; }
   uint64_t n_rets() { return n_rets_; }
+  std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
 
@@ -280,7 +283,7 @@ public:
       : name_(name), body_(std::move(body)) {}
   std::string name() { return name_; }
   Stmt &body() { return *body_; }
-  operator std::string() override;
+  std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
 
@@ -295,7 +298,7 @@ public:
 
   std::string name() { return name_; }
   std::vector<uint64_t> &data() { return data_; }
-  operator std::string() override;
+  std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
 
@@ -303,11 +306,11 @@ class CompUnit : public Node {
 private:
   std::string name_;
   // [raw function name -> FuncDecl object]
-  std::map<std::string, std::unique_ptr<FuncDecl>> functions_;
+  std::unordered_map<std::string, std::unique_ptr<FuncDecl>> functions_;
   // [raw string value (string constant) | transformed global name (global
   // var) -> Data object]
-  std::map<std::vector<uint64_t>, Data> constants_;
-  std::map<std::string, Data> data_;
+  std::unordered_map<std::string, Data> constants_;
+  std::unordered_map<std::string, Data> data_;
 
 public:
   CompUnit(std::string name, decltype(functions_) functions,
@@ -315,13 +318,15 @@ public:
       : name_(name), functions_(std::move(functions)), data_(std::move(data)) {}
   CompUnit(std::string name)
       : name_(name),
-        functions_(std::map<std::string, std::unique_ptr<FuncDecl>>()),
-        data_(std::map<std::string, Data>()) {};
+        functions_(
+            std::unordered_map<std::string, std::unique_ptr<FuncDecl>>()),
+        constants_(std::unordered_map<std::string, Data>()),
+        data_(std::unordered_map<std::string, Data>()) {};
   std::string name() { return name_; }
   decltype(functions_) &functions() { return functions_; }
   decltype(data_) &data() { return data_; }
   decltype(constants_) &constants() { return constants_; }
-  operator std::string() override;
+  std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
 

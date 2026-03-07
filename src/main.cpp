@@ -13,6 +13,7 @@
 #include "ast/ast.hpp"
 #include "ast/printer.hpp"
 #include "exceptions.hpp"
+#include "ir/ir.hpp"
 #include "ir/translator.hpp"
 #include "lexer.hpp"
 #include "libcache.hpp"
@@ -123,8 +124,6 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       ast_root->accept(ast_printer);
       parse_out << ast_printer.result() << std::endl;
       ast_root->accept(checker);
-      eta::ir::IRTranslator ir_translator(ast_root.get());
-      ir_translator.translate();
     } else if (interface_root) {
       interface_root->accept(ast_printer);
       parse_out << ast_printer.result() << std::endl;
@@ -132,6 +131,12 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
     }
 
     type_out << "Valid Eta Program";
+
+    if (ast_root) {
+      eta::ir::IRTranslator ir_translator(ast_root.get(), checker.context());
+      std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.translate();
+      ir_out << unit->to_string() << std::endl;
+    }
 
     // write to IR_out here.
 
@@ -306,8 +311,7 @@ int main(int argc, char **argv) {
     if (irrun) {
       ir_out.flush();
       ir_ofs.close();
-      run_java_interpreter("./vendor/java-interpreter/pa4_student_build",
-                           irgen_file.string());
+      run_java_interpreter(ETA_JAVA_INTERPRETER, irgen_file.string());
     }
 
     ifs.close();
