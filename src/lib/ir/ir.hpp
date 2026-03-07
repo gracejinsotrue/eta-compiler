@@ -62,6 +62,9 @@ public:
   Const(uint64_t value) : value_(value) {};
   uint64_t value() { return value_; }
   std::string to_string(size_t depth = 0) override;
+  static std::unique_ptr<Const> make(uint64_t value) {
+    return std::make_unique<Const>(value);
+  }
   WITH_ACCEPT_IR()
 };
 

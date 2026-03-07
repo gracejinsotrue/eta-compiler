@@ -68,9 +68,10 @@ IRTranslator::IRTranslator(ast::Program *node, Context *context,
       program(node), context(context) {}
 
 std::unique_ptr<Temp> IRTranslator::make_tempvar(std::optional<size_t> at_idx) {
-  return std::make_unique<Temp>(std::format(
-      "t{}",
-      at_idx.transform([](size_t i) { return i; }).value_or(tempvar_idx++)));
+  if (at_idx.has_value()) {
+    return std::make_unique<Temp>(std::format("t{}", at_idx.value()));
+  }
+  return std::make_unique<Temp>(std::format("t{}", tempvar_idx++));
 }
 
 std::unique_ptr<Label> IRTranslator::make_unique_label() {
@@ -294,7 +295,34 @@ void IRTranslator::visit(ast::While &node) {
   result = pop_seq();
 };
 
-void IRTranslator::visit(ast::SubscriptExpr &node) {};
+void IRTranslator::visit(ast::SubscriptExpr &node) {
+  node.arr().accept(*this);
+  stmts.emplace_back(
+      std::make_unique<Move>(make_tempvar(), Node::take_as<Expr>(result)));
+  node.index().accept(*this);
+  stmts.emplace_back(
+      std::make_unique<Move>(make_tempvar(), Node::take_as<Expr>(result)));
+  stmts.emplace_back(std::make_unique<Move>(
+      make_tempvar(),
+      std::make_unique<Mem>(std::make_unique<BinOp>(
+          OpType::SUB, make_tempvar(tempvar_idx - 2), Const::make(8)))));
+
+  auto lok = make_unique_label();
+  auto lerr = make_unique_label();
+  stmts.emplace_back(std::make_unique<CJump>(
+      std::make_unique<BinOp>(OpType::ULT, make_tempvar(tempvar_idx - 2),
+                              make_tempvar(tempvar_idx - 1)),
+      lok->name(), lerr->name()));
+  stmts.emplace_back(std::move(lok));
+  stmts.emplace_back(std::make_unique<Move>(
+      make_tempvar(),
+      std::make_unique<Mem>(std::make_unique<BinOp>(
+          OpType::MUL,
+          (std::make_unique<BinOp>(OpType::ADD, make_tempvar(tempvar_idx - 3),
+                                   make_tempvar(tempvar_idx - 2))),
+          Const::make(8)))));
+  result = pop_seq();
+};
 
 void IRTranslator::visit(ast::IntAnnotation &node) { std::unreachable(); };
 void IRTranslator::visit(ast::BoolAnnotation &node) { std::unreachable(); };
@@ -338,6 +366,12 @@ void IRTranslator::visit(ast::Assignment &node) {
         }
         break; // if we're destructuring a function call, it must be the only
                // rvalue
+      }
+      if (result->is<SSeq>()) {
+        // in this case, we know we've just completed instructions that assign
+        // the expression output to the most recent tempvar
+        stmts.emplace_back(Node::take_as<SSeq>(result));
+        result = make_tempvar(tempvar_idx - 1);
       }
       auto rval = Node::take_as<Expr>(result);
       node.lhs()[i]->accept(*this);
