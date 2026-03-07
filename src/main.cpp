@@ -121,24 +121,20 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
     if (res != 0)
       throw res;
     if (ast_root) {
-      ast_root->accept(ast_printer);
-      parse_out << ast_printer.result() << std::endl;
+      ast_printer.print_to(parse_out, *ast_root);
       ast_root->accept(checker);
     } else if (interface_root) {
-      interface_root->accept(ast_printer);
-      parse_out << ast_printer.result() << std::endl;
+      ast_printer.print_to(parse_out, *ast_root);
       interface_root->accept(checker);
     }
 
     type_out << "Valid Eta Program";
 
-    if (ast_root) {
-      eta::ir::IRTranslator ir_translator(checker.context());
-      std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.translate(*ast_root);
-      ir_out << unit->to_string() << std::endl;
-    }
-
-    // write to IR_out here.
+    // if (ast_root) {
+    //   eta::ir::IRTranslator ir_translator(checker.context());
+    //   std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.translate(*ast_root);
+    //   ir_out << unit->to_string() << std::endl;
+    // }
 
     return;
   } catch (const FileNotFoundError &e) {

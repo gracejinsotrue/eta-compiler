@@ -11,25 +11,6 @@
 
 namespace eta::ast {
 // Pass-through stream: no auto newlines; visitor controls layout.
-class somestream {
-private:
-  std::ostringstream baseout;
-
-public:
-  void write(const std::string &str) { baseout << str; }
-
-  somestream &operator<<(const std::string &str) {
-    write(str);
-    return *this;
-  }
-
-  somestream &operator<<(const uint64_t num) {
-    write(std::to_string(num));
-    return *this;
-  }
-
-  std::string str() const { return baseout.str(); }
-};
 
 // Escape character literal for .parsed output (e.g. '\n', '\'').
 static inline std::string escape_char(const uint64_t &c) {
@@ -62,15 +43,20 @@ static inline std::string escape_string(const std::vector<uint64_t> &s) {
 class Printer : public Visitor { // astprinter inherits from astvisitor so
                                  // it must implement each pure virtual
 private:
-  somestream out_;
+  std::ostringstream out_;
   int indent_ = 0; // current indent (number of spaces) for compact .parsed
 
-  void nl() { out_.write("\n" + std::string(indent_, ' ')); }
+  void nl() { out_ << "\n" << std::string(indent_, ' '); }
 
 public:
   // error mesage format:
   // cout<<ASTPrinter::format syntax error (1,1 unexpected token +"")
   // <<std::endl;
+
+  void print_to(std::ostream& out, eta::ast::Node& root){
+    root.accept(*this);
+    out << this->result();
+  }
 
   static std::string error_type(int line, int col, const std::string &message) {
     std::ostringstream err;
