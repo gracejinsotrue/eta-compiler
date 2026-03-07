@@ -1,0 +1,37 @@
+use io
+
+check(x: int): bool {
+    return x > 0
+}
+
+main(args: int[][]) {
+    // Short-circuit AND
+    if (check(5) & check(3)) {
+        println("AND: both positive")
+    }
+
+    // Short-circuit OR
+    if (check(-1) | check(1)) {
+        println("OR: at least one positive")
+    }
+
+    // Negation
+    if (!check(-5)) {
+        println("NOT: -5 is not positive")
+    }
+
+    // Nested boolean
+    if ((check(1) & check(2)) | check(-1)) {
+        println("nested: complex bool ok")
+    }
+
+    // While with boolean condition
+    i: int = 0
+    while (i < 5 & check(i + 1)) {
+        i = i + 1
+    }
+    print("while loop ran to i=")
+    c: int = '0' + i
+    s: int[] = {c}
+    println(s)
+}

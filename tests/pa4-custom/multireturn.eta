@@ -1,0 +1,21 @@
+use io
+use conv
+
+divmod(a: int, b: int): int, int {
+    return a / b, a % b
+}
+
+main(args: int[][]) {
+    q: int, r: int = divmod(17, 5)
+    print("17 / 5 = ")
+    print(unparseInt(q))
+    print(" remainder ")
+    println(unparseInt(r))
+
+    // Test with parseInt which returns int, bool
+    n: int, ok: bool = parseInt("42")
+    if (ok) {
+        print("parsed: ")
+        println(unparseInt(n))
+    }
+}

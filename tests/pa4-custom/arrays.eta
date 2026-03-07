@@ -1,0 +1,34 @@
+use io
+use conv
+
+main(args: int[][]) {
+    // Array literal
+    a: int[] = {1, 2, 3, 4, 5}
+    print("length: ")
+    println(unparseInt(length(a)))
+
+    // Array access
+    print("a[2]: ")
+    println(unparseInt(a[2]))
+
+    // Array assignment
+    a[2] = 99
+    print("a[2] after assign: ")
+    println(unparseInt(a[2]))
+
+    // Array concatenation
+    b: int[] = {10, 20}
+    c: int[] = a + b
+    print("concat length: ")
+    println(unparseInt(length(c)))
+    print("c[5]: ")
+    println(unparseInt(c[5]))
+
+    // Array alloc with size
+    d: int[3]
+    d[0] = 100
+    d[1] = 200
+    d[2] = 300
+    print("d[1]: ")
+    println(unparseInt(d[1]))
+}

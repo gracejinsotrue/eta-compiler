@@ -1,0 +1,121 @@
+use io
+use conv
+
+// Computes the escape time for a point (cx, cy) in the complex plane
+// using 64-bit integer fixed-point arithmetic (scale = 10000)
+mandelbrot(cx: int, cy: int, max_iter: int): int {
+    scale: int = 10000
+    x: int = 0
+    y: int = 0
+    iter: int = 0
+    escaped: bool = false
+    
+    // Parentheses are not required in guard expressions
+    while iter < max_iter & !escaped {
+        xx: int = (x * x) / scale
+        yy: int = (y * y) / scale
+        
+        // If x^2 + y^2 > 4.0 (which is 40000 in our fixed-point scale), it escapes
+        if xx + yy > 40000 {
+            escaped = true
+        } else {
+            y = (2 * x * y) / scale + cy
+            x = xx - yy + cx
+            iter = iter + 1
+        }
+    }
+    
+    // In Eta, a return statement must be the absolute last statement in its block
+    return iter
+}
+
+// Procedure to render the fractal. It returns no values.
+renderMandelbrot(max_iter: int) {
+    // Render a 60x30 ASCII grid
+    scale: int = 10000
+    cols: int = 60
+    rows: int = 30
+    
+    // Complex plane bounds: X [-2.0, 1.0], Y [-1.0, 1.0]
+    min_x: int = -20000
+    max_x: int = 10000
+    min_y: int = -10000
+    max_y: int = 10000
+    
+    step_x: int = (max_x - min_x) / cols
+    step_y: int = (max_y - min_y) / rows
+    
+    ry: int = 0
+    while ry < rows {
+        cy: int = min_y + ry * step_y
+        // Initialize an empty string/array using the array constructor
+        line: int[] = {}
+        rx: int = 0
+        
+        while rx < cols {
+            cx: int = min_x + rx * step_x
+            iter: int = mandelbrot(cx, cy, max_iter)
+            
+            // Choose character density based on iterations
+            // String literals evaluate to int[] and can be concatenated with +
+            if iter == max_iter {
+                line = line + "#"
+            } else {
+                if iter > (max_iter / 2) {
+                    line = line + "*"
+                } else {
+                    if iter > (max_iter / 4) {
+                        line = line + "."
+                    } else {
+                        line = line + " "
+                    }
+                }
+            }
+            rx = rx + 1
+        }
+        // Output the fully concatenated row
+        println(line)
+        ry = ry + 1
+    }
+}
+
+main(args: int[][]) {
+    println("=== Eta ASCII Fractal Generator ===")
+    println("Because who needs floating-point numbers anyway?")
+    
+    running: bool = true
+    while running & !eof() {
+        print("Enter max iterations (e.g., 20) or -1 to quit: ")
+        input_str: int[] = readln()
+        
+        if length(input_str) > 0 {
+            // Multiple assignment to unpack the two results
+            iters: int, valid: bool = parseInt(input_str)
+            
+            if valid {
+                if iters < 0 {
+                    running = false
+                    println("Goodbye!")
+                } else {
+                    println("Rendering Mandelbrot with " + unparseInt(iters) + " iterations...")
+                    renderMandelbrot(iters)
+                }
+            } else {
+                println("Parse error! Let's clear the stream.")
+                print("Press 'q' to quit, or any other key to continue: ")
+                
+                c: int = getchar()
+                if c == 113 { // ASCII code for 'q'
+                    running = false
+                    println("Goodbye!")
+                }
+                
+                // Consume remainder of the raw input line
+                consume: int = 0
+                while consume != 10 & consume != -1 {
+                    consume = getchar()
+                }
+            }
+        }
+    }
+}

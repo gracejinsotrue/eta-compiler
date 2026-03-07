@@ -1,0 +1,60 @@
+use io
+use conv
+
+// This function uses the Newton-Raphson method: x_{n+1} = (x_n + S / x_n) / 2
+// It is computationally heavy due to recursive calls and 64-bit division.
+abs(n: int): int {
+    if n < 0 { return -n }
+    return n
+}
+
+// Recursive square root function
+// Eta requires 'return' to be the last statement in its block[cite: 53, 231].
+iterate_sqrt(S: int, x_n: int, precision: int): int {
+    next_x: int = (x_n + (S / x_n)) / 2
+    
+    diff: int = abs(x_n - next_x)
+    
+    result: int = 0
+    if diff <= precision {
+        result = next_x
+    } else {
+        result = iterate_sqrt(S, next_x, precision)
+    }
+    return result
+}
+
+// Demonstrates the "high multiplication" operator (*>>) from the spec.
+// This calculates (a * b) / 2^64 effectively.
+get_high_product(a: int, b: int): int {
+    return a *>> b
+}
+
+main(args: int[][]) {
+    println("=== Eta High-Precision Square Root Finder ===")
+    
+    while !eof() {
+        print("Enter a large integer to find its root: ")
+        input: int[] = readln()
+        
+        if length(input) > 0 {
+            val: int, ok: bool = parseInt(input)
+            
+            if ok & val > 0 {
+                // Initial guess: val / 2
+                // We use a precision of 0 for integer-exact square roots
+                root: int = iterate_sqrt(val, val / 2, 0)
+                
+                print("The integer square root is: ")
+                println(unparseInt(root))
+                
+                // Show off the high-multiplication operator
+                high: int = get_high_product(val, val)
+                print("The high 64-bits of its square: ")
+                println(unparseInt(high))
+            } else {
+                println("Please enter a positive integer.")
+            }
+        }
+    }
+}

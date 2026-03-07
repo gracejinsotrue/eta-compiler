@@ -1,0 +1,1 @@
+./etac --irrun --irgen ../tests/pa4-custom/primes.eta  
