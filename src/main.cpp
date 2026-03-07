@@ -133,10 +133,15 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
     type_out << "Valid Eta Program";
 
     if (ast_root) {
-      eta::ir::IRTranslator ir_translator(ast_root.get(), checker.context(),
-                                          file_id);
-      std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.translate();
+      eta::ir::IRTranslator ir_translator(checker.context(), file_id);
+      ast_root->accept(ir_translator);
+      std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.get_root();
       ir_out << unit->to_string() << std::endl;
+      
+      // eta::ir::IRTranslator ir_translator(ast_root.get(), checker.context(),
+      //                                     file_id);
+      // std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.translate();
+      // ir_out << unit->to_string() << std::endl;
     }
 
     // write to IR_out here.

@@ -29,12 +29,11 @@ namespace eta::ir {
 // i've done some of the translations already, just follow my example and it
 // should be good i hope
 
-class IRTranslator : ast::Visitor {
+class IRTranslator : public ast::Visitor {
 private:
   std::unique_ptr<CompUnit> root;
   std::unique_ptr<Node> result;
   std::unique_ptr<Expr> lval_expr;
-  ast::Program *program;
   Context *context;
 
   size_t string_const_idx = 1;
@@ -43,22 +42,27 @@ private:
   std::vector<std::unique_ptr<Stmt>> stmts;
 
   size_t tempvar_idx = 0;
+  
   /** Creates a new unique tempvar based on tempvar_idx
    */
   std::unique_ptr<Temp> make_tempvar(std::optional<size_t> at_idx
                                      = std::nullopt);
+
   /** Logic for visiting an ast::FunctionCall. Used for both normal functions
    * and procedure calls */
   void visit_call(ast::FunctionCall &node);
   std::unique_ptr<SSeq> transform_condition(ast::Expr &cond, std::string lt,
                                             std::string lf);
+
   /** Creates a new unique label based on label_idx
    */
   std::unique_ptr<Label> make_unique_label();
+
   /** Converts the current `stmts` vector into a single SSeq node, returning the
    * node and clearing `stmts`
    */
   std::unique_ptr<SSeq> pop_seq();
+
   /** If the current `result` is an SSeq, then add it to `stmts`, then set
    * `result` to a TEMP referencing the most recently created TEMP.
    *
@@ -69,6 +73,7 @@ private:
    * thats possible :(
    */
   void maybe_gen_seq_tempvar();
+
   /** Resolve an expression from the current value of lval_expr.
    *
    * If lval_expr exists, then it is returned. Otherwise, `result` is cast as an
@@ -84,8 +89,8 @@ private:
   std::unique_ptr<SSeq> generate_array(std::vector<ast::Expr *> elements);
 
 public:
-  IRTranslator(ast::Program *program, Context *context, uint16_t unit_id);
-  std::unique_ptr<CompUnit> translate();
+  IRTranslator(Context *context, uint16_t unit_id);
+  std::unique_ptr<CompUnit> get_root();
 
   void visit(ast::Num &node) override;
   void visit(ast::Bool &node) override;

@@ -1,0 +1,1 @@
+/usr/bin/g++-13 -Wall -g CMakeFiles/etac.dir/src/main.cpp.o -o etac  src/lib/ir/libir.a src/lib/analyzers/libanalyzers.a src/lib/semantics/libsemantics.a src/lib/analyzers/libanalyzers.a src/lib/semantics/libsemantics.a 

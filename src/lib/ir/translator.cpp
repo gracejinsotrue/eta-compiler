@@ -78,10 +78,9 @@ std::vector<std::unique_ptr<Stmt>> flatten_sseq(SSeq *seq) {
   return flat;
 }
 
-IRTranslator::IRTranslator(ast::Program *node, Context *context,
+IRTranslator::IRTranslator(Context *context,
                            uint16_t unit_id)
-    : root(std::make_unique<CompUnit>(location_t::get_filename_by_id(unit_id))),
-      program(node), context(context) {}
+    : root(std::make_unique<CompUnit>(location_t::get_filename_by_id(unit_id))), context(context) {}
 
 std::unique_ptr<Temp> IRTranslator::make_tempvar(std::optional<size_t> at_idx) {
   if (at_idx.has_value()) {
@@ -100,8 +99,12 @@ std::unique_ptr<SSeq> IRTranslator::pop_seq() {
   return seq;
 }
 
-std::unique_ptr<CompUnit> IRTranslator::translate() {
-  program->accept(*this);
+// std::unique_ptr<CompUnit> IRTranslator::translate() {
+//   program->accept(*this);
+//   return std::move(root);
+// }
+
+std::unique_ptr<CompUnit> IRTranslator::get_root(){
   return std::move(root);
 }
 
