@@ -78,13 +78,13 @@ public:
     return id;
   }
 
-  static std::string get_filename_by_id(uint16_t file_id,
-                                        bool elide_extension = true) {
-    if (!filemap.contains(file_id))
-      return "UNKNOWN_FILE";
-    std::string fn = filemap[file_id];
-    return (elide_extension ? fn.erase(fn.size() - 4) : fn);
-  }
+  // static std::string get_filename_by_id(uint16_t file_id,
+  //                                       bool elide_extension = true) {
+  //   if (!filemap.contains(file_id))
+  //     return "UNKNOWN_FILE";
+  //   std::string fn = filemap[file_id];
+  //   return (elide_extension ? fn.erase(fn.size() - 4) : fn);
+  // }
 };
 } // namespace eta
 
