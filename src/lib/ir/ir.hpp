@@ -76,6 +76,9 @@ public:
   Temp(std::string name) : name_(name) {};
   std::string &name() { return name_; }
   std::string to_string(size_t depth = 0) override;
+  static std::unique_ptr<Temp> make(std::string name) {
+    return std::make_unique<Temp>(name);
+  }
   WITH_ACCEPT_IR()
 };
 
@@ -87,6 +90,9 @@ public:
   Mem(std::unique_ptr<Expr> expr) : expr_(std::move(expr)) {};
   Expr &expr() { return *expr_; }
   std::string to_string(size_t depth = 0) override;
+  static std::unique_ptr<Mem> make(decltype(expr_) expr) {
+    return std::make_unique<Mem>(std::move(expr));
+  }
   WITH_ACCEPT_IR()
 };
 
@@ -98,6 +104,9 @@ public:
   Name(std::string name) : name_(name) {};
   std::string name() { return name_; }
   std::string to_string(size_t depth = 0) override;
+  static std::unique_ptr<Name> make(std::string name) {
+    return std::make_unique<Name>(name);
+  }
   WITH_ACCEPT_IR()
 };
 
@@ -161,6 +170,10 @@ public:
   Expr &left() { return *left_; }
   Expr &right() { return *right_; }
   std::string to_string(size_t depth) override;
+  static std::unique_ptr<BinOp> make(OpType op_type, decltype(left_) left,
+                                     decltype(right_) right) {
+    return std::make_unique<BinOp>(op_type, std::move(left), std::move(right));
+  }
   WITH_ACCEPT_IR()
 };
 
@@ -203,6 +216,10 @@ public:
   Expr &dest() { return *dest_; }
   Expr &source() { return *source_; }
   std::string to_string(size_t depth = 0) override;
+  static std::unique_ptr<Move> make(decltype(dest_) dest,
+                                    decltype(source_) source) {
+    return std::make_unique<Move>(std::move(dest), std::move(source));
+  }
   WITH_ACCEPT_IR()
 };
 
@@ -275,6 +292,10 @@ public:
   decltype(args_) &args() { return args_; }
   uint64_t n_rets() { return n_rets_; }
   std::string to_string(size_t depth = 0) override;
+  static std::unique_ptr<SCall> make(uint64_t n_rets, decltype(target_) target,
+                                     decltype(args_) args) {
+    return std::make_unique<SCall>(n_rets, std::move(target), std::move(args));
+  }
   WITH_ACCEPT_IR()
 };
 

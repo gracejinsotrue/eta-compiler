@@ -49,6 +49,7 @@ private:
                                             std::string lf);
   std::unique_ptr<Label> make_unique_label();
   std::unique_ptr<SSeq> pop_seq();
+  void maybe_gen_seq_tempvar();
 
 public:
   IRTranslator(ast::Program *program, Context *context, uint16_t unit_id);
