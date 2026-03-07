@@ -248,6 +248,11 @@ public:
   std::string label_t() { return label_t_; }
   std::optional<std::string> &label_f() { return label_f_; }
   std::string to_string(size_t depth = 0) override;
+  static std::unique_ptr<CJump> make(decltype(test_) test, std::string label_t,
+                                     decltype(label_f_) label_f) {
+    return std::make_unique<CJump>(std::move(test), label_t,
+                                   std::move(label_t));
+  }
   WITH_ACCEPT_IR()
 };
 

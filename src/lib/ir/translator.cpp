@@ -150,12 +150,27 @@ void IRTranslator::visit(ast::UnaryExpr &node) {
   }
 };
 
+std::unique_ptr<Expr> IRTranslator::resolve_expr(bool forward_stmts) {
+  std::unique_ptr<Expr> expr;
+  if (lval_expr) {
+    expr = std::move(lval_expr);
+    if (forward_stmts) {
+      stmts.emplace_back(Node::take_as<SSeq>(result));
+    }
+    lval_expr = nullptr;
+  } else {
+    expr = Node::take_as<Expr>(result);
+  }
+  return expr;
+}
+
 void IRTranslator::visit_call(ast::FunctionCall &node) {
   std::vector<std::unique_ptr<Expr>> args;
   for (auto &a : node.args()) {
     a->accept(*this);
     maybe_gen_seq_tempvar();
-    args.emplace_back(Node::take_as<Expr>(result));
+    std::unique_ptr<Expr> arg = resolve_expr(false);
+    args.emplace_back(Node::take_as<Expr>(arg));
   }
 
   Function *ft = static_cast<Function *>(context->lookup(node.id().name()));
@@ -290,8 +305,8 @@ void IRTranslator::visit(ast::While &node) {
 
 void IRTranslator::visit(ast::SubscriptExpr &node) {
   node.arr().accept(*this);
-  stmts.emplace_back(
-      std::make_unique<Move>(make_tempvar(), Node::take_as<Expr>(result)));
+  std::unique_ptr<Expr> base = resolve_expr();
+  stmts.emplace_back(std::make_unique<Move>(make_tempvar(), std::move(base)));
   node.index().accept(*this);
   stmts.emplace_back(
       std::make_unique<Move>(make_tempvar(), Node::take_as<Expr>(result)));
@@ -306,14 +321,13 @@ void IRTranslator::visit(ast::SubscriptExpr &node) {
       std::make_unique<BinOp>(OpType::ULT, make_tempvar(tempvar_idx - 2),
                               make_tempvar(tempvar_idx - 1)),
       lok->name(), lerr->name()));
+  stmts.emplace_back(std::move(lerr));
+  stmts.emplace_back(SCall::make(0, Name::make("_eta_out_of_bounds"), {}));
   stmts.emplace_back(std::move(lok));
-  stmts.emplace_back(std::make_unique<Move>(
-      make_tempvar(),
-      Mem::make(
-          BinOp::make(OpType::ADD,
-                      BinOp::make(OpType::MUL, make_tempvar(tempvar_idx - 2),
-                                  Const::make(8)),
-                      make_tempvar(tempvar_idx - 3)))));
+  lval_expr = Mem::make(BinOp::make(
+      OpType::ADD,
+      BinOp::make(OpType::MUL, make_tempvar(tempvar_idx - 2), Const::make(8)),
+      make_tempvar(tempvar_idx - 3)));
   result = pop_seq();
 };
 
@@ -326,7 +340,28 @@ void IRTranslator::visit(ast::IdLval &node) {
   // no assignment to result here bc its already what it needs to be
 };
 
-void IRTranslator::visit(ast::SubscriptLval &node) {};
+void IRTranslator::visit(ast::SubscriptLval &node) {
+  node.arr().accept(*this);
+  std::unique_ptr<Expr> base = resolve_expr();
+  stmts.emplace_back(Move::make(make_tempvar(), std::move(base)));
+  size_t ta = tempvar_idx - 1;
+  node.index().accept(*this);
+  stmts.emplace_back(Move::make(make_tempvar(), Node::take_as<Expr>(result)));
+  size_t ti = tempvar_idx - 1;
+  auto lok = make_unique_label(), lerr = make_unique_label();
+  stmts.emplace_back(CJump::make(
+      BinOp::make(OpType::ULT, make_tempvar(ti),
+                  Mem::make(BinOp::make(OpType::SUB, make_tempvar(ta),
+                                        Const::make(8)))),
+      lok->name(), lerr->name()));
+  stmts.emplace_back(std::move(lerr));
+  stmts.emplace_back(SCall::make(0, Name::make("_eta_out_of_bounds"), {}));
+  stmts.emplace_back(std::move(lok));
+  lval_expr = Mem::make(BinOp::make(
+      OpType::ADD, BinOp::make(OpType::MUL, make_tempvar(ti), Const::make(8)),
+      make_tempvar(ta)));
+  result = pop_seq();
+};
 
 void IRTranslator::visit(ast::Return &node) {
   for (size_t i = 0; i < node.values().size(); i++) {
@@ -363,7 +398,14 @@ void IRTranslator::visit(ast::Assignment &node) {
       maybe_gen_seq_tempvar();
       auto rval = Node::take_as<Expr>(result);
       node.lhs()[i]->accept(*this);
-      auto dest = Node::take_as<Expr>(result);
+      std::unique_ptr<Expr> dest;
+      maybe_gen_seq_tempvar();
+      if (lval_expr != nullptr) {
+        dest = std::move(lval_expr);
+        lval_expr = nullptr;
+      } else {
+        dest = Node::take_as<Expr>(result);
+      }
       stmts.emplace_back(
           std::make_unique<Move>(std::move(dest), std::move(rval)));
     }
@@ -383,7 +425,7 @@ void IRTranslator::visit(ast::GlobalDecl &node) {
   }
 };
 
-void IRTranslator::visit(ast::Use &node) {};
+void IRTranslator::visit(ast::Use &node) { std::unreachable(); };
 
 void IRTranslator::visit(ast::Decl &node) {
   node.id().accept(*this);

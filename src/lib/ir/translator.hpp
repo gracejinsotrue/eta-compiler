@@ -33,6 +33,7 @@ class IRTranslator : ast::Visitor {
 private:
   std::unique_ptr<CompUnit> root;
   std::unique_ptr<Node> result;
+  std::unique_ptr<Expr> lval_expr;
   ast::Program *program;
   Context *context;
 
@@ -42,14 +43,44 @@ private:
   std::vector<std::unique_ptr<Stmt>> stmts;
 
   size_t tempvar_idx = 0;
+  /** Creates a new unique tempvar based on tempvar_idx
+   */
   std::unique_ptr<Temp>
   make_tempvar(std::optional<size_t> at_idx = std::nullopt);
+  /** Logic for visiting an ast::FunctionCall. Used for both normal functions
+   * and procedure calls */
   void visit_call(ast::FunctionCall &node);
   std::unique_ptr<SSeq> transform_condition(ast::Expr &cond, std::string lt,
                                             std::string lf);
+  /** Creates a new unique label based on label_idx
+   */
   std::unique_ptr<Label> make_unique_label();
+  /** Converts the current `stmts` vector into a single SSeq node, returning the
+   * node and clearing `stmts`
+   */
   std::unique_ptr<SSeq> pop_seq();
+  /** If the current `result` is an SSeq, then add it to `stmts`, then set
+   * `result` to a TEMP referencing the most recently created TEMP.
+   *
+   * This is meant for something like translating an ast::Str, where the final
+   * stmt added is a MOVE that puts the output of the visitor into a new TEMP.
+   *
+   * itd lowkey be really nice to get rid of this function but i dont think
+   * thats possible :(
+   */
   void maybe_gen_seq_tempvar();
+  /** Resolve an expression from the current value of lval_expr.
+   *
+   * If lval_expr exists, then it is returned. Otherwise, `result` is cast as an
+   * Expr and returned.
+   *
+   * If forward_stmts is true, then any statements currently saved in `stmts`
+   * will be transformed into an SSeq, and added to the beginning of the fresh
+   * `stmts`. This is specifically for stuff like SubscriptExpr and Assignment
+   * lvals, where we rely on side effects from previous statements, but do not
+   * want to load a new tempvar (which maybe_gen_seq_tempvar does do)
+   */
+  std::unique_ptr<Expr> resolve_expr(bool forward_stmts = true);
 
 public:
   IRTranslator(ast::Program *program, Context *context, uint16_t unit_id);
