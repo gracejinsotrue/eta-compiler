@@ -8,8 +8,6 @@ project(
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_FLAGS "-Wall -g")
 
-# enable_testing()
-
 add_library(CLI11 INTERFACE)
 target_include_directories(
     CLI11
@@ -29,7 +27,7 @@ target_compile_definitions(etac PRIVATE ETA_JAVA_INTERPRETER="${CMAKE_CURRENT_SO
 # link CLI11 and libeta to etac
 target_link_libraries(etac PRIVATE CLI11 JNI::JNI libeta)
 
-# add_subdirectory(tests)
-add_subdirectory(tests)
+add_subdirectory(tests EXCLUDE_FROM_ALL)
+add_custom_target(build-tests DEPENDS all_tests)
 
 include(tools.cmake)

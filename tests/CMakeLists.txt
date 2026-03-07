@@ -8,3 +8,5 @@ target_link_libraries(lexer_test PRIVATE libeta)
 # Copy the entire parser folder (including parser-test.py and test-files) 
 # straight into the build directory so you can run it.
 file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/parser" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
+
+add_custom_target(all_tests DEPENDS lexer_test)
