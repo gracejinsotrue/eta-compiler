@@ -92,8 +92,23 @@ std::string SCall::to_string(size_t depth) {
                                args_.empty() ? "" : " " + join(args_, " ")));
 }
 
+std::string Label::to_string(size_t depth) {
+  return ADD_DEPTH(std::format("(LABEL {})", name_));
+}
+
+std::string Jump::to_string(size_t depth) {
+  return ADD_DEPTH(std::format("(JUMP {})", label_dest_->to_string()));
+}
+
+std::string CJump::to_string(size_t depth) {
+  return ADD_DEPTH(
+      std::format("(CJUMP {} {}{})", test_->to_string(), label_t_,
+                  label_f_.transform([](std::string val) { return " " + val; })
+                      .value_or("")));
+}
+
 std::string Data::to_string(size_t depth) {
-  return ADD_DEPTH(std::format("(DATA {} ({}))", name_, join(data_, " ")));
+  return ADD_DEPTH(std::format("(DATA {} \n({}))", name_, join(data_, " ")));
 }
 
 std::string CompUnit::to_string(size_t depth) {

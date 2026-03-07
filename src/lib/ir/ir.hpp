@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -39,9 +40,9 @@ public:
    *
    * Only use this when you know for certain that this cast is safe.
    */
-  template <typename T>
-    requires(std::derived_from<T, Node>)
-  static std::unique_ptr<T> take_as(std::unique_ptr<Node> &ptr) {
+  template <typename T, typename U>
+    requires(std::derived_from<T, Node> && std::derived_from<U, Node>)
+  static std::unique_ptr<T> take_as(std::unique_ptr<U> &ptr) {
     return std::unique_ptr<T>(static_cast<T *>(ptr.release()));
   }
 
@@ -202,31 +203,6 @@ public:
   WITH_ACCEPT_IR()
 };
 
-class CJump : public Stmt {
-private:
-  std::unique_ptr<Expr> test_;
-  std::string label_t_;
-  std::string label_f_;
-
-public:
-  CJump(std::unique_ptr<Expr> test, std::string label_t, std::string label_f)
-      : test_(std::move(test)), label_t_(label_t), label_f_(label_f) {};
-  Expr &test() { return *test_; }
-  std::string label_t() { return label_t_; }
-  std::string label_f() { return label_f_; }
-  WITH_ACCEPT_IR()
-};
-
-class Jump : public Stmt {
-private:
-  std::string label_dest_;
-
-public:
-  Jump(std::string label_dest) : label_dest_(label_dest) {}
-  std::string label_dest() { return label_dest_; }
-  WITH_ACCEPT_IR()
-};
-
 class Label : public Stmt {
 private:
   std::string name_;
@@ -234,9 +210,37 @@ private:
 public:
   Label(std::string name) : name_(name) {};
   std::string name() { return name_; }
+  std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
 
+class CJump : public Stmt {
+private:
+  std::unique_ptr<Expr> test_;
+  std::string label_t_;
+  std::optional<std::string> label_f_;
+
+public:
+  CJump(std::unique_ptr<Expr> test, std::string label_t,
+        std::optional<std::string> label_f)
+      : test_(std::move(test)), label_t_(label_t), label_f_(label_f) {};
+  Expr &test() { return *test_; }
+  std::string label_t() { return label_t_; }
+  std::optional<std::string> &label_f() { return label_f_; }
+  std::string to_string(size_t depth = 0) override;
+  WITH_ACCEPT_IR()
+};
+
+class Jump : public Stmt {
+private:
+  std::unique_ptr<Expr> label_dest_;
+
+public:
+  Jump(std::unique_ptr<Expr> label_dest) : label_dest_(std::move(label_dest)) {}
+  Expr &label_dest() { return *label_dest_; }
+  std::string to_string(size_t depth = 0) override;
+  WITH_ACCEPT_IR()
+};
 class Return : public Stmt {
 public:
   Return() {};

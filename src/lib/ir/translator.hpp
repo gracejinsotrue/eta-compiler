@@ -1,6 +1,7 @@
 #ifndef __TRANSLATOR_HPP__
 #define __TRANSLATOR_HPP__
 
+#include "ast/ast.hpp"
 #include "ast/visitor.hpp"
 #include "context.hpp"
 #include "ir.hpp"
@@ -36,13 +37,18 @@ private:
   Context *context;
 
   size_t string_const_idx = 1;
-  size_t char_const_idx = 1;
+  size_t label_idx = 0;
   std::unordered_set<std::string> glob_names;
+  std::vector<std::unique_ptr<Stmt>> stmts;
 
   size_t tempvar_idx = 0;
   std::unique_ptr<Temp>
   make_tempvar(std::optional<size_t> at_idx = std::nullopt);
   void visit_call(ast::FunctionCall &node);
+  std::unique_ptr<SSeq> transform_condition(ast::Expr &cond, std::string lt,
+                                            std::string lf);
+  std::unique_ptr<Label> make_unique_label();
+  std::unique_ptr<SSeq> pop_seq();
 
 public:
   IRTranslator(ast::Program *program, Context *context, uint16_t unit_id);
