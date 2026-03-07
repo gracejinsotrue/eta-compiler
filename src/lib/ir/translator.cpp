@@ -64,6 +64,20 @@ std::string mangle_idname(std::string name) { return std::format("_{}", name); }
   return name.str();
 }
 
+std::vector<std::unique_ptr<Stmt>> flatten_sseq(SSeq *seq) {
+  std::vector<std::unique_ptr<Stmt>> flat;
+  for (auto &stmt : seq->stmts()) {
+    if (stmt->is<SSeq>()) {
+      auto inner_flat = flatten_sseq(Node::take_as<SSeq>(stmt).get());
+      flat.insert(flat.end(), std::make_move_iterator(inner_flat.begin()),
+                  std::make_move_iterator(inner_flat.end()));
+    } else {
+      flat.emplace_back(std::move(stmt));
+    }
+  }
+  return flat;
+}
+
 IRTranslator::IRTranslator(ast::Program *node, Context *context,
                            uint16_t unit_id)
     : root(std::make_unique<CompUnit>(location_t::get_filename_by_id(unit_id))),
@@ -89,6 +103,110 @@ std::unique_ptr<SSeq> IRTranslator::pop_seq() {
 std::unique_ptr<CompUnit> IRTranslator::translate() {
   program->accept(*this);
   return std::move(root);
+}
+
+void IRTranslator::maybe_gen_seq_tempvar() {
+  if (result->is<SSeq>()) {
+    // in this case, we know we've just completed instructions that assign
+    // the expression output to the most recent tempvar
+    stmts.emplace_back(Node::take_as<SSeq>(result));
+    result = make_tempvar(tempvar_idx - 1);
+  }
+}
+
+std::unique_ptr<SSeq> IRTranslator::transform_condition(ast::Expr &cond,
+                                                        std::string lt,
+                                                        std::string lf) {
+  if (auto *bl = dynamic_cast<ast::Bool *>(&cond)) {
+    if (bl->value() == true) {
+      stmts.emplace_back(std::make_unique<Jump>(std::make_unique<Name>(lt)));
+    } else {
+      stmts.emplace_back(std::make_unique<Jump>(std::make_unique<Name>(lf)));
+    }
+  } else if (auto *neg = dynamic_cast<ast::UnaryExpr *>(&cond);
+             neg != nullptr && neg->op() == ast::UnOp::NOT) {
+    return transform_condition(neg->operand(), std::move(lf), std::move(lt));
+  } else if (auto *bin = dynamic_cast<ast::BinaryExpr *>(&cond);
+             bin != nullptr &&
+             (bin->op() == ast::BinOp::AND || bin->op() == ast::BinOp::OR)) {
+    if (bin->op() == ast::BinOp::AND) {
+      std::unique_ptr<Label> l1 = make_unique_label();
+      stmts.emplace_back(transform_condition(bin->left(), l1->name(), lf));
+      stmts.emplace_back(std::move(l1));
+      stmts.emplace_back(transform_condition(bin->right(), lt, lf));
+    } else if (bin->op() == ast::BinOp::OR) {
+      std::unique_ptr<Label> l1 = make_unique_label();
+      stmts.emplace_back(transform_condition(bin->left(), lt, l1->name()));
+      stmts.emplace_back(std::move(l1));
+      stmts.emplace_back(transform_condition(bin->right(), lt, lf));
+    }
+  } else {
+    cond.accept(*this);
+    stmts.emplace_back(
+        std::make_unique<CJump>(Node::take_as<Expr>(result), lt, lf));
+  }
+  return pop_seq();
+}
+
+std::unique_ptr<Expr> IRTranslator::resolve_expr(bool forward_stmts) {
+  if (forward_stmts) {
+    maybe_gen_seq_tempvar();
+  }
+  std::unique_ptr<Expr> expr;
+  if (lval_expr) {
+    expr = std::move(lval_expr);
+    lval_expr = nullptr;
+  } else {
+    expr = Node::take_as<Expr>(result);
+  }
+  return expr;
+}
+
+void IRTranslator::visit_call(ast::FunctionCall &node) {
+  std::vector<std::unique_ptr<Expr>> args;
+  for (auto &a : node.args()) {
+    a->accept(*this);
+    std::unique_ptr<Expr> arg = resolve_expr();
+    args.emplace_back(Node::take_as<Expr>(arg));
+  }
+
+  Function *ft = static_cast<Function *>(context->lookup(node.id().name()));
+  size_t num_retvals = ft->num_returns();
+  stmts.emplace_back(std::make_unique<SCall>(
+      num_retvals,
+      std::make_unique<Name>(mangle_fname(
+          node.id(),
+          static_cast<Function *>(context->lookup(node.id().name())))),
+      std::move(args)));
+  for (size_t i = 0; i < num_retvals; i++) {
+    stmts.emplace_back(std::make_unique<Move>(
+        make_tempvar(), std::make_unique<Temp>(std::format("_RV{}", i + 1))));
+  }
+  result = pop_seq();
+}
+
+std::unique_ptr<SSeq>
+IRTranslator::generate_array(std::vector<ast::Expr *> elements) {
+  std::vector<std::unique_ptr<Expr>> alloc_args;
+  alloc_args.emplace_back(Const::make(elements.size() * 8 + 8));
+  stmts.emplace_back(
+      SCall::make(1, Name::make("_eta_alloc"), std::move(alloc_args)));
+  stmts.emplace_back(Move::make(make_tempvar(), Temp::make("_RV1")));
+  size_t start_tmpvar = tempvar_idx - 1;
+  stmts.emplace_back(Move::make(Mem::make(make_tempvar(start_tmpvar)),
+                                Const::make(elements.size())));
+  for (size_t i = 0; i < elements.size(); i++) {
+    elements[i]->accept(*this);
+    maybe_gen_seq_tempvar();
+    stmts.emplace_back(Move::make(
+        Mem::make(BinOp::make(OpType::ADD, make_tempvar(start_tmpvar),
+                              Const::make((i + 1) * 8))),
+        Node::take_as<Expr>(result)));
+  }
+  stmts.emplace_back(Move::make(
+      make_tempvar(),
+      BinOp::make(OpType::ADD, make_tempvar(start_tmpvar), Const::make(8))));
+  return pop_seq();
 }
 
 void IRTranslator::visit(ast::Num &node) {
@@ -360,72 +478,11 @@ void IRTranslator::visit(ast::UnaryExpr &node) {
   }
 };
 
-std::unique_ptr<Expr> IRTranslator::resolve_expr(bool forward_stmts) {
-  if (forward_stmts) {
-    maybe_gen_seq_tempvar();
-  }
-  std::unique_ptr<Expr> expr;
-  if (lval_expr) {
-    expr = std::move(lval_expr);
-    lval_expr = nullptr;
-  } else {
-    expr = Node::take_as<Expr>(result);
-  }
-  return expr;
-}
-
-void IRTranslator::visit_call(ast::FunctionCall &node) {
-  std::vector<std::unique_ptr<Expr>> args;
-  for (auto &a : node.args()) {
-    a->accept(*this);
-    std::unique_ptr<Expr> arg = resolve_expr();
-    args.emplace_back(Node::take_as<Expr>(arg));
-  }
-
-  Function *ft = static_cast<Function *>(context->lookup(node.id().name()));
-  size_t num_retvals = ft->num_returns();
-  stmts.emplace_back(std::make_unique<SCall>(
-      num_retvals,
-      std::make_unique<Name>(mangle_fname(
-          node.id(),
-          static_cast<Function *>(context->lookup(node.id().name())))),
-      std::move(args)));
-  for (size_t i = 0; i < num_retvals; i++) {
-    stmts.emplace_back(std::make_unique<Move>(
-        make_tempvar(), std::make_unique<Temp>(std::format("_RV{}", i + 1))));
-  }
-  result = pop_seq();
-}
-
 void IRTranslator::visit(ast::FunctionCall &node) {
   // function calls actually have the exact same behavior as a call stmt, except
   // they actually set their retval count
   visit_call(node);
 };
-
-std::unique_ptr<SSeq>
-IRTranslator::generate_array(std::vector<ast::Expr *> elements) {
-  std::vector<std::unique_ptr<Expr>> alloc_args;
-  alloc_args.emplace_back(Const::make(elements.size() * 8 + 8));
-  stmts.emplace_back(
-      SCall::make(1, Name::make("_eta_alloc"), std::move(alloc_args)));
-  stmts.emplace_back(Move::make(make_tempvar(), Temp::make("_RV1")));
-  size_t start_tmpvar = tempvar_idx - 1;
-  stmts.emplace_back(Move::make(Mem::make(make_tempvar(start_tmpvar)),
-                                Const::make(elements.size())));
-  for (size_t i = 0; i < elements.size(); i++) {
-    elements[i]->accept(*this);
-    maybe_gen_seq_tempvar();
-    stmts.emplace_back(Move::make(
-        Mem::make(BinOp::make(OpType::ADD, make_tempvar(start_tmpvar),
-                              Const::make((i + 1) * 8))),
-        Node::take_as<Expr>(result)));
-  }
-  stmts.emplace_back(Move::make(
-      make_tempvar(),
-      BinOp::make(OpType::ADD, make_tempvar(start_tmpvar), Const::make(8))));
-  return pop_seq();
-}
 
 void IRTranslator::visit(ast::Array &node) {
   std::vector<ast::Expr *> elements;
@@ -446,49 +503,6 @@ void IRTranslator::visit(ast::Block &node) {
   }
   result = pop_seq();
 };
-
-void IRTranslator::maybe_gen_seq_tempvar() {
-  if (result->is<SSeq>()) {
-    // in this case, we know we've just completed instructions that assign
-    // the expression output to the most recent tempvar
-    stmts.emplace_back(Node::take_as<SSeq>(result));
-    result = make_tempvar(tempvar_idx - 1);
-  }
-}
-
-std::unique_ptr<SSeq> IRTranslator::transform_condition(ast::Expr &cond,
-                                                        std::string lt,
-                                                        std::string lf) {
-  if (auto *bl = dynamic_cast<ast::Bool *>(&cond)) {
-    if (bl->value() == true) {
-      stmts.emplace_back(std::make_unique<Jump>(std::make_unique<Name>(lt)));
-    } else {
-      stmts.emplace_back(std::make_unique<Jump>(std::make_unique<Name>(lf)));
-    }
-  } else if (auto *neg = dynamic_cast<ast::UnaryExpr *>(&cond);
-             neg != nullptr && neg->op() == ast::UnOp::NOT) {
-    return transform_condition(neg->operand(), std::move(lf), std::move(lt));
-  } else if (auto *bin = dynamic_cast<ast::BinaryExpr *>(&cond);
-             bin != nullptr &&
-             (bin->op() == ast::BinOp::AND || bin->op() == ast::BinOp::OR)) {
-    if (bin->op() == ast::BinOp::AND) {
-      std::unique_ptr<Label> l1 = make_unique_label();
-      stmts.emplace_back(transform_condition(bin->left(), l1->name(), lf));
-      stmts.emplace_back(std::move(l1));
-      stmts.emplace_back(transform_condition(bin->right(), lt, lf));
-    } else if (bin->op() == ast::BinOp::OR) {
-      std::unique_ptr<Label> l1 = make_unique_label();
-      stmts.emplace_back(transform_condition(bin->left(), lt, l1->name()));
-      stmts.emplace_back(std::move(l1));
-      stmts.emplace_back(transform_condition(bin->right(), lt, lf));
-    }
-  } else {
-    cond.accept(*this);
-    stmts.emplace_back(
-        std::make_unique<CJump>(Node::take_as<Expr>(result), lt, lf));
-  }
-  return pop_seq();
-}
 
 void IRTranslator::visit(ast::If &node) {
   auto lt = make_unique_label();
@@ -645,20 +659,6 @@ void IRTranslator::visit(ast::Decl &node) {
   node.id().accept(*this);
   // no need to update result bc its updated in id visitor
 };
-
-std::vector<std::unique_ptr<Stmt>> flatten_sseq(SSeq *seq) {
-  std::vector<std::unique_ptr<Stmt>> flat;
-  for (auto &stmt : seq->stmts()) {
-    if (stmt->is<SSeq>()) {
-      auto inner_flat = flatten_sseq(Node::take_as<SSeq>(stmt).get());
-      flat.insert(flat.end(), std::make_move_iterator(inner_flat.begin()),
-                  std::make_move_iterator(inner_flat.end()));
-    } else {
-      flat.emplace_back(std::move(stmt));
-    }
-  }
-  return flat;
-}
 
 void IRTranslator::visit(ast::FunctionDef &node) {
   Function *ft = static_cast<Function *>(context->lookup(node.id().name()));
