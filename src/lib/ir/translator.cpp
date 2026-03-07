@@ -80,7 +80,7 @@ std::vector<std::unique_ptr<Stmt>> flatten_sseq(SSeq *seq) {
 
 IRTranslator::IRTranslator(Context *context,
                            uint16_t unit_id)
-    : root(std::make_unique<CompUnit>(location_t::get_filename_by_id(unit_id))), context(context) {}
+    : root_(std::make_unique<CompUnit>(location_t::get_filename_by_id(unit_id))), context(context) {}
 
 std::unique_ptr<Temp> IRTranslator::make_tempvar(std::optional<size_t> at_idx) {
   if (at_idx.has_value()) {
@@ -104,8 +104,8 @@ std::unique_ptr<SSeq> IRTranslator::pop_seq() {
 //   return std::move(root);
 // }
 
-std::unique_ptr<CompUnit> IRTranslator::get_root(){
-  return std::move(root);
+std::unique_ptr<CompUnit> IRTranslator::root(){
+  return std::move(root_);
 }
 
 void IRTranslator::maybe_gen_seq_tempvar() {
@@ -230,7 +230,7 @@ void IRTranslator::visit(ast::Str &node) {
     data.push_back(c);
   }
   std::string data_name = std::format("string_const{}", string_const_idx);
-  root->constants().emplace(data_name, Data(data_name, data));
+  root_->constants().emplace(data_name, Data(data_name, data));
   string_const_idx += 1;
 
   size_t raw_tidx = tempvar_idx;
@@ -651,7 +651,7 @@ void IRTranslator::visit(ast::GlobalDecl &node) {
   glob_names.insert(node.id().name());
   if (node.has_init_val()) {
     node.init_val().accept(*this);
-    root->data().emplace(
+    root_->data().emplace(
         data_name, Data(data_name, {Node::take_as<Const>(result)->value()}));
   }
 };
@@ -697,7 +697,7 @@ void IRTranslator::visit(ast::Program &node) {
   for (auto &decl : node.decls()) {
     decl->accept(*this);
     if (auto *fn = dynamic_cast<ast::FunctionDef *>(decl.get())) {
-      root->functions().emplace(fn->id().name(),
+      root_->functions().emplace(fn->id().name(),
                                 Node::take_as<FuncDecl>(result));
     }
   }

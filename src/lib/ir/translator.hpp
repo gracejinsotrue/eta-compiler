@@ -31,7 +31,7 @@ namespace eta::ir {
 
 class IRTranslator : public ast::Visitor {
 private:
-  std::unique_ptr<CompUnit> root;
+  std::unique_ptr<CompUnit> root_;
   std::unique_ptr<Node> result;
   std::unique_ptr<Expr> lval_expr;
   Context *context;
@@ -90,7 +90,7 @@ private:
 
 public:
   IRTranslator(Context *context, uint16_t unit_id);
-  std::unique_ptr<CompUnit> get_root();
+  std::unique_ptr<CompUnit> root();
 
   void visit(ast::Num &node) override;
   void visit(ast::Bool &node) override;

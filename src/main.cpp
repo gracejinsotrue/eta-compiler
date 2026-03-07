@@ -135,7 +135,7 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
     if (ast_root) {
       eta::ir::IRTranslator ir_translator(checker.context(), file_id);
       ast_root->accept(ir_translator);
-      std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.get_root();
+      std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.root();
       ir_out << unit->to_string() << std::endl;
       
       // eta::ir::IRTranslator ir_translator(ast_root.get(), checker.context(),
