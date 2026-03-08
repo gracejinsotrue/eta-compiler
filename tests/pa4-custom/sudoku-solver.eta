@@ -1,0 +1,63 @@
+use io
+
+// Checks if placing 'num' at board[r][c] is valid
+isValid(board: int[][], r: int, c: int, num: int): bool {
+    i: int = 0
+    while i < 9 {
+        if board[r][i] == num | board[i][c] == num { return false }
+        i = i + 1
+    }
+    
+    // Check 3x3 subgrid
+    startR: int = (r / 3) * 3
+    startC: int = (c / 3) * 3
+    i = 0
+    while i < 3 {
+        j: int = 0
+        while j < 3 {
+            if board[startR + i][startC + j] == num { return false }
+            j = j + 1
+        }
+        i = i + 1
+    }
+    return true
+}
+
+solve(board: int[][]): bool {
+    r: int = 0
+    while r < 9 {
+        c: int = 0
+        while c < 9 {
+            if board[r][c] == 0 {
+                num: int = 1
+                while num <= 9 {
+                    if isValid(board, r, c, num) {
+                        board[r][c] = num
+                        if solve(board) { return true }
+                        board[r][c] = 0 // Backtrack
+                    }
+                    num = num + 1
+                }
+                return false
+            }
+            c = c + 1
+        }
+        r = r + 1
+    }
+    return true
+}
+
+main(args: int[][]) {
+    // 0 represents empty cells
+    grid: int[][] = {
+        {5,3,0,0,7,0,0,0,0}, {6,0,0,1,9,5,0,0,0}, {0,9,8,0,0,0,0,6,0},
+        {8,0,0,0,6,0,0,0,3}, {4,0,0,8,0,3,0,0,1}, {7,0,0,0,2,0,0,0,6},
+        {0,6,0,0,0,0,2,8,0}, {0,0,0,4,1,9,0,0,5}, {0,0,0,0,8,0,0,7,9}
+    } 
+
+    if solve(grid) {
+        println("Sudoku Solved!")
+    } else {
+        println("No solution exists.")
+    }
+}

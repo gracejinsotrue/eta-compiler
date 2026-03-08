@@ -1,0 +1,54 @@
+use io
+use conv
+
+// Helper function to recursively compute the factorial of a number
+factorial(n: int): int {
+    result: int = 1
+    if n > 1 {
+        result = n * factorial(n - 1)
+    }
+    // Return statements can only occur as the last statement in a block
+    return result
+}
+
+main(args: int[][]) {
+    println("=== Eta Interactive Number Cruncher ===")
+    println("Type an integer to get its factorial.")
+    println("Type a non-integer to test raw character reading.")
+    println("Trigger EOF to exit.")
+
+    total_sum: int = 0
+    
+    // Parentheses are not required in guard expressions
+    while !eof() {
+        print("Input> ")
+        line: int[] = readln()
+        
+        if length(line) > 0 {
+            // Multiple assignment to handle the two return values from parseInt
+            val: int, is_valid: bool = parseInt(line)
+            
+            if is_valid {
+                fact: int = factorial(val)
+                // Using the + operator to concatenate int[] string representations
+                println("Factorial: " + unparseInt(fact))
+                total_sum = total_sum + val
+            } else {
+                println("Parse failed! Reading exactly one raw character...")
+                c: int = getchar()
+                
+                if c != -1 {
+                    println("Raw ASCII code read: " + unparseInt(c))
+                    
+                    // Consume the rest of the stream until newline (10) or EOF (-1)
+                    consume: int = 0
+                    while consume != 10 & consume != -1 {
+                        consume = getchar()
+                    }
+                }
+            }
+        }
+    }
+    
+    println("Exiting. Total sum of all valid integers: " + unparseInt(total_sum))
+}
