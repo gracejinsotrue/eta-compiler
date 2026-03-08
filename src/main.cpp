@@ -122,10 +122,10 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       throw res;
     if (ast_root) {
       ast_printer.print_to(parse_out, *ast_root);
-      ast_root->accept(checker);
+      checker.check(*ast_root);
     } else if (interface_root) {
       ast_printer.print_to(parse_out, *ast_root);
-      interface_root->accept(checker);
+      checker.check(*interface_root);
     }
 
     type_out << "Valid Eta Program";
