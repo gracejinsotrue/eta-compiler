@@ -135,10 +135,10 @@ std::unique_ptr<SSeq> IRTranslator::transform_condition(ast::Expr &cond,
     }
   } else {
     cond.accept(*this);
-    maybe_gen_seq_tempvar(); // we need to make sure the result of the condition is in a tempvar so we can reference it in the CJump
+    std::unique_ptr<Expr> cond_val = resolve_expr();
     stmts.emplace_back(
-        std::make_unique<CJump>(Node::take_as<Expr>(result), lt, lf));
-  }
+        std::make_unique<CJump>(std::move(cond_val), lt, lf));
+}
   return pop_seq();
 }
 
@@ -247,42 +247,24 @@ void IRTranslator::visit(ast::Id &node) {
 
 void IRTranslator::visit(ast::BinaryExpr &node) {
   node.left().accept(*this);
-  maybe_gen_seq_tempvar();
-  std::unique_ptr<Node> le = std::move(result);
+  std::unique_ptr<Expr> le = resolve_expr();
   node.right().accept(*this);
-  maybe_gen_seq_tempvar();
-  std::unique_ptr<Node> re = std::move(result);
+  std::unique_ptr<Expr> re = resolve_expr();
 
   switch (node.op()) {
   case ast::BinOp::PLUS: {
     // Not an array concatenation, just a normal addition
     if (!dynamic_cast<Array *>(node.left().type.get())) {
-      result = BinOp::make(OpType::ADD, Node::take_as<Expr>(le),
-                            Node::take_as<Expr>(re));
+      result = BinOp::make(OpType::ADD, std::move(le), std::move(re));
       return;
     }
-    
+
     // they have to both be arrays now, guaranteed by type checker
-    std::unique_ptr<Expr> lbase, rbase;
-    if (le->is<Expr>()) {
-      lbase = Node::take_as<Expr>(le);
-    } else {
-      result = std::move(le);
-      maybe_gen_seq_tempvar();
-      lbase = Node::take_as<Expr>(result);
-    }
-    if (re->is<Expr>()) {
-      rbase = Node::take_as<Expr>(re);
-    } else {
-      result = std::move(re);
-      maybe_gen_seq_tempvar();
-      rbase = Node::take_as<Expr>(result);
-    }
       // Save base pointers into temps
-      stmts.emplace_back(Move::make(make_tempvar(), std::move(lbase)));
+      stmts.emplace_back(Move::make(make_tempvar(), std::move(le)));
       size_t tl = tempvar_idx - 1;
 
-      stmts.emplace_back(Move::make(make_tempvar(), std::move(rbase)));
+      stmts.emplace_back(Move::make(make_tempvar(), std::move(re)));
       size_t tr = tempvar_idx - 1;
 
       // Read lengths: length is at base - 8
@@ -384,58 +366,47 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
       return;
   }
   case ast::BinOp::MINUS: {
-    result = BinOp::make(OpType::SUB, Node::take_as<Expr>(le),
-                         Node::take_as<Expr>(re));
+    result = BinOp::make(OpType::SUB, std::move(le), std::move(re));
     return;
   }
   case ast::BinOp::TIMES: {
-    result = BinOp::make(OpType::MUL, Node::take_as<Expr>(le),
-                         Node::take_as<Expr>(re));
+    result = BinOp::make(OpType::MUL, std::move(le), std::move(re));
     return;
   }
   case ast::BinOp::HIGH_MULT: {
-    result = BinOp::make(OpType::HMUL, Node::take_as<Expr>(le),
-                         Node::take_as<Expr>(re));
+    result = BinOp::make(OpType::HMUL, std::move(le), std::move(re));
     return;
   }
   case ast::BinOp::DIV: {
-    result = BinOp::make(OpType::DIV, Node::take_as<Expr>(le),
-                         Node::take_as<Expr>(re));
+    result = BinOp::make(OpType::DIV, std::move(le), std::move(re));
     return;
   }
   case ast::BinOp::MOD: {
-    result = BinOp::make(OpType::MOD, Node::take_as<Expr>(le),
-                         Node::take_as<Expr>(re));
+    result = BinOp::make(OpType::MOD, std::move(le), std::move(re));
     return;
   }
   case ast::BinOp::EQ: {
-    result = BinOp::make(OpType::EQ, Node::take_as<Expr>(le),
-                         Node::take_as<Expr>(re));
+    result = BinOp::make(OpType::EQ, std::move(le), std::move(re));
     return;
   }
   case ast::BinOp::NEQ: {
-    result = BinOp::make(OpType::NEQ, Node::take_as<Expr>(le),
-                         Node::take_as<Expr>(re));
+    result = BinOp::make(OpType::NEQ, std::move(le), std::move(re));
     return;
   }
   case ast::BinOp::LT: {
-    result = BinOp::make(OpType::LT, Node::take_as<Expr>(le),
-                         Node::take_as<Expr>(re));
+    result = BinOp::make(OpType::LT, std::move(le), std::move(re));
     return;
   }
   case ast::BinOp::LEQ: {
-    result = BinOp::make(OpType::LEQ, Node::take_as<Expr>(le),
-                         Node::take_as<Expr>(re));
+    result = BinOp::make(OpType::LEQ, std::move(le), std::move(re));
     return;
   }
   case ast::BinOp::GEQ: {
-    result = BinOp::make(OpType::GEQ, Node::take_as<Expr>(le),
-                         Node::take_as<Expr>(re));
+    result = BinOp::make(OpType::GEQ, std::move(le), std::move(re));
     return;
   }
   case ast::BinOp::GT: {
-    result = BinOp::make(OpType::GT, Node::take_as<Expr>(le),
-                         Node::take_as<Expr>(re));
+    result = BinOp::make(OpType::GT, std::move(le), std::move(re));
     return;
   }
   case ast::BinOp::AND: {
@@ -495,20 +466,21 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
 
 void IRTranslator::visit(ast::UnaryExpr &node) {
   node.operand().accept(*this);
+  std::unique_ptr<Expr> operand = resolve_expr();
   switch (node.op()) {
   case ast::UnOp::UMINUS: {
     result = std::make_unique<BinOp>(OpType::SUB, std::make_unique<Const>(0),
-                                     Node::take_as<Expr>(result));
+                                     std::move(operand));
     return;
   }
   case ast::UnOp::NOT: {
-    result = std::make_unique<BinOp>(OpType::XOR, Node::take_as<Expr>(result),
+    result = std::make_unique<BinOp>(OpType::XOR, std::move(operand),
                                      std::make_unique<Const>(1));
     return;
   }
   case ast::UnOp::LENGTH: {
     result = Mem::make(
-        BinOp::make(OpType::SUB, Node::take_as<Expr>(result), Const::make(8)));
+        BinOp::make(OpType::SUB, std::move(operand), Const::make(8)));
     return;
   }
   default:
@@ -535,9 +507,11 @@ void IRTranslator::visit(ast::Array &node) {
 void IRTranslator::visit(ast::Block &node) {
   for (auto &stmt : node.body()) {
     stmt->accept(*this);
-    // it *should be* a reasonable assumption that all StmtNodes in a
-    // BlockNode translate to an IR Stmt, so this cast *should be* safe
-    stmts.push_back(Node::take_as<Stmt>(result));
+    
+    if (result->is<Stmt>()) {
+      stmts.push_back(Node::take_as<Stmt>(result));
+    }
+    // else: bare declaration like "x:int" — nothing to emit
   }
   result = pop_seq();
 };
@@ -641,9 +615,10 @@ void IRTranslator::visit(ast::Return &node) {
   for (size_t i = 0; i < node.values().size(); i++) {
     auto &ret = node.values()[i];
     ret->accept(*this);
+    std::unique_ptr<Expr> val = resolve_expr();
     stmts.push_back(std::make_unique<Move>(
         std::make_unique<Temp>(std::format("_RV{}", i + 1)),
-        Node::take_as<Expr>(result)));
+        std::move(val)));
   }
   stmts.emplace_back(std::make_unique<Return>());
   result = pop_seq();
@@ -694,12 +669,93 @@ void IRTranslator::visit(ast::GlobalDecl &node) {
 void IRTranslator::visit(ast::Use &node) { std::unreachable(); };
 
 void IRTranslator::visit(ast::Decl &node) {
-  node.id().accept(*this);
-  // TODO: need to have a handler for the case where the decl is initialised
-  // with a (possibly arbitrarily-nested) size
-  //
-  // no need to update result bc its updated in id visitor
-};
+  // Check if this is a sized array declaration like x:int[67] or x:int[3][4]
+  std::vector<ast::Expr *> sizes;
+  ast::Annotation *ann = &node.annotation();
+  while (auto *arr_ann = dynamic_cast<ast::ArrayAnnotation *>(ann)) {
+    if (arr_ann->has_size()) { 
+      sizes.push_back(&arr_ann->size());
+      ann = &arr_ann->inner_annotation();
+    } else {
+      break;  // no more sized dimensions
+    }
+  }
+  // If it is a sized array declaration, we need to generate IR to allocate the array
+  if (!sizes.empty()) {
+    generate_sized_array_alloc(sizes, 0);
+    stmts.emplace_back(Move::make(
+        Temp::make(mangle_idname(node.id().name())),
+        make_tempvar(tempvar_idx - 1)));
+    result = pop_seq();
+  } else {
+    // Produce TEMP(_x) — needed when Decl is an Assignment LHS
+    node.id().accept(*this);
+    }
+}
+
+void IRTranslator::generate_sized_array_alloc(
+    std::vector<ast::Expr *> &sizes, size_t dim) {
+
+  // Evaluate size for this dimension
+  sizes[dim]->accept(*this);
+  auto sz = resolve_expr();
+  stmts.emplace_back(Move::make(make_tempvar(), std::move(sz)));
+  size_t sz_id = tempvar_idx - 1;
+
+  // Allocate size * 8 + 8 bytes
+  std::vector<std::unique_ptr<Expr>> alloc_args;
+  alloc_args.emplace_back(BinOp::make(OpType::ADD, Const::make(8),
+      BinOp::make(OpType::MUL, make_tempvar(sz_id), Const::make(8))));
+  stmts.emplace_back(
+      SCall::make(1, Name::make("_eta_alloc"), std::move(alloc_args)));
+  stmts.emplace_back(Move::make(make_tempvar(), Temp::make("_RV1")));
+  size_t raw_base = tempvar_idx - 1;
+
+  // Store length at base
+  stmts.emplace_back(Move::make(
+      Mem::make(make_tempvar(raw_base)), make_tempvar(sz_id)));
+
+  // Pointer to element 0 = base + 8
+  stmts.emplace_back(Move::make(make_tempvar(),
+      BinOp::make(OpType::ADD, make_tempvar(raw_base), Const::make(8))));
+  size_t ptr_id = tempvar_idx - 1;
+
+  // If there are more sized dimensions, loop to allocate inner arrays
+  if (dim + 1 < sizes.size()) {
+    stmts.emplace_back(Move::make(make_tempvar(), Const::make(0)));
+    size_t i_id = tempvar_idx - 1;
+
+    auto lhead = make_unique_label();
+    auto lbody = make_unique_label();
+    auto ldone = make_unique_label();
+    std::string lhead_name = lhead->name();
+
+    stmts.emplace_back(std::move(lhead));
+    stmts.emplace_back(CJump::make(
+        BinOp::make(OpType::LT, make_tempvar(i_id), make_tempvar(sz_id)),
+        lbody->name(), ldone->name()));
+    stmts.emplace_back(std::move(lbody));
+
+    // Recursively allocate the inner array
+    generate_sized_array_alloc(sizes, dim + 1);
+    size_t inner_ptr = tempvar_idx - 1;
+
+    // outer[i] = inner pointer
+    stmts.emplace_back(Move::make(
+        Mem::make(BinOp::make(OpType::ADD, make_tempvar(ptr_id),
+            BinOp::make(OpType::MUL, make_tempvar(i_id), Const::make(8)))),
+        make_tempvar(inner_ptr)));
+
+    // i = i + 1
+    stmts.emplace_back(Move::make(make_tempvar(i_id),
+        BinOp::make(OpType::ADD, make_tempvar(i_id), Const::make(1))));
+    stmts.emplace_back(Jump::make(Name::make(lhead_name)));
+    stmts.emplace_back(std::move(ldone));
+  }
+
+  // Ensure tempvar_idx - 1 always holds the result pointer
+  stmts.emplace_back(Move::make(make_tempvar(), make_tempvar(ptr_id)));
+}
 
 void IRTranslator::visit(ast::FunctionDef &node) {
   Function *ft = static_cast<Function *>(context->lookup(node.id().name()));

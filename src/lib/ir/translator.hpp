@@ -86,7 +86,16 @@ private:
    * want to load a new tempvar (which maybe_gen_seq_tempvar does do)
    */
   std::unique_ptr<Expr> resolve_expr(bool forward_stmts = true);
+
+  /**  Handles array literals like {1, x + 2, foo()}
+   */
   std::unique_ptr<SSeq> generate_array(std::vector<ast::Expr *> elements);
+
+  /** Handles arrays with a size, like x:int[67] or x:int[3][4].
+   * sizes is a vector of the size expressions for each dimension, 
+   * and dim is the current dimension (starting at 0)
+   */
+  void generate_sized_array_alloc(std::vector<ast::Expr *> &sizes, size_t dim);
 
 public:
   IRTranslator(Context *context);
