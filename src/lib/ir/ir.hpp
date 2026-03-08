@@ -49,11 +49,15 @@ public:
   virtual std::string to_string(size_t depth = 0);
 };
 
+// Base class for all IR expressions (nodes that produce a value).
 class Expr : public Node {};
+
+// Base class for all IR statements (nodes executed for side effects).
 class Stmt : public Node {};
 
 // Expressions
 
+// An integer constant value.
 class Const : public Expr {
 private:
   uint64_t value_;
@@ -68,6 +72,7 @@ public:
   WITH_ACCEPT_IR()
 };
 
+// A temporary register (abstract machine register identified by name).
 class Temp : public Expr {
 private:
   std::string name_;
@@ -82,6 +87,7 @@ public:
   WITH_ACCEPT_IR()
 };
 
+// A memory access: loads from or stores to the address given by the inner expression.
 class Mem : public Expr {
 private:
   std::unique_ptr<Expr> expr_;
@@ -96,6 +102,7 @@ public:
   WITH_ACCEPT_IR()
 };
 
+// A symbolic name (label reference), used to refer to a code or data label as a value.
 class Name : public Expr {
 private:
   std::string name_;
@@ -110,6 +117,7 @@ public:
   WITH_ACCEPT_IR()
 };
 
+// Binary operator types for BinOp nodes.
 enum class OpType {
   ADD,
   SUB,
@@ -159,6 +167,7 @@ static inline std::string optype_tostring(OpType op) {
 }
 // clang-format on
 
+// A binary operation: applies an operator to two expression operands.
 class BinOp : public Expr {
 private:
   OpType op_type_;
@@ -179,6 +188,8 @@ public:
   WITH_ACCEPT_IR()
 };
 
+// An expression sequence: executes a statement for its side effects, then evaluates
+// the expression to produce a value. Eliminated during lowering/canonicalization.
 class ESeq : public Expr {
 private:
   std::unique_ptr<Stmt> stmt_;
@@ -192,6 +203,8 @@ public:
   WITH_ACCEPT_IR()
 };
 
+// A function call as an expression (returns a value). The target is typically
+// a Name node, and args are the function arguments.
 class ECall : public Expr {
 private:
   std::unique_ptr<Expr> target_;
@@ -207,6 +220,8 @@ public:
 
 // Statements
 
+// Moves (assigns) the value of the source expression into the destination.
+// The destination is typically a Temp or Mem node.
 class Move : public Stmt {
 private:
   std::unique_ptr<Expr> dest_;
@@ -225,6 +240,7 @@ public:
   WITH_ACCEPT_IR()
 };
 
+// A label marker in the code: defines a named target for jumps.
 class Label : public Stmt {
 private:
   std::string name_;
@@ -236,6 +252,8 @@ public:
   WITH_ACCEPT_IR()
 };
 
+// A conditional jump: evaluates the test expression and jumps to label_t if
+// true, or label_f (if present) if false. Falls through if label_f is absent.
 class CJump : public Stmt {
 private:
   std::unique_ptr<Expr> test_;
@@ -258,6 +276,7 @@ public:
   WITH_ACCEPT_IR()
 };
 
+// An unconditional jump to the label given by the destination expression.
 class Jump : public Stmt {
 private:
   std::unique_ptr<Expr> label_dest_;
@@ -271,6 +290,7 @@ public:
   }
   WITH_ACCEPT_IR()
 };
+// A return statement: exits the current function.
 class Return : public Stmt {
 public:
   Return() {};
@@ -278,6 +298,7 @@ public:
   WITH_ACCEPT_IR()
 };
 
+// A sequence of statements executed in order.
 class SSeq : public Stmt {
 private:
   std::vector<std::unique_ptr<Stmt>> stmts_;
@@ -289,6 +310,8 @@ public:
   WITH_ACCEPT_IR()
 };
 
+// A function call as a statement (called for side effects). Tracks the number
+// of return values (n_rets) for multi-return functions.
 class SCall : public Stmt {
 private:
   std::unique_ptr<Expr> target_;
@@ -311,6 +334,7 @@ public:
 
 // Top Level Nodes
 
+// A function declaration: contains the function name and its body (a statement tree).
 class FuncDecl : public Node {
 private:
   std::string name_;
@@ -325,6 +349,8 @@ public:
   WITH_ACCEPT_IR()
 };
 
+// A static data segment: holds a named sequence of integer values (e.g., string
+// literals or global variable initializers) to be placed in the data section.
 class Data : public Node {
 private:
   std::string name_;
@@ -340,6 +366,8 @@ public:
   WITH_ACCEPT_IR()
 };
 
+// A compilation unit: the top-level IR node representing an entire source file.
+// Contains function declarations, string/data constants, and global data segments.
 class CompUnit : public Node {
 private:
   std::string name_;
