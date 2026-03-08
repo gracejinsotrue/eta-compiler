@@ -130,11 +130,11 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
 
     type_out << "Valid Eta Program";
 
-    // if (ast_root) {
-    //   eta::ir::IRTranslator ir_translator(checker.context());
-    //   std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.translate(*ast_root);
-    //   ir_out << unit->to_string() << std::endl;
-    // }
+    if (ast_root) { //TODO: enabling translator fails test harnesses for PA2 and PA3.
+      eta::ir::IRTranslator ir_translator(checker.context());
+      std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.translate(*ast_root);
+      ir_out << unit->to_string() << std::endl;
+    }
 
     return;
   } catch (const FileNotFoundError &e) {
