@@ -751,7 +751,7 @@ void TypeChecker::visit(ast::Program &node) {
   }
 }
 
-void TypeChecker::check(const ast::Program &program) { program.accept(*this); }
-void TypeChecker::check(const ast::Interface &interface) { interface.accept(*this); }
+void TypeChecker::check(ast::Program &program) { program.accept(*this); }
+void TypeChecker::check(ast::Interface &interface) { interface.accept(*this); }
 
 } // namespace eta

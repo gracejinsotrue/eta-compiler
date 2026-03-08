@@ -53,7 +53,7 @@ public:
   // cout<<ASTPrinter::format syntax error (1,1 unexpected token +"")
   // <<std::endl;
 
-  void print_to(std::ostream& out, const eta::ast::Node& root){
+  void print_to(std::ostream& out, eta::ast::Node& root){
     root.accept(*this);
     out << this->result();
   }
