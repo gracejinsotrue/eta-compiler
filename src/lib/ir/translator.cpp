@@ -545,9 +545,11 @@ void IRTranslator::visit(ast::Array &node) {
 void IRTranslator::visit(ast::Block &node) {
   for (auto &stmt : node.body()) {
     stmt->accept(*this);
-    // it *should be* a reasonable assumption that all StmtNodes in a
-    // BlockNode translate to an IR Stmt, so this cast *should be* safe
-    stmts.push_back(Node::take_as<Stmt>(result));
+    
+    if (result->is<Stmt>()) {
+      stmts.push_back(Node::take_as<Stmt>(result));
+    }
+    // else: bare declaration like "x:int" — nothing to emit
   }
   result = pop_seq();
 };
@@ -704,12 +706,93 @@ void IRTranslator::visit(ast::GlobalDecl &node) {
 void IRTranslator::visit(ast::Use &node) { std::unreachable(); };
 
 void IRTranslator::visit(ast::Decl &node) {
-  node.id().accept(*this);
-  // TODO: need to have a handler for the case where the decl is initialised
-  // with a (possibly arbitrarily-nested) size
-  //
-  // no need to update result bc its updated in id visitor
-};
+  // Check if this is a sized array declaration like x:int[67] or x:int[3][4]
+  std::vector<ast::Expr *> sizes;
+  ast::Annotation *ann = &node.annotation();
+  while (auto *arr_ann = dynamic_cast<ast::ArrayAnnotation *>(ann)) {
+    if (arr_ann->has_size()) { 
+      sizes.push_back(&arr_ann->size());
+      ann = &arr_ann->inner_annotation();
+    } else {
+      break;  // no more sized dimensions
+    }
+  }
+  // If it is a sized array declaration, we need to generate IR to allocate the array
+  if (!sizes.empty()) {
+    generate_sized_array_alloc(sizes, 0);
+    stmts.emplace_back(Move::make(
+        Temp::make(mangle_idname(node.id().name())),
+        make_tempvar(tempvar_idx - 1)));
+    result = pop_seq();
+  } else {
+    // Produce TEMP(_x) — needed when Decl is an Assignment LHS
+    node.id().accept(*this);
+    }
+}
+
+void IRTranslator::generate_sized_array_alloc(
+    std::vector<ast::Expr *> &sizes, size_t dim) {
+
+  // Evaluate size for this dimension
+  sizes[dim]->accept(*this);
+  auto sz = resolve_expr();
+  stmts.emplace_back(Move::make(make_tempvar(), std::move(sz)));
+  size_t sz_id = tempvar_idx - 1;
+
+  // Allocate size * 8 + 8 bytes
+  std::vector<std::unique_ptr<Expr>> alloc_args;
+  alloc_args.emplace_back(BinOp::make(OpType::ADD, Const::make(8),
+      BinOp::make(OpType::MUL, make_tempvar(sz_id), Const::make(8))));
+  stmts.emplace_back(
+      SCall::make(1, Name::make("_eta_alloc"), std::move(alloc_args)));
+  stmts.emplace_back(Move::make(make_tempvar(), Temp::make("_RV1")));
+  size_t raw_base = tempvar_idx - 1;
+
+  // Store length at base
+  stmts.emplace_back(Move::make(
+      Mem::make(make_tempvar(raw_base)), make_tempvar(sz_id)));
+
+  // Pointer to element 0 = base + 8
+  stmts.emplace_back(Move::make(make_tempvar(),
+      BinOp::make(OpType::ADD, make_tempvar(raw_base), Const::make(8))));
+  size_t ptr_id = tempvar_idx - 1;
+
+  // If there are more sized dimensions, loop to allocate inner arrays
+  if (dim + 1 < sizes.size()) {
+    stmts.emplace_back(Move::make(make_tempvar(), Const::make(0)));
+    size_t i_id = tempvar_idx - 1;
+
+    auto lhead = make_unique_label();
+    auto lbody = make_unique_label();
+    auto ldone = make_unique_label();
+    std::string lhead_name = lhead->name();
+
+    stmts.emplace_back(std::move(lhead));
+    stmts.emplace_back(CJump::make(
+        BinOp::make(OpType::LT, make_tempvar(i_id), make_tempvar(sz_id)),
+        lbody->name(), ldone->name()));
+    stmts.emplace_back(std::move(lbody));
+
+    // Recursively allocate the inner array
+    generate_sized_array_alloc(sizes, dim + 1);
+    size_t inner_ptr = tempvar_idx - 1;
+
+    // outer[i] = inner pointer
+    stmts.emplace_back(Move::make(
+        Mem::make(BinOp::make(OpType::ADD, make_tempvar(ptr_id),
+            BinOp::make(OpType::MUL, make_tempvar(i_id), Const::make(8)))),
+        make_tempvar(inner_ptr)));
+
+    // i = i + 1
+    stmts.emplace_back(Move::make(make_tempvar(i_id),
+        BinOp::make(OpType::ADD, make_tempvar(i_id), Const::make(1))));
+    stmts.emplace_back(Jump::make(Name::make(lhead_name)));
+    stmts.emplace_back(std::move(ldone));
+  }
+
+  // Ensure tempvar_idx - 1 always holds the result pointer
+  stmts.emplace_back(Move::make(make_tempvar(), make_tempvar(ptr_id)));
+}
 
 void IRTranslator::visit(ast::FunctionDef &node) {
   Function *ft = static_cast<Function *>(context->lookup(node.id().name()));

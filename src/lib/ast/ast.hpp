@@ -437,7 +437,9 @@ public:
   Id &id() { return *id_; }
   WITH_ACCEPT()
 };
-
+// Note: Decl is used for both function parameters and local variable declarations
+// Example: x: int, arr: int[], y: bool, z: int[5] 
+// (function parameters and local variable declarations)
 class Decl : public Stmt {
 private:
   std::unique_ptr<Id> id_;

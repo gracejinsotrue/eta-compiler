@@ -12,5 +12,16 @@ main(args: int[][]) {
         i = i + 1
     }
     println("TEST 2 PASSED")
+
+    x:int[] =  {60, 61, 62}
+	y:int[] = {63, 64, 65}
+	z:int[] = x + y
+    println("TEST 3 PASSED")
+
+
+    x_4:int[67]
+	y_4:int[67]
+	z_4:int[] = x_4 + y_4
+    println("TEST 4 PASSED")
 }
 
