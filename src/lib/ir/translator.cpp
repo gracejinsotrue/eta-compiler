@@ -142,6 +142,7 @@ std::unique_ptr<SSeq> IRTranslator::transform_condition(ast::Expr &cond,
     }
   } else {
     cond.accept(*this);
+    maybe_gen_seq_tempvar(); // we need to make sure the result of the condition is in a tempvar so we can reference it in the CJump
     stmts.emplace_back(
         std::make_unique<CJump>(Node::take_as<Expr>(result), lt, lf));
   }
@@ -442,14 +443,54 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
   }
   case ast::BinOp::AND: {
     // TODO: this should be optimized to short circuit iirc
-    result = BinOp::make(OpType::AND, Node::take_as<Expr>(le),
-                         Node::take_as<Expr>(re));
+    // result = BinOp::make(OpType::AND, Node::take_as<Expr>(le),
+    //                      Node::take_as<Expr>(re));
+
+    // Short-circuit: e1 & e2
+    // MOVE(t, 0); CJUMP(e1, l1, lf); LABEL(l1); CJUMP(e2, l2, lf);
+    // LABEL(l2); MOVE(t, 1); LABEL(lf); result = TEMP(t)
+    auto t = make_tempvar();
+    size_t t_idx = tempvar_idx - 1;
+    auto l1 = make_unique_label();
+    auto l2 = make_unique_label();
+    auto lf = make_unique_label();
+
+    stmts.emplace_back(Move::make(make_tempvar(t_idx), Const::make(0)));
+    stmts.emplace_back(
+        transform_condition(node.left(), l1->name(), lf->name()));
+    stmts.emplace_back(std::move(l1));
+    stmts.emplace_back(
+        transform_condition(node.right(), l2->name(), lf->name()));
+    stmts.emplace_back(std::move(l2));
+    stmts.emplace_back(Move::make(make_tempvar(t_idx), Const::make(1)));
+    stmts.emplace_back(std::move(lf));
+    result = pop_seq();
     return;
   }
   case ast::BinOp::OR: {
     // TODO: this should be optimized to short circuit iirc
-    result = BinOp::make(OpType::OR, Node::take_as<Expr>(le),
-                         Node::take_as<Expr>(re));
+    // result = BinOp::make(OpType::OR, Node::take_as<Expr>(le),
+    //                      Node::take_as<Expr>(re));
+
+    // Short-circuit: e1 | e2
+    // MOVE(t, 1); CJUMP(e1, lt, l1); LABEL(l1); CJUMP(e2, lt, l2);
+    // LABEL(l2); MOVE(t, 0); LABEL(lt); result = TEMP(t)
+    auto t = make_tempvar();
+    size_t t_idx = tempvar_idx - 1;
+    auto l1 = make_unique_label();
+    auto l2 = make_unique_label();
+    auto lt = make_unique_label();
+
+    stmts.emplace_back(Move::make(make_tempvar(t_idx), Const::make(1)));
+    stmts.emplace_back(
+        transform_condition(node.left(), lt->name(), l1->name()));
+    stmts.emplace_back(std::move(l1));
+    stmts.emplace_back(
+        transform_condition(node.right(), lt->name(), l2->name()));
+    stmts.emplace_back(std::move(l2));
+    stmts.emplace_back(Move::make(make_tempvar(t_idx), Const::make(0)));
+    stmts.emplace_back(std::move(lt));
+    result = pop_seq();
     return;
   }
   }

@@ -1,0 +1,24 @@
+use io
+use conv
+
+boolean() : bool {
+   println("This shouldn't print!\n")
+   return true
+}
+
+
+main(args:int[][]) {
+
+    if (true | boolean()) {
+        println("Condition one checked\n");
+    }
+
+    if (false & boolean()) {
+        println("ERROR\n");
+    }
+    else {
+        println("Condition two checked\n")
+    }
+
+    print("END of short-circuit program")
+}
