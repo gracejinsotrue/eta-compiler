@@ -253,7 +253,7 @@ public:
   static std::unique_ptr<CJump> make(decltype(test_) test, std::string label_t,
                                      decltype(label_f_) label_f) {
     return std::make_unique<CJump>(std::move(test), label_t,
-                                   std::move(label_t));
+                                   std::move(label_f));
   }
   WITH_ACCEPT_IR()
 };

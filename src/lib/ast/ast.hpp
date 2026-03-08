@@ -34,6 +34,7 @@ class Expr : public Node {};
 
 class Literal : public Expr {};
 
+// Example: 42, 0, 100
 class Num : public Literal {
 private:
   uint64_t value_;
@@ -44,6 +45,7 @@ public:
   WITH_ACCEPT()
 };
 
+// Example: true, false
 class Bool : public Literal {
 private:
   bool value_;
@@ -54,6 +56,7 @@ public:
   WITH_ACCEPT()
 };
 
+// Example: 'a', '\n', '0'
 class Char : public Literal {
 private:
   uint64_t value_; // Display form (e.g. "\\n", "\\t") matching lexer output
@@ -64,6 +67,7 @@ public:
   WITH_ACCEPT()
 };
 
+// Example: "hello", "world\n"
 class Str : public Literal {
 private:
   std::vector<uint64_t> value_;
@@ -74,6 +78,8 @@ public:
   WITH_ACCEPT()
 };
 
+// Example: x, foo, myVar
+// Note: Id is used for both variable and function names
 class Id : public Expr {
 private:
   std::string name_;
@@ -123,6 +129,7 @@ static inline  std::string binop_tostring(BinOp op) {
 };
 // clang-format on
 
+// Example: x + 1, a * b, i < n, flag & true
 class BinaryExpr : public Expr {
 private:
   BinOp op_;
@@ -152,6 +159,8 @@ static inline  std::string unop_tostring(UnOp op) {
 };
 // clang-format on
 
+// Example: -x, !flag, length(arr) 
+// Note: length(arr) is represented as a UnaryExpr with op_ = LENGTH and operand_ = arr
 class UnaryExpr : public Expr {
 private:
   UnOp op_;
@@ -166,6 +175,7 @@ public:
   WITH_ACCEPT()
 };
 
+// Example: foo(1, 2), println("hi"), gcd(a, b)
 class FunctionCall : public Expr {
 private:
   std::unique_ptr<Id> id_;
@@ -180,6 +190,7 @@ public:
   WITH_ACCEPT()
 };
 
+// Example: {1, 2, 3}, {"hello", "world"}
 class Array : public Expr {
 private:
   std::vector<std::unique_ptr<Expr>> elements_;
@@ -192,6 +203,7 @@ public:
   WITH_ACCEPT()
 };
 
+// Example: arr[0], matrix[i], getName()[0]
 class SubscriptExpr : public Expr {
 private:
   std::unique_ptr<Expr> arr_;
@@ -210,16 +222,20 @@ public:
 // # TYPES #
 // #########
 
+// Type annotations used in declarations
 class Annotation : public Node {};
 
+// Example: int (as in x: int)
 class IntAnnotation : public Annotation {
   WITH_ACCEPT()
 };
 
+// Example: bool (as in flag: bool)
 class BoolAnnotation : public Annotation {
   WITH_ACCEPT()
 };
 
+// Example: int[], bool[], int[5], int[][] (nested arrays)
 class ArrayAnnotation : public Annotation {
 private:
   std::unique_ptr<Annotation> inner_annotation_;
@@ -243,6 +259,7 @@ public:
 
 class Lval : public Node {};
 
+// Example: x (on the left side of assignment, as in x = 5)
 class IdLval : public Lval {
 private:
   std::unique_ptr<Id> id_;
@@ -253,6 +270,7 @@ public:
   WITH_ACCEPT()
 };
 
+// Example: arr[0] (on the left side, as in arr[0] = 5), g1()[0] = 3
 class SubscriptLval : public Lval {
 private:
   // This is an ASTNode instead
@@ -283,6 +301,7 @@ public:
 
 class Stmt : public Node {};
 
+// Example: { s1; s2; s3 } — a sequence of statements wrapped in braces
 class Block : public Stmt {
 private:
   std::vector<std::unique_ptr<Stmt>> body_;
@@ -294,6 +313,7 @@ public:
   WITH_ACCEPT()
 };
 
+// Example: if (x > 0) { ... } else { ... }
 class If : public Stmt {
 private:
   std::unique_ptr<Expr> test_;
@@ -319,6 +339,7 @@ public:
   WITH_ACCEPT()
 };
 
+// Example: while (i < n) { ... }
 class While : public Stmt {
 private:
   std::unique_ptr<Expr> test_;
@@ -333,6 +354,7 @@ public:
   WITH_ACCEPT()
 };
 
+// Example: return x, return a, b (multiple return values)
 class Return : public Stmt {
 private:
   std::vector<std::unique_ptr<Expr>> values_;
@@ -345,6 +367,7 @@ public:
   WITH_ACCEPT()
 };
 
+// Example: x = 5, a, b = swap(b, a), x: int = 3, x: int[] = {1, 2}
 class Assignment : public Stmt {
 private:
   std::vector<std::unique_ptr<Node>> lhs_;
@@ -376,6 +399,7 @@ public:
   WITH_ACCEPT()
 };
 
+// Example: x: int = 5, arr: int[] = {1, 2} (top-level global declarations)
 class GlobalDecl : public Node {
 private:
   std::unique_ptr<Id> id_;
@@ -402,6 +426,7 @@ public:
 // # STANDALONE #
 // ##############
 
+// Example: use io, use conv
 class Use : public Node {
 private:
   std::unique_ptr<Id> id_;

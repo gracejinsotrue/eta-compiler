@@ -10,8 +10,8 @@
 
 ##### Passing
 ./etac --irrun --irgen ../tests/pa4-custom/globals.eta
-
-
+./etac --irrun --irgen ../tests/pa4-custom/short-circuit.eta
+./etac --irrun --irgen ../tests/pa4-custom/arrays-simple.eta
 
 ## User-Input Programs
 
