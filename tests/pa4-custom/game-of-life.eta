@@ -1,0 +1,109 @@
+use io
+use conv
+
+// Global configuration
+width: int = 20
+height: int = 10
+
+// We use two grids to avoid overwriting the current state while calculating the next
+grid1: int[10][20]
+grid2: int[10][20]
+
+// Initializes a simple "Glider" pattern
+init_glider(grid: int[][]) {
+    grid[1][2] = 1
+    grid[2][3] = 1
+    grid[3][1] = 1
+    grid[3][2] = 1
+    grid[3][3] = 1
+}
+
+// Counts live neighbors with boundary checks
+count_neighbors(grid: int[][], r: int, c: int): int {
+    count: int = 0
+    dr: int = -1
+    while dr <= 1 {
+        dc: int = -1
+        while dc <= 1 {
+            if !(dr == 0 & dc == 0) {
+                nr: int = r + dr
+                nc: int = c + dc
+                // Boundary check: ensure we stay within the array length
+                if nr >= 0 & nr < height & nc >= 0 & nc < width {
+                    if grid[nr][nc] == 1 {
+                        count = count + 1
+                    }
+                }
+            }
+            dc = dc + 1
+        }
+        dr = dr + 1
+    }
+    return count
+}
+
+render(grid: int[][]) {
+    println("--------------------")
+    r: int = 0
+    while r < height {
+        line: int[] = {}
+        c: int = 0
+        while c < width {
+            if grid[r][c] == 1 {
+                line = line + "O" // Array concatenation for strings
+            } else {
+                line = line + "."
+            }
+            c = c + 1
+        }
+        println(line)
+        r = r + 1
+    }
+}
+
+main(args: int[][]) {
+    println("=== Eta: Conway's Game of Life ===")
+    
+    // Initialize first generation
+    init_glider(grid1)
+    
+    current: int[][] = grid1
+    next_gen: int[][] = grid2
+    
+    gen: int = 0
+    while gen < 10 {
+        render(current)
+        
+        // Calculate next generation
+        r: int = 0
+        while r < height {
+            c: int = 0
+            while c < width {
+                neighbors: int = count_neighbors(current, r, c)
+                
+                if current[r][c] == 1 {
+                    if neighbors == 2 | neighbors == 3 {
+                        next_gen[r][c] = 1
+                    } else {
+                        next_gen[r][c] = 0
+                    }
+                } else {
+                    if neighbors == 3 {
+                        next_gen[r][c] = 1
+                    } else {
+                        next_gen[r][c] = 0
+                    }
+                }
+                c = c + 1
+            }
+            r = r + 1
+        }
+        
+        // Swap grids for next iteration
+        temp: int[][] = current
+        current = next_gen
+        next_gen = temp
+        
+        gen = gen + 1
+    }
+}
