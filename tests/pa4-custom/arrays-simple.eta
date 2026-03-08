@@ -1,0 +1,16 @@
+use io
+use conv
+
+main(args: int[][]) {
+    arr: int[] = {60, 61, 62} + {63, 64, 65}
+    println("TEST 1 PASSED")
+
+    i : int = 0
+    while (i < 6) {
+        val : int[] = {arr[i]}
+        println(val)
+        i = i + 1
+    }
+    println("TEST 2 PASSED")
+}
+
