@@ -88,7 +88,7 @@ void run_java_interpreter(std::string script_path, std::string ir_file) {
 // void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
 //          std::ostream &parse_out, std::ostream &type_out, std::ostream
 //          &ir_out, const bool is_eta, const bool debug) {
-void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
+int run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
          std::ostream &parse_out, std::ostream &type_out, std::ostream &ir_out,
          const bool is_eta, const bool debug, const bool disable_opt) {
 
@@ -155,9 +155,10 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       ir_out << unit->to_string() << std::endl; // 3, print the IR
     }
 
-    return;
+    return 0;
   } catch (const FileNotFoundError &e) {
     std::cerr << e.what() << std::endl;
+    return 1;
   } catch (const LexicalError &e) {
     eta::location_t loc = e.get_loc();
     parse_out << loc.start.line << ":" << loc.start.column
@@ -165,6 +166,7 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
     type_out << loc.start.line << ":" << loc.start.column
              << " error: " << e.get_msg() << std::endl;
     std::cerr << e.what() << std::endl;
+    return 1;
   } catch (const SyntaxError &e) {
     eta::location_t loc = e.get_loc();
     parse_out << loc.start.line << ":" << loc.start.column
@@ -172,12 +174,16 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
     type_out << loc.start.line << ":" << loc.start.column
              << " error: " << e.get_msg() << std::endl;
     std::cerr << e.what() << std::endl;
+    return 1;
   } catch (const SemanticError &e) {
     eta::location_t loc = e.get_loc();
     type_out << loc.start.line << ":" << loc.start.column
              << " error: " << e.get_msg() << std::endl;
     std::cerr << e.what() << std::endl;
+    return 1;
   }
+
+  return 0;
 }
 
 /**
@@ -322,14 +328,12 @@ int main(int argc, char **argv) {
     std::ostream &type_out = typecheck_flag ? type_ofs : devnull;
     std::ostream &ir_out = (irgen || irrun) ? ir_ofs : devnull;
 
-    // run(id, ifs, lex_out, parse_out, type_out, ir_out, is_eta, debug);
-    run(id, ifs, lex_out, parse_out, type_out, ir_out, is_eta, debug,
-        disable_opt);
-
-    if (irrun) {
-      ir_out.flush();
-      ir_ofs.close();
-      run_java_interpreter(ETA_JAVA_INTERPRETER, irgen_file.string());
+    if (run(id, ifs, lex_out, parse_out, type_out, ir_out, is_eta, disable_opt, debug) == 0) {
+      if (irrun) {
+        ir_out.flush();
+        ir_ofs.close();
+        run_java_interpreter(ETA_JAVA_INTERPRETER, irgen_file.string());
+      }
     }
 
     ifs.close();
