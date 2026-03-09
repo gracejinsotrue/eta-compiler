@@ -14,27 +14,44 @@
 
 namespace eta::ir {
 
-// Mangle an identifier name by prepending an underscore, so as to never
-// conflict with reserved variable names
+/* Mangles name of global variable. (e.g., a_b  -->  _Va__b)*/
+std::string mangle_glob_var(std::string name){
+  std::ostringstream s;
+  s << "_V";
+  for (const auto &c : name) {
+    if (c == '_') {
+      s << "__";
+    } else {
+      s << c;
+    }
+  }
+  return s.str();
+}
+
 std::string mangle_idname(std::string name) { return std::format("_{}", name); }
 
 // Encode a single type according to the Eta ABI spec
-[[nodiscard]] std::string encode_type(const IType *type) {
-  std::ostringstream t_str;
+void encode_type_to(const IType *type,   std::ostringstream& t_str) {
   if (dynamic_cast<const Int *>(type)) {
     t_str << "i";
   } else if (dynamic_cast<const Bool *>(type)) {
     t_str << "b";
   } else if (const Array *a = dynamic_cast<const Array *>(type)) {
     t_str << "a";
-    t_str << encode_type(a->element_type());
+    encode_type_to(a->element_type(), t_str);
   } else if (const Tuple *t = dynamic_cast<const Tuple *>(type)) {
     t_str << "t";
     t_str << t->element_types()->size();
     for (auto &ele_t : *t->element_types()) {
-      t_str << encode_type(ele_t.get());
+      encode_type_to(ele_t.get(), t_str);
     }
   }
+}
+
+/* Wrapper of encode_type_to that initializes ostringstream. */
+[[nodiscard]] std::string encode_type(const IType *type) {
+  std::ostringstream t_str;
+  encode_type_to(type, t_str);
   return t_str.str();
 }
 
@@ -657,12 +674,13 @@ void IRTranslator::visit(ast::Assignment &node) {
 void IRTranslator::visit(ast::CallStmt &node) { visit_call(node.call()); };
 
 void IRTranslator::visit(ast::GlobalDecl &node) {
-  std::string data_name = mangle_idname(node.id().name());
+  std::string data_name = mangle_glob_var(node.id().name());
   glob_names.insert(node.id().name());
   if (node.has_init_val()) {
     node.init_val().accept(*this);
     root_->data().emplace(
         data_name, Data(data_name, {Node::take_as<Const>(result)->value()}));
+        //safe because only int and bool can be initialized global variables.
   }
 };
 
