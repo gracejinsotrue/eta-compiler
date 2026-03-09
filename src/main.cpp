@@ -142,9 +142,11 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       ast_root->accept(ir_translator); //1. buold the ir
       std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.root(); 
       // 2. if optimizations are not disabled, we do the IR folding
+      // HERE THE IR TREE ALREADY EXISTS!! unit IS THE COMPLETE IR tree and the folder just WALKS THROUGH THAT TREE AND SWAPS SOME NODES!!!
       if (!disable_opt) {
           eta::ir::ConstantFolder folder; /// we just create an instane of ConstantFolder as declaread in constant_folder.hpp
-          unit->accept(folder);
+          unit->accept(folder); // unit is the unique_ptr<CompUnit> the IR translator has produced.
+          // unit->accept(folder) means we are doing folder.visit(comp unit) meaning run the constant folder compunit visit method (ConstnatFolder::visit(CompUnit &node)) and then we start the whole shit
       }
       ir_out << unit->to_string() << std::endl; // 3, print the IR
       // tis is the printing method

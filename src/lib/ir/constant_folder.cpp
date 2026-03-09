@@ -192,6 +192,8 @@ void ConstantFolder::visit(FuncDecl &node) {
 
 void ConstantFolder::visit(Data &node) {}
 
+
+//caling this starts the whole constant folding thing
 void ConstantFolder::visit(CompUnit &node) {
   for (auto &[_, func] : node.functions()) { 
     // func is just reference to unique_ptr<FuncDecl>
