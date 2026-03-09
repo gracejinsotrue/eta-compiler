@@ -36,11 +36,11 @@ private:
   std::unique_ptr<Expr> lval_expr;
   Context *context;
 
-  size_t string_const_idx = 1;
-  size_t label_idx = 0;
   std::unordered_set<std::string> glob_names;
   std::vector<std::unique_ptr<Stmt>> stmts;
 
+  size_t string_const_idx = 1;
+  size_t label_idx = 0;
   size_t tempvar_idx = 0;
   
   /** Creates a new unique tempvar based on tempvar_idx
@@ -98,8 +98,9 @@ private:
   void generate_sized_array_alloc(std::vector<ast::Expr *> &sizes, size_t dim);
 
 public:
-  IRTranslator(Context *context, uint16_t unit_id);
-  std::unique_ptr<CompUnit> root();
+  IRTranslator(Context *context);
+
+  std::unique_ptr<CompUnit> translate(eta::ast::Program& prog);
 
   void visit(ast::Num &node) override;
   void visit(ast::Bool &node) override;

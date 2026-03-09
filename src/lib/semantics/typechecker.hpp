@@ -44,7 +44,7 @@ public:
         interface_ctx_(std::make_unique<Context>(nullptr)),
         current_ctx_(root_ctx_.get()) {}
 
-  void build(ast::Interface &interface);
+  void check(ast::Interface &interface);
   void check(ast::Program &program);
 
   Context *context();

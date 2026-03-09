@@ -13,15 +13,14 @@
 #include "ast/ast.hpp"
 #include "ast/printer.hpp"
 #include "exceptions.hpp"
+#include "ir/constant_folder.hpp"
 #include "ir/ir.hpp"
 #include "ir/translator.hpp"
-#include "ir/constant_folder.hpp"
 #include "lexer.hpp"
 #include "libcache.hpp"
 #include "nullstream.hpp"
 #include "parser.tab.hpp"
 #include "typechecker.hpp"
-
 
 namespace ExitCode {
 constexpr int Success = 0;
@@ -87,8 +86,8 @@ void run_java_interpreter(std::string script_path, std::string ir_file) {
  * Executes complete compilation steps.
  */
 // void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
-//          std::ostream &parse_out, std::ostream &type_out, std::ostream &ir_out,
-//          const bool is_eta, const bool debug) {
+//          std::ostream &parse_out, std::ostream &type_out, std::ostream
+//          &ir_out, const bool is_eta, const bool debug) {
 void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
          std::ostream &parse_out, std::ostream &type_out, std::ostream &ir_out,
          const bool is_eta, const bool debug, const bool disable_opt) {
@@ -126,38 +125,35 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
     if (res != 0)
       throw res;
     if (ast_root) {
-      ast_root->accept(ast_printer);
-      parse_out << ast_printer.result() << std::endl;
-      ast_root->accept(checker);
+      ast_printer.print_to(parse_out, *ast_root);
+      checker.check(*ast_root);
     } else if (interface_root) {
-      interface_root->accept(ast_printer);
-      parse_out << ast_printer.result() << std::endl;
-      interface_root->accept(checker);
+      ast_printer.print_to(parse_out, *ast_root);
+      checker.check(*interface_root);
     }
 
     type_out << "Valid Eta Program";
 
     if (ast_root) {
-      eta::ir::IRTranslator ir_translator(checker.context(), file_id);
-      ast_root->accept(ir_translator); //1. buold the ir
-      std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.root(); 
+      eta::ir::IRTranslator ir_translator(checker.context());
+      std::unique_ptr<eta::ir::CompUnit> unit
+          = ir_translator.translate(*ast_root);
       // 2. if optimizations are not disabled, we do the IR folding
-      // HERE THE IR TREE ALREADY EXISTS!! unit IS THE COMPLETE IR tree and the folder just WALKS THROUGH THAT TREE AND SWAPS SOME NODES!!!
+      // HERE THE IR TREE ALREADY EXISTS!! unit IS THE COMPLETE IR tree and the
+      // folder just WALKS THROUGH THAT TREE AND SWAPS SOME NODES!!!
       if (!disable_opt) {
-          eta::ir::ConstantFolder folder; /// we just create an instane of ConstantFolder as declaread in constant_folder.hpp
-          unit->accept(folder); // unit is the unique_ptr<CompUnit> the IR translator has produced.
-          // unit->accept(folder) means we are doing folder.visit(comp unit) meaning run the constant folder compunit visit method (ConstnatFolder::visit(CompUnit &node)) and then we start the whole shit
+        eta::ir::ConstantFolder
+            folder; /// we just create an instane of ConstantFolder as declaread
+                    /// in constant_folder.hpp
+        unit->accept(folder); // unit is the unique_ptr<CompUnit> the IR
+                              // translator has produced.
+        // unit->accept(folder) means we are doing folder.visit(comp unit)
+        // meaning run the constant folder compunit visit method
+        // (ConstnatFolder::visit(CompUnit &node)) and then we start the whole
+        // shit
       }
       ir_out << unit->to_string() << std::endl; // 3, print the IR
-      // tis is the printing method
-      
-      // eta::ir::IRTranslator ir_translator(ast_root.get(), checker.context(),
-      //                                     file_id);
-      // std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.translate();
-      // ir_out << unit->to_string() << std::endl;
     }
-
-    // write to IR_out here.
 
     return;
   } catch (const FileNotFoundError &e) {
@@ -327,7 +323,8 @@ int main(int argc, char **argv) {
     std::ostream &ir_out = (irgen || irrun) ? ir_ofs : devnull;
 
     // run(id, ifs, lex_out, parse_out, type_out, ir_out, is_eta, debug);
-    run(id, ifs, lex_out, parse_out, type_out, ir_out, is_eta, debug, disable_opt);
+    run(id, ifs, lex_out, parse_out, type_out, ir_out, is_eta, debug,
+        disable_opt);
 
     if (irrun) {
       ir_out.flush();

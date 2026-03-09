@@ -12,7 +12,8 @@
 ./etac --irrun --irgen ../tests/pa4-custom/short-circuit.eta &&
 ./etac --irrun --irgen ../tests/pa4-custom/arrays-simple.eta &&
 ./etac --irrun --irgen ../tests/pa4-custom/booleans.eta &&
-./etac --irrun --irgen ../tests/pa4-custom/arrays.eta 
+./etac --irrun --irgen ../tests/pa4-custom/arrays.eta &&
+ ./etac --irrun --irgen ../tests/pa4-custom/merge-sort.eta
 
 ## User-Input Programs
 
