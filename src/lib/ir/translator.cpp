@@ -31,54 +31,61 @@ std::string mangle_glob_var(std::string name){
 std::string mangle_idname(std::string name) { return std::format("_{}", name); }
 
 // Encode a single type according to the Eta ABI spec
-void encode_type_to(const IType *type,   std::ostringstream& t_str) {
+void encode_type_to(const IType *type,   std::ostringstream& out) {
   if (dynamic_cast<const Int *>(type)) {
-    t_str << "i";
+    out << "i";
   } else if (dynamic_cast<const Bool *>(type)) {
-    t_str << "b";
+    out << "b";
   } else if (const Array *a = dynamic_cast<const Array *>(type)) {
-    t_str << "a";
-    encode_type_to(a->element_type(), t_str);
+    out << "a";
+    encode_type_to(a->element_type(), out);
   } else if (const Tuple *t = dynamic_cast<const Tuple *>(type)) {
-    t_str << "t";
-    t_str << t->element_types()->size();
-    for (auto &ele_t : *t->element_types()) {
-      encode_type_to(ele_t.get(), t_str);
+    out << "t";
+    out << t->element_types()->size();
+    for (const auto &ele_t : *t->element_types()) {
+      encode_type_to(ele_t.get(), out);
     }
   }
-}
-
-/* Wrapper of encode_type_to that initializes ostringstream. */
-[[nodiscard]] std::string encode_type(const IType *type) {
-  std::ostringstream t_str;
-  encode_type_to(type, t_str);
-  return t_str.str();
 }
 
 // Mangle a function's name according to the Eta ABI spec
 [[nodiscard]] std::string mangle_fname(ast::Id &id, Function *ft) {
   std::ostringstream name;
   name << "_I";
-  for (const auto &c : id.name()) {
-    if (c == '_') {
-      name << "__";
-    } else {
-      name << c;
-    }
+  for (const char c : id.name()) {
+    if (c == '_') name << "__";
+    else name << c;
   }
+
   name << "_";
   // we assume that the IR translator will only ever run after the typechecker
   // has already been run
-  [[assume(ft != nullptr)]];
-  if (ft->return_type()->equals(*Tuple::make({}))) {
+
+  const IType* ret_type = ft->return_type();
+  const Tuple* ret_tuple = dynamic_cast<const Tuple*>(ret_type);
+
+  if (ret_tuple && ret_tuple->element_types()->empty()) {
     name << "p";
   } else {
-    name << encode_type(ft->return_type());
+    encode_type_to(ret_type, name);
   }
-  for (auto &param : *ft->param_types()) {
-    name << encode_type(param.get());
+
+  for (const auto &param : *ft->param_types()) {
+    encode_type_to(param.get(), name);
   }
+
   return name.str();
+
+  // [[assume(ft != nullptr)]];
+  // if (ft->return_type()->equals(*Tuple::make({}))) {
+  //   name << "p";
+  // } else {
+  //   name << encode_type(ft->return_type());
+  // }
+  // for (auto &param : *ft->param_types()) {
+  //   name << encode_type(param.get());
+  // }
+  // return name.str();
 }
 
 std::vector<std::unique_ptr<Stmt>> flatten_sseq(SSeq *seq) {
