@@ -218,6 +218,9 @@ void TypeChecker::visit(ast::Array &node) {
   }
   elems[0]->accept(*this);
   IType *elem_t = elems[0]->type.get();
+  if (dynamic_cast<Tuple *>(elem_t)) {
+    error(elems[0]->loc, "Arrays cannot contain a tuple type");
+  }
   for (size_t i = 1; i < elems.size(); i++) {
     // first pass: unify elem_t with the whole array
     elems[i]->accept(*this);
