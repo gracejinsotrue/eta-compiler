@@ -1,0 +1,11 @@
+use io
+
+main(args:int[][]) {
+    s: int[] = "Hello" + {54, 55}
+    i : int = 0
+    while (i < 6) {
+        val : int[] = {s[i]}
+        println(val)
+        i = i + 1
+    }
+}
