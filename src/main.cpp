@@ -144,13 +144,8 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       if (!disable_opt) {
         eta::ir::ConstantFolder
             folder; /// we just create an instane of ConstantFolder as declaread
-                    /// in constant_folder.hpp
-        unit->accept(folder); // unit is the unique_ptr<CompUnit> the IR
-                              // translator has produced.
-        // unit->accept(folder) means we are doing folder.visit(comp unit)
-        // meaning run the constant folder compunit visit method
-        // (ConstnatFolder::visit(CompUnit &node)) and then we start the whole
-        // shit
+
+        folder.fold(*unit); // now j call the fold method
       }
       ir_out << unit->to_string() << std::endl; // 3, print the IR
     }
