@@ -95,6 +95,8 @@ private:
 public:
   Mem(std::unique_ptr<Expr> expr) : expr_(std::move(expr)) {};
   Expr &expr() { return *expr_; }
+  // expr ptr returns reference so folding can swap the node out if needed
+  std::unique_ptr<Expr> &expr_ptr() { return expr_; }
   std::string to_string(size_t depth = 0) override;
   static std::unique_ptr<Mem> make(decltype(expr_) expr) {
     return std::make_unique<Mem>(std::move(expr));
@@ -180,6 +182,9 @@ public:
   OpType op_type() { return op_type_; }
   Expr &left() { return *left_; }
   Expr &right() { return *right_; }
+
+  std::unique_ptr<Expr> &left_ptr() { return left_; }
+  std::unique_ptr<Expr> &right_ptr() { return right_; }
   std::string to_string(size_t depth) override;
   static std::unique_ptr<BinOp> make(OpType op_type, decltype(left_) left,
                                      decltype(right_) right) {
@@ -232,6 +237,10 @@ public:
       : dest_(std::move(dest)), source_(std::move(source)) {}
   Expr &dest() { return *dest_; }
   Expr &source() { return *source_; }
+
+  std::unique_ptr<Expr> &dest_ptr() { return dest_; }
+  std::unique_ptr<Expr> &source_ptr() { return source_; }
+
   std::string to_string(size_t depth = 0) override;
   static std::unique_ptr<Move> make(decltype(dest_) dest,
                                     decltype(source_) source) {
@@ -264,7 +273,8 @@ public:
   CJump(std::unique_ptr<Expr> test, std::string label_t,
         std::optional<std::string> label_f)
       : test_(std::move(test)), label_t_(label_t), label_f_(label_f) {};
-  Expr &test() { return *test_; }
+  Expr &test() { return *test_; } //ts stores conditional expression to determine which branch to jump to
+  std::unique_ptr<Expr> &test_ptr() { return test_; } // okay so we need reference to this information
   std::string label_t() { return label_t_; }
   std::optional<std::string> &label_f() { return label_f_; }
   std::string to_string(size_t depth = 0) override;
@@ -284,6 +294,7 @@ private:
 public:
   Jump(std::unique_ptr<Expr> label_dest) : label_dest_(std::move(label_dest)) {}
   Expr &label_dest() { return *label_dest_; }
+  std::unique_ptr<Expr> &label_dest_ptr() { return label_dest_; }
   std::string to_string(size_t depth = 0) override;
   static std::unique_ptr<Jump> make(decltype(label_dest_) label_dest) {
     return std::make_unique<Jump>(std::move(label_dest));
@@ -322,6 +333,7 @@ public:
   SCall(uint64_t n_rets, std::unique_ptr<Expr> target, decltype(args_) args)
       : target_(std::move(target)), args_(std::move(args)), n_rets_(n_rets) {}
   Expr &target() { return *target_; }
+  std::unique_ptr<Expr> &target_ptr() { return target_; }
   decltype(args_) &args() { return args_; }
   uint64_t n_rets() { return n_rets_; }
   std::string to_string(size_t depth = 0) override;
@@ -345,6 +357,7 @@ public:
       : name_(name), body_(std::move(body)) {}
   std::string name() { return name_; }
   Stmt &body() { return *body_; }
+  std::unique_ptr<Stmt> &body_ptr() { return body_; }
   std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };

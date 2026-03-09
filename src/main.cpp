@@ -13,6 +13,7 @@
 #include "ast/ast.hpp"
 #include "ast/printer.hpp"
 #include "exceptions.hpp"
+#include "ir/constant_folder.hpp"
 #include "ir/ir.hpp"
 #include "ir/translator.hpp"
 #include "lexer.hpp"
@@ -84,9 +85,12 @@ void run_java_interpreter(std::string script_path, std::string ir_file) {
 /**
  * Executes complete compilation steps.
  */
+// void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
+//          std::ostream &parse_out, std::ostream &type_out, std::ostream
+//          &ir_out, const bool is_eta, const bool debug) {
 void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
          std::ostream &parse_out, std::ostream &type_out, std::ostream &ir_out,
-         const bool is_eta, const bool debug) {
+         const bool is_eta, const bool debug, const bool disable_opt) {
 
   /* This is stupid, but we need this lexer-only block so that test-harness
    * passes */
@@ -130,10 +134,25 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
 
     type_out << "Valid Eta Program";
 
-    if (ast_root) { //TODO: enabling translator fails test harnesses for PA2 and PA3.
+    if (ast_root) {
       eta::ir::IRTranslator ir_translator(checker.context());
-      std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.translate(*ast_root);
-      ir_out << unit->to_string() << std::endl;
+      std::unique_ptr<eta::ir::CompUnit> unit
+          = ir_translator.translate(*ast_root);
+      // 2. if optimizations are not disabled, we do the IR folding
+      // HERE THE IR TREE ALREADY EXISTS!! unit IS THE COMPLETE IR tree and the
+      // folder just WALKS THROUGH THAT TREE AND SWAPS SOME NODES!!!
+      if (!disable_opt) {
+        eta::ir::ConstantFolder
+            folder; /// we just create an instane of ConstantFolder as declaread
+                    /// in constant_folder.hpp
+        unit->accept(folder); // unit is the unique_ptr<CompUnit> the IR
+                              // translator has produced.
+        // unit->accept(folder) means we are doing folder.visit(comp unit)
+        // meaning run the constant folder compunit visit method
+        // (ConstnatFolder::visit(CompUnit &node)) and then we start the whole
+        // shit
+      }
+      ir_out << unit->to_string() << std::endl; // 3, print the IR
     }
 
     return;
@@ -221,7 +240,8 @@ int main(int argc, char **argv) {
   bool irgen = false;
   app.add_flag("--irgen", irgen,
                "Generates an intermediate representation of the source file.");
-
+  bool disable_opt = false;
+  app.add_flag("-O", disable_opt, "Disable optimizations.");
   bool debug = false;
   app.add_flag("--debug", debug, "Set lexer and parser debug mode to true");
 
@@ -302,7 +322,9 @@ int main(int argc, char **argv) {
     std::ostream &type_out = typecheck_flag ? type_ofs : devnull;
     std::ostream &ir_out = (irgen || irrun) ? ir_ofs : devnull;
 
-    run(id, ifs, lex_out, parse_out, type_out, ir_out, is_eta, debug);
+    // run(id, ifs, lex_out, parse_out, type_out, ir_out, is_eta, debug);
+    run(id, ifs, lex_out, parse_out, type_out, ir_out, is_eta, debug,
+        disable_opt);
 
     if (irrun) {
       ir_out.flush();

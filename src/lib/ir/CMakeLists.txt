@@ -1,4 +1,4 @@
-add_library(ir ir.cpp translator.cpp)
+add_library(ir ir.cpp translator.cpp constant_folder.cpp)
 target_include_directories(ir PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
 target_link_libraries(ir PUBLIC ast frontend-utils)

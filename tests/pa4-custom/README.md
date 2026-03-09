@@ -2,18 +2,19 @@
 ## Regular Programs
 
 ##### Failing
-./etac --irrun --irgen ../tests/pa4-custom/merge-sort.eta
 ./etac --irrun --irgen ../tests/pa4-custom/multireturn.eta
 
-
-
 ##### Passing
-./etac --irrun --irgen ../tests/pa4-custom/globals.eta && 
-./etac --irrun --irgen ../tests/pa4-custom/short-circuit.eta &&
-./etac --irrun --irgen ../tests/pa4-custom/arrays-simple.eta &&
-./etac --irrun --irgen ../tests/pa4-custom/booleans.eta &&
-./etac --irrun --irgen ../tests/pa4-custom/arrays.eta &&
- ./etac --irrun --irgen ../tests/pa4-custom/merge-sort.eta
+./etac --irrun --irgen ../tests/pa4-custom/globals.eta \
+../tests/pa4-custom/short-circuit.eta \
+../tests/pa4-custom/arrays-simple.eta \
+../tests/pa4-custom/booleans.eta \
+../tests/pa4-custom/arrays.eta \
+../tests/pa4-custom/merge-sort.eta \
+../tests/pa4-custom/ack.eta \
+../tests/pa4-custom/ex01.eta \
+../tests/pa4-custom/primes.eta \
+../tests/pa4-custom/arrays/string-literal-array-literal.eta
 
 ## User-Input Programs
 
