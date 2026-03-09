@@ -639,7 +639,7 @@ void IRTranslator::visit(ast::Assignment &node) {
           node.lhs()[j]->accept(*this);
           stmts.emplace_back(std::make_unique<Move>(
               Node::take_as<Expr>(result),
-              make_tempvar(tempvar_idx - ft->num_returns())));
+              make_tempvar(tempvar_idx - ft->num_returns() + j)));
         }
         break; // if we're destructuring a function call, it must be the only
                // rvalue
