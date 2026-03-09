@@ -15,11 +15,13 @@
 #include "exceptions.hpp"
 #include "ir/ir.hpp"
 #include "ir/translator.hpp"
+#include "ir/constant_folder.hpp"
 #include "lexer.hpp"
 #include "libcache.hpp"
 #include "nullstream.hpp"
 #include "parser.tab.hpp"
 #include "typechecker.hpp"
+
 
 namespace ExitCode {
 constexpr int Success = 0;
@@ -84,9 +86,12 @@ void run_java_interpreter(std::string script_path, std::string ir_file) {
 /**
  * Executes complete compilation steps.
  */
+// void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
+//          std::ostream &parse_out, std::ostream &type_out, std::ostream &ir_out,
+//          const bool is_eta, const bool debug) {
 void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
          std::ostream &parse_out, std::ostream &type_out, std::ostream &ir_out,
-         const bool is_eta, const bool debug) {
+         const bool is_eta, const bool debug, const bool disable_opt) {
 
   /* This is stupid, but we need this lexer-only block so that test-harness
    * passes */
@@ -136,6 +141,10 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       eta::ir::IRTranslator ir_translator(checker.context(), file_id);
       ast_root->accept(ir_translator);
       std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.root();
+      if (!disable_opt) {
+          eta::ir::ConstantFolder folder;
+          unit->accept(folder);
+      }
       ir_out << unit->to_string() << std::endl;
       
       // eta::ir::IRTranslator ir_translator(ast_root.get(), checker.context(),
@@ -231,7 +240,8 @@ int main(int argc, char **argv) {
   bool irgen = false;
   app.add_flag("--irgen", irgen,
                "Generates an intermediate representation of the source file.");
-
+  bool disable_opt = false;
+  app.add_flag("-O", disable_opt, "Disable optimizations.");
   bool debug = false;
   app.add_flag("--debug", debug, "Set lexer and parser debug mode to true");
 
@@ -312,7 +322,8 @@ int main(int argc, char **argv) {
     std::ostream &type_out = typecheck_flag ? type_ofs : devnull;
     std::ostream &ir_out = (irgen || irrun) ? ir_ofs : devnull;
 
-    run(id, ifs, lex_out, parse_out, type_out, ir_out, is_eta, debug);
+    // run(id, ifs, lex_out, parse_out, type_out, ir_out, is_eta, debug);
+    run(id, ifs, lex_out, parse_out, type_out, ir_out, is_eta, debug, disable_opt);
 
     if (irrun) {
       ir_out.flush();

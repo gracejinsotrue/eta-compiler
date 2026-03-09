@@ -1,0 +1,9 @@
+use io
+use conv
+
+main(args: int[][]) {
+    x: int = 2 + 3
+    //println(unparseInt(x))
+    //folded should be (CONST 5)
+    //unfolded should be (ADD(CONST 2) (CONST 3))
+}

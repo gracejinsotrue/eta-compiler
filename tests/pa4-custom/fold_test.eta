@@ -1,0 +1,24 @@
+use io
+use conv
+
+main(args: int[][]) {
+    a: int = 3 + 5
+    b: int = 10 * 2 + 1
+    c: int = 100 - 30
+    d: int = 20 / 4
+    e: int = 17 % 5
+
+    f: bool = 3 < 5
+    g: bool = 10 == 10
+    h: bool = 7 != 7
+
+    // should fold bottom-up
+    i: int = (2 + 3) * (4 + 6)
+
+    //should fold the constant part but leave the variable part
+    j: int = a + (2 * 3)
+
+    println(unparseInt(a))
+    println(unparseInt(b))
+    println(unparseInt(i))
+}
