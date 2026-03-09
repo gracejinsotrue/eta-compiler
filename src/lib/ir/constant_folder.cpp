@@ -15,9 +15,13 @@ void ConstantFolder::fold_child(std::unique_ptr<Expr> &child) {
 // EXPRESSION NODES
 // do nothing for these. temp and name cannot be simplified so we dgaf
 void ConstantFolder::visit(Const &node) {} 
+
+//(TEMP _x) do nothing
 void ConstantFolder::visit(Temp &node) {}
+//(NAME _ok)
 void ConstantFolder::visit(Name &node) {}
 //MEM(ADD(CONST 6, CONST 7)) 
+// we get MEM(CONST 13)
 //can't fold memory itself, but the inner address may be foldable
 // so just fold the inner address 
 void ConstantFolder::visit(Mem &node) { 
@@ -25,6 +29,8 @@ void ConstantFolder::visit(Mem &node) {
 }
 
 //i am in hell
+//binop is just operation with 2 inputs and there are like, 19 different operators
+// get two numbers, do operation, store result
 void ConstantFolder::visit(BinOp &node) {
 // fold the children
 // for example:
@@ -37,16 +43,109 @@ void ConstantFolder::visit(BinOp &node) {
   auto *lc = dynamic_cast<Const *>(&node.left());
   auto *rc = dynamic_cast<Const *>(&node.right());
   if (!lc || !rc)
-    return;
+    return; 
+// return without setting replacement_ b/c we could not fold the node
 
-  
+  uint64_t l = lc->value();
+  uint64_t r = rc->value();
+  uint64_t result;
+
+  switch (node.op_type()) {
+
+    //straightforward 
+  case OpType::ADD:
+    result = l + r;
+    break;
+  case OpType::SUB:
+    result = l - r;
+    break;
+  case OpType::MUL:
+    result = l * r;
+    break;
+  case OpType::HMUL: {
+    //2^32 *>> 2^32 = 1 because 2^32 * 2^32 = 2^64 and high 64 bit of 2^64 is just 1
+    // In addition, the “high multiplication” operator *>> returns the high 64 bits of
+    //the 128-bit product of its operands. 
+    //https://gcc.gnu.org/onlinedocs/gcc-12.1.0/gcc/_005f_005fint128.html
+    //__int128 is a gcc extension that gives 128 bit signed integer
+
+    //cast the left that is uint64_t to int64_t because eta integer is signed
+    __int128 sl = static_cast<__int128>(static_cast<int64_t>(l));
+
+    //same shit
+    __int128 sr = static_cast<__int128>(static_cast<int64_t>(r));
+
+    //sl*sr is to multiply l and r which are now 128 bit, and gives 128 bit result
+    //then cast to __uint128 (we need to fill the shifted spaces with 0), shift right by 64 bits to throw away low 64 bits
+    //then we yoink low 64 bits
+    result = static_cast<uint64_t>(static_cast<__uint128_t>(sl * sr) >> 64);
+    break;
+  }
+  case OpType::DIV: // i think i shouldnt fold these because we shoudl leavei t to runtime to catch
+    if (r == 0) return; // don't fold division by zero
+    result = static_cast<uint64_t>(static_cast<int64_t>(l) / static_cast<int64_t>(r));
+    break;
+  case OpType::MOD:
+    if (r == 0) return; // don't fold mod by zero
+    //eta integers are signed so we gotta static cast it 
+    // and then cast the result back to unsigned 64
+    result = static_cast<uint64_t>(static_cast<int64_t>(l) % static_cast<int64_t>(r));
+    break;
+  case OpType::AND:
+    result = l & r;
+    break;
+  case OpType::OR:
+    result = l | r;
+    break;
+  case OpType::XOR:
+    result = l ^ r;
+    break;
+  case OpType::LSHIFT: 
+    result = l << r;
+    break;
+  case OpType::RSHIFT:
+    result = l >> r;
+    break;
+    //arithmetic rightshift says to preserve sign
+    // therefore first cast to signed int so >> will fill with sign bit unstead of 0
+  case OpType::ARSHIFT:
+    result = static_cast<uint64_t>(static_cast<int64_t>(l) >> r);
+    break;
+  case OpType::EQ:
+    result = (l == r) ? 1 : 0;
+    break;
+  case OpType::NEQ: // what the hell is not equals
+    result = (l != r) ? 1 : 0;
+    break;
+  case OpType::LT: // cast to sign so we can compare sign no problem
+    result = (static_cast<int64_t>(l) < static_cast<int64_t>(r)) ? 1 : 0;
+    break;
+  case OpType::ULT: // what the hell is unsigned less than
+  // i guess we dont need to cast and just do ts
+    result = (l < r) ? 1 : 0;
+    break;
+  case OpType::GT:
+    result = (static_cast<int64_t>(l) > static_cast<int64_t>(r)) ? 1 : 0;
+    break;
+  case OpType::LEQ:
+    result = (static_cast<int64_t>(l) <= static_cast<int64_t>(r)) ? 1 : 0;
+    break;
+  case OpType::GEQ:
+    result = (static_cast<int64_t>(l) >= static_cast<int64_t>(r)) ? 1 : 0;
+    break;
+  default:
+    return;
+  }
+  // and then make new Const IR node holding our finalized result
 
   replacement_ = Const::make(result);
 }
 
-// dont do ts 
+
+//a statement folowed by expression dont do ts
 void ConstantFolder::visit(ESeq &node) {} //ts has side effects 
-void ConstantFolder::visit(ECall &node) {} //ecall is just function call and cant be computed
+//function call as expression and we cannot fold
+void ConstantFolder::visit(ECall &node) {} 
 
 // STATEMENT NODES 
 
@@ -56,7 +155,9 @@ void ConstantFolder::visit(Move &node) {
   fold_child(node.source_ptr());
 }
 
-//
+// conditional branch andthe inside lt might be foldable
+//(CJUMP (LT (CONST 3) (CONST 5)) _ltrue _lfalse)
+//-> (CJUMP (CONST 1) _ltrue _lfalse)
 void ConstantFolder::visit(CJump &node) {
   fold_child(node.test_ptr()); 
 }
@@ -65,16 +166,20 @@ void ConstantFolder::visit(Jump &node) {} //just goes to label name
 void ConstantFolder::visit(Label &node) {} // just a marker in the code
 void ConstantFolder::visit(Return &node) {} // return in ir.hpp has no children
 
-// just go through each sequence of satetement
+// list of statements
+// just go through each sequence of satetement. not foldable
+// so we walk through each statement so we can reach the inner expression
 void ConstantFolder::visit(SSeq &node) {
   for (auto &stmt : node.stmts()) {
     stmt->accept(*this);
   }
 }
-
+//argument inside a statement function call may be foldable
+// (CALL_STMT 0 (NAME _ok) (ADD (CONST 2) (CONST 3)))
+// -> (CALL_STMT 0 (NAME _ok) (CONST 5))
 void ConstantFolder::visit(SCall &node) {
-  fold_child(node.target_ptr());
-  for (auto &arg : node.args()) {
+  fold_child(node.target_ptr()); //target is function being aclled, e.g. (NAME _ok)
+  for (auto &arg : node.args()) { // for each argument we wanna fold each ARGUMENT BECAUSE THAT IS FOLDABLE
     fold_child(arg);
   }
 }
@@ -88,10 +193,9 @@ void ConstantFolder::visit(FuncDecl &node) {
 void ConstantFolder::visit(Data &node) {}
 
 void ConstantFolder::visit(CompUnit &node) {
-  for (auto &[_, func] : node.functions()) { // for every entry in the program map
-    // do shit
-    // go through every function in the program and const fold it
-    func->accept(*this);
+  for (auto &[_, func] : node.functions()) { 
+    // func is just reference to unique_ptr<FuncDecl>
+    func->accept(*this);// just visit the expression inside each statement
   }
 }
 

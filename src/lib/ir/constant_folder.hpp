@@ -7,7 +7,7 @@
 
 namespace eta::ir {
 
-class ConstantFolder : public Visitor {
+class ConstantFolder : public Visitor { // we make class constantfolder here
 private:
   // make visitor class. then,
   // after visiting an Expr, if it folded to something simpler,

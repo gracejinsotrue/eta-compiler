@@ -139,13 +139,15 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
 
     if (ast_root) {
       eta::ir::IRTranslator ir_translator(checker.context(), file_id);
-      ast_root->accept(ir_translator);
-      std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.root();
+      ast_root->accept(ir_translator); //1. buold the ir
+      std::unique_ptr<eta::ir::CompUnit> unit = ir_translator.root(); 
+      // 2. if optimizations are not disabled, we do the IR folding
       if (!disable_opt) {
-          eta::ir::ConstantFolder folder;
+          eta::ir::ConstantFolder folder; /// we just create an instane of ConstantFolder as declaread in constant_folder.hpp
           unit->accept(folder);
       }
-      ir_out << unit->to_string() << std::endl;
+      ir_out << unit->to_string() << std::endl; // 3, print the IR
+      // tis is the printing method
       
       // eta::ir::IRTranslator ir_translator(ast_root.get(), checker.context(),
       //                                     file_id);
