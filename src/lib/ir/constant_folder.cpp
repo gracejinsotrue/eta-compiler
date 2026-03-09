@@ -39,7 +39,7 @@ void ConstantFolder::visit(BinOp &node) {
   if (!lc || !rc)
     return;
 
-  }
+  
 
   replacement_ = Const::make(result);
 }
