@@ -128,7 +128,7 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       ast_printer.print_to(parse_out, *ast_root);
       checker.check(*ast_root);
     } else if (interface_root) {
-      ast_printer.print_to(parse_out, *ast_root);
+      ast_printer.print_to(parse_out, *interface_root);
       checker.check(*interface_root);
     }
 
