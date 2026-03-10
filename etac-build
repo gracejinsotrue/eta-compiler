@@ -2,16 +2,11 @@
 
 # Creates a separate build for ethscript testing purpose.
 # Only run in Docker.
+export CC=/usr/bin/gcc-13
+export CXX=/usr/bin/g++-13
 
 chmod +x ./cmake-init
 rm -rf test-build
-if [ -x /opt/homebrew/opt/flex/bin/flex ] && [ -f /opt/homebrew/opt/flex/include/FlexLexer.h ]; then
-  cmake -B test-build \
-    -DFLEX_EXECUTABLE=/opt/homebrew/opt/flex/bin/flex \
-    -DFLEX_INCLUDE_DIR=/opt/homebrew/opt/flex/include
-else
-    export CC=/usr/bin/gcc-13
-    export CXX=/usr/bin/g++-13
-    cmake --build test-build -j 4
-fi
+cmake -B test-build
+cmake --build test-build -j 4
 mv test-build/etac etac
