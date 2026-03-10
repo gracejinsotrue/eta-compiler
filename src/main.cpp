@@ -172,6 +172,10 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
     type_out << loc.start.line << ":" << loc.start.column
              << " error: " << e.get_msg() << std::endl;
     std::cerr << e.what() << std::endl;
+  } catch (const std::runtime_error &e) {
+    std::cerr << e.what() << std::endl;
+  } catch (int) {
+    // parser.parse() returned non-zero; error already reported
   }
 }
 

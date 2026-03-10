@@ -773,7 +773,9 @@ void IRTranslator::visit(ast::FunctionDef &node) {
   stmts.emplace_back(Node::take_as<SSeq>(result));
 
   // insert an implicit Return if there's not already one there
-  if (!dynamic_cast<ast::Return *>(node.body().body().back().get())) {
+  auto &body_stmts = node.body().body();
+  if (body_stmts.empty()
+      || !dynamic_cast<ast::Return *>(body_stmts.back().get())) {
     stmts.emplace_back(std::make_unique<Return>());
   }
 
