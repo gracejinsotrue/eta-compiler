@@ -45,6 +45,15 @@ etac ("Test --irgen") "-libpath $(testpath) --irgen" {
     #primes.eta;
     #sqrt_finder.eta;
     #sudoku-solver.eta;
+    short-circuit.eta;
+    arrays-simple.eta;
+    booleans.eta;
+    arrays.eta;
+    merge-sort.eta;
+    ack.eta;
+    ex01.eta;
+    primes.eta;
+    #arrays/string-literal-array-literal.eta
 }
 
 etac ("Test --irgen -O") "-libpath $(testpath) --irgen -O" {

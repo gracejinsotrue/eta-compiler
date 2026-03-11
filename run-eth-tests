@@ -1,0 +1,20 @@
+#!/bin/bash
+
+tests=("./tests/pa1" "./tests/pa2" "../shared/tests/pa2_ta" "./tests/pa3" "../shared/tests/pa3-custom"  "../shared/tests/pa4-custom")
+failed=()
+
+for TEST in "${tests[@]}"; do
+    echo "running tests under $TEST"
+    if ! eth -ec -compilerpath ../shared -testpath $TEST $TEST/ethScript; then
+        failed+=("$TEST")
+    fi
+done
+
+if [ ${#failed[@]} -gt 0 ]; then
+    echo ""
+    echo "FAILED test suites:"
+    for f in "${failed[@]}"; do
+        echo "  - $f"
+    done
+    exit 1
+fi
