@@ -36,4 +36,3 @@ target_include_directories(analyzers PUBLIC
 )
 
 target_link_libraries(analyzers PUBLIC ast semantics frontend-utils)
-

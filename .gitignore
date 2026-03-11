@@ -40,3 +40,6 @@ make_tests_p1.py
 *.results
 pa4_student
 out
+*.tmp
+/tmp
+/eth*

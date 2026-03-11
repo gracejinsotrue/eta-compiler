@@ -15,6 +15,7 @@
 #include "exceptions.hpp"
 #include "ir/constant_folder.hpp"
 #include "ir/ir.hpp"
+#include "ir/ir_reorder.hpp"
 #include "ir/translator.hpp"
 #include "lexer.hpp"
 #include "libcache.hpp"
@@ -128,7 +129,7 @@ int run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       ast_printer.print_to(parse_out, *ast_root);
       checker.check(*ast_root);
     } else if (interface_root) {
-      ast_printer.print_to(parse_out, *ast_root);
+      ast_printer.print_to(parse_out, *interface_root);
       checker.check(*interface_root);
     }
 
@@ -138,16 +139,19 @@ int run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       eta::ir::IRTranslator ir_translator(checker.context());
       std::unique_ptr<eta::ir::CompUnit> unit
           = ir_translator.translate(*ast_root);
-      // 2. if optimizations are not disabled, we do the IR folding
-      // HERE THE IR TREE ALREADY EXISTS!! unit IS THE COMPLETE IR tree and the
-      // folder just WALKS THROUGH THAT TREE AND SWAPS SOME NODES!!!
-      if (!disable_opt) {
-        eta::ir::ConstantFolder
-            folder; /// we just create an instane of ConstantFolder as declaread
 
-        folder.fold(*unit); // now j call the fold method
+      // Canonicalize control-flow layout before any optional optimization so
+      // emitted IR is in canonical block order expected by the PA4 checker.
+      eta::ir::IRReorderer reorderer;
+      reorderer.reorder(*unit);
+
+      // If optimizations are enabled, fold constants after reordering so newly
+      // introduced expressions (e.g. condition negations) are also folded.
+      if (!disable_opt) {
+        eta::ir::ConstantFolder folder;
+        folder.fold(*unit);
       }
-      ir_out << unit->to_string() << std::endl; // 3, print the IR
+      ir_out << unit->to_string() << std::endl;
     }
 
     return 0;
