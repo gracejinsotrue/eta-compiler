@@ -49,7 +49,7 @@ void encode_type_to(const IType *type,   std::ostringstream& out) {
 }
 
 // Mangle a function's name according to the Eta ABI spec
-[[nodiscard]] std::string mangle_fname(ast::Id &id, Function *ft) {
+[[nodiscard]] std::string mangle_fname(ast::Id &id, const Function *ft) {
   std::ostringstream name;
   name << "_I";
   for (const char c : id.name()) {
@@ -58,11 +58,9 @@ void encode_type_to(const IType *type,   std::ostringstream& out) {
   }
 
   name << "_";
-  // we assume that the IR translator will only ever run after the typechecker
-  // has already been run
 
   const IType* ret_type = ft->return_type();
-  const Tuple* ret_tuple = dynamic_cast<const Tuple*>(ret_type);
+  const Tuple* ret_tuple = dynamic_cast<const Tuple*>(ret_type); //nullptr if fails
 
   if (ret_tuple && ret_tuple->element_types()->empty()) {
     name << "p";
@@ -790,9 +788,10 @@ void IRTranslator::visit(ast::FunctionDef &node) {
   node.body().accept(*this); // always a Block
 
   // generate preamble for arguments
-  for (size_t i = 0; i < node.params().size(); i++) {
+  auto& params = node.params();
+  for (size_t i = 0; i < params.size(); i++) {
     stmts.emplace_back(std::make_unique<Move>(
-        std::make_unique<Temp>(mangle_idname(node.params()[i]->id().name())),
+        std::make_unique<Temp>(mangle_idname(params[i]->id().name())),
         std::make_unique<Temp>(std::format("_ARG{}", i + 1))));
   }
 
