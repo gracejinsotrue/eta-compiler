@@ -42,3 +42,4 @@ pa4_student
 out
 *.tmp
 /tmp
+/eth*
