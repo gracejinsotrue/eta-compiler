@@ -410,10 +410,6 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
     return;
   }
   case ast::BinOp::AND: {
-    // TODO: this should be optimized to short circuit iirc
-    // result = BinOp::make(OpType::AND, Node::take_as<Expr>(le),
-    //                      Node::take_as<Expr>(re));
-
     // Short-circuit: e1 & e2
     // MOVE(t, 0); CJUMP(e1, l1, lf); LABEL(l1); CJUMP(e2, l2, lf);
     // LABEL(l2); MOVE(t, 1); LABEL(lf); result = TEMP(t)

@@ -1,0 +1,5 @@
+AND: both positive
+OR: at least one positive
+NOT: -5 is not positive
+nested: complex bool ok
+while loop ran to i=5

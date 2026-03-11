@@ -1,0 +1,6 @@
+length: 5
+a[2]: 3
+a[2] after assign: 99
+concat length: 7
+c[5]: 10
+d[1]: 200

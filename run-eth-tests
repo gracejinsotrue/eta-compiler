@@ -1,7 +1,14 @@
 #!/bin/bash
 
-tests=("./tests/pa1" "./tests/pa2" "../shared/tests/pa2_ta" "./tests/pa3" "../shared/tests/pa3-custom"  "../shared/tests/pa4-custom")
-failed=()
+tests=(
+    "./tests/pa1"
+    "./tests/pa2" 
+    "./tests/pa3" 
+    "./tests/pa4"
+    "../shared/tests/pa2_ta" 
+    "../shared/tests/pa3-custom"  
+    "../shared/tests/pa4-custom"
+)
 
 for TEST in "${tests[@]}"; do
     echo "running tests under $TEST"

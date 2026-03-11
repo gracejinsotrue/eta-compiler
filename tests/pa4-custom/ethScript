@@ -53,7 +53,7 @@ etac ("Test --irgen") "-libpath $(testpath) --irgen" {
     ack.eta;
     ex01.eta;
     primes.eta;
-    #arrays/string-literal-array-literal.eta
+    string-literal-array-literal.eta;
 }
 
 etac ("Test --irgen -O") "-libpath $(testpath) --irgen -O" {
