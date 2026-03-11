@@ -436,9 +436,6 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
     return;
   }
   case ast::BinOp::OR: {
-    // TODO: this should be optimized to short circuit iirc
-    // result = BinOp::make(OpType::OR, Node::take_as<Expr>(le),
-    //                      Node::take_as<Expr>(re));
 
     // Short-circuit: e1 | e2
     // MOVE(t, 1); CJUMP(e1, lt, l1); LABEL(l1); CJUMP(e2, lt, l2);
@@ -555,27 +552,32 @@ void IRTranslator::visit(ast::SubscriptExpr &node) {
   node.arr().accept(*this);
   std::unique_ptr<Expr> base = resolve_expr();
   stmts.emplace_back(std::make_unique<Move>(make_tempvar(), std::move(base)));
+  const size_t base_id = tempvar_idx - 1;
+
   node.index().accept(*this);
-  stmts.emplace_back(
-      std::make_unique<Move>(make_tempvar(), Node::take_as<Expr>(result)));
+  std::unique_ptr<Expr> idx = resolve_expr();
+  stmts.emplace_back(std::make_unique<Move>(make_tempvar(), std::move(idx)));
+  const size_t index_id = tempvar_idx - 1;
+
   stmts.emplace_back(std::make_unique<Move>(
       make_tempvar(),
       std::make_unique<Mem>(std::make_unique<BinOp>(
-          OpType::SUB, make_tempvar(tempvar_idx - 2), Const::make(8)))));
+          OpType::SUB, make_tempvar(base_id), Const::make(8)))));
+  const size_t len_id = tempvar_idx - 1;
 
   auto lok = make_unique_label();
   auto lerr = make_unique_label();
   stmts.emplace_back(std::make_unique<CJump>(
-      std::make_unique<BinOp>(OpType::ULT, make_tempvar(tempvar_idx - 2),
-                              make_tempvar(tempvar_idx - 1)),
+      std::make_unique<BinOp>(OpType::ULT, make_tempvar(index_id),
+                              make_tempvar(len_id)),
       lok->name(), lerr->name()));
   stmts.emplace_back(std::move(lerr));
   stmts.emplace_back(SCall::make(0, Name::make("_eta_out_of_bounds"), {}));
   stmts.emplace_back(std::move(lok));
   lval_expr = Mem::make(BinOp::make(
       OpType::ADD,
-      BinOp::make(OpType::MUL, make_tempvar(tempvar_idx - 2), Const::make(8)),
-      make_tempvar(tempvar_idx - 3)));
+      BinOp::make(OpType::MUL, make_tempvar(index_id), Const::make(8)),
+      make_tempvar(base_id)));
   result = pop_seq();
 };
 

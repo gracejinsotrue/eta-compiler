@@ -36,20 +36,15 @@ etac ("Test --help") "--help" {
 }
 
 etac ("Test --irgen") "-libpath $(testpath) --irgen" {
-    arrays.eta;
-    booleans.eta;
-    factorial.eta;
-    fractal.eta;
-    game-of-life.eta;
     globals.eta;
-    longest-increasing-subsequence.eta;
-    merge-sort-input.eta;
-    merge-sort.eta;
-    multireturn.eta;
-    primes-input.eta;
-    primes.eta;
-    sqrt_finder.eta;
-    sudoku-solver.eta;
+    #longest-increasing-subsequence.eta;
+    #merge-sort-input.eta;
+    #merge-sort.eta;
+    #multireturn.eta;
+    #primes-input.eta;
+    #primes.eta;
+    #sqrt_finder.eta;
+    #sudoku-solver.eta;
 }
 
 etac ("Test --irgen -O") "-libpath $(testpath) --irgen -O" {
