@@ -81,6 +81,10 @@ std::string FuncDecl::to_string(size_t depth) {
 
 std::string Return::to_string(size_t depth) { return ADD_DEPTH("(RETURN)"); }
 
+std::string Return2::to_string(size_t depth) { return ADD_DEPTH(
+  std::format( "(RETURN {})", join(exprs(), " "))); 
+}
+
 std::string SSeq::to_string(size_t depth) {
   return ADD_DEPTH(std::format(
       "(SEQ {})", stmts_.empty() ? "" : "\n" + join(stmts_, "\n", depth + 1)));

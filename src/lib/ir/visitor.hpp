@@ -15,6 +15,7 @@ class CJump;
 class Jump;
 class Label;
 class Return;
+class Return2;
 class SSeq;
 class SCall;
 class FuncDecl;
@@ -37,6 +38,7 @@ public:
   virtual void visit(Jump &node) = 0;
   virtual void visit(Label &node) = 0;
   virtual void visit(Return &node) = 0;
+  virtual void visit(Return2 &node) = 0;
   virtual void visit(SSeq &node) = 0;
   virtual void visit(SCall &node) = 0;
   virtual void visit(FuncDecl &node) = 0;

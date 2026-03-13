@@ -171,7 +171,7 @@ public:
       : op_(op), operand_(std::move(operand)) {}
 
   UnOp op() { return op_; }
-  Expr &operand() { return *operand_; }
+  Expr &operand() const { return *operand_; }
   WITH_ACCEPT()
 };
 

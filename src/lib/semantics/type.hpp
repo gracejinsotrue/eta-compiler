@@ -108,6 +108,7 @@ public:
 };
 
 class Function : public IType {
+  // Why param ::= vector, return ::= tuple | IType?
   std::vector<std::unique_ptr<IType>> param_types_;
   std::unique_ptr<IType> return_type_;
 

@@ -16,7 +16,7 @@
 #include "ir/constant_folder.hpp"
 #include "ir/ir.hpp"
 #include "ir/ir_reorder.hpp"
-#include "ir/translator.hpp"
+#include "ir/translator2.hpp"
 #include "lexer.hpp"
 #include "libcache.hpp"
 #include "nullstream.hpp"

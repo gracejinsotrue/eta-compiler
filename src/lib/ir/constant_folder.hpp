@@ -37,6 +37,7 @@ public:
   void visit(Jump &node) override;   // no op. target is always just a name
   void visit(Label &node) override;  // no op
   void visit(Return &node) override; // no op
+  void visit(Return2 &node) override; // no op
   void visit(SSeq &node) override;
   void visit(SCall &node) override;
 

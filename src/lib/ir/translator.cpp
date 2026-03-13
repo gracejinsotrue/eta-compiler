@@ -30,61 +30,6 @@ std::string mangle_glob_var(std::string name){
 
 std::string mangle_idname(std::string name) { return std::format("_{}", name); }
 
-// Encode a single type according to the Eta ABI spec
-void encode_type_to(const IType *type,   std::ostringstream& out) {
-  if (dynamic_cast<const Int *>(type)) {
-    out << "i";
-  } else if (dynamic_cast<const Bool *>(type)) {
-    out << "b";
-  } else if (const Array *a = dynamic_cast<const Array *>(type)) {
-    out << "a";
-    encode_type_to(a->element_type(), out);
-  } else if (const Tuple *t = dynamic_cast<const Tuple *>(type)) {
-    out << "t";
-    out << t->element_types()->size();
-    for (const auto &ele_t : *t->element_types()) {
-      encode_type_to(ele_t.get(), out);
-    }
-  }
-}
-
-// Mangle a function's name according to the Eta ABI spec
-[[nodiscard]] std::string mangle_fname(ast::Id &id, const Function *ft) {
-  std::ostringstream name;
-  name << "_I";
-  for (const char c : id.name()) {
-    if (c == '_') name << "__";
-    else name << c;
-  }
-
-  name << "_";
-
-  const IType* ret_type = ft->return_type();
-  const Tuple* ret_tuple = dynamic_cast<const Tuple*>(ret_type); //nullptr if fails
-
-  if (ret_tuple && ret_tuple->element_types()->empty()) {
-    name << "p";
-  } else {
-    encode_type_to(ret_type, name);
-  }
-
-  for (const auto &param : *ft->param_types()) {
-    encode_type_to(param.get(), name);
-  }
-
-  return name.str();
-
-  // [[assume(ft != nullptr)]];
-  // if (ft->return_type()->equals(*Tuple::make({}))) {
-  //   name << "p";
-  // } else {
-  //   name << encode_type(ft->return_type());
-  // }
-  // for (auto &param : *ft->param_types()) {
-  //   name << encode_type(param.get());
-  // }
-  // return name.str();
-}
 
 std::vector<std::unique_ptr<Stmt>> flatten_sseq(SSeq *seq) {
   std::vector<std::unique_ptr<Stmt>> flat;
@@ -127,6 +72,12 @@ void IRTranslator::maybe_gen_seq_tempvar() {
     stmts.emplace_back(Node::take_as<SSeq>(result));
     result = make_tempvar(tempvar_idx - 1);
   }
+
+  // seq
+    // seq1 
+      // statements...
+    // seq2
+      
 }
 
 std::unique_ptr<SSeq> IRTranslator::transform_condition(ast::Expr &cond,
@@ -190,10 +141,10 @@ void IRTranslator::visit_call(ast::FunctionCall &node) {
   size_t num_retvals = ft->num_returns();
   stmts.emplace_back(std::make_unique<SCall>(
       num_retvals,
-      std::make_unique<Name>(mangle_fname(
-          node.id(),
-          static_cast<Function *>(context->lookup(node.id().name())))),
-      std::move(args)));
+      std::make_unique<Name>(mangler_.mangle_function( node.id().name(), *context)),
+      std::move(args)
+    )
+  );
   for (size_t i = 0; i < num_retvals; i++) {
     stmts.emplace_back(std::make_unique<Move>(
         make_tempvar(), std::make_unique<Temp>(std::format("_RV{}", i + 1))));
@@ -268,10 +219,13 @@ void IRTranslator::visit(ast::Id &node) {
 };
 
 void IRTranslator::visit(ast::BinaryExpr &node) {
-  node.left().accept(*this);
-  std::unique_ptr<Expr> le = resolve_expr();
-  node.right().accept(*this);
-  std::unique_ptr<Expr> re = resolve_expr();
+  // S[{1}] = s1; e1
+  node.left().accept(*this); // s1 code written
+  std::unique_ptr<Expr> le = resolve_expr(); // t1 <- e1  code written
+
+   // S[{2}] = s2; e2
+  node.right().accept(*this); // s2 code written
+  std::unique_ptr<Expr> re = resolve_expr(); // e2 <- code written
 
   switch (node.op()) {
   case ast::BinOp::PLUS: {
@@ -715,7 +669,7 @@ void IRTranslator::visit(ast::Decl &node) {
   } else {
     // Produce TEMP(_x) — needed when Decl is an Assignment LHS
     node.id().accept(*this);
-    }
+  }
 }
 
 void IRTranslator::generate_sized_array_alloc(
@@ -783,15 +737,14 @@ void IRTranslator::generate_sized_array_alloc(
 }
 
 void IRTranslator::visit(ast::FunctionDef &node) {
-  Function *ft = static_cast<Function *>(context->lookup(node.id().name()));
-  std::string fname = mangle_fname(node.id(), ft);
+  std::string fname = mangler_.mangle_function(node.id().name(), *context);
   node.body().accept(*this); // always a Block
 
   // generate preamble for arguments
-  auto& params = node.params();
-  for (size_t i = 0; i < params.size(); i++) {
+  int n = node.params().size();
+  for (size_t i = 0; i < node.params().size(); i++) {
     stmts.emplace_back(std::make_unique<Move>(
-        std::make_unique<Temp>(mangle_idname(params[i]->id().name())),
+        std::make_unique<Temp>(mangle_idname(node.params()[i]->id().name())),
         std::make_unique<Temp>(std::format("_ARG{}", i + 1))));
   }
 

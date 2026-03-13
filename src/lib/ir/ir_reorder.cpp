@@ -286,6 +286,7 @@ void IRReorderer::visit(CJump&) {}
 void IRReorderer::visit(Jump&) {}
 void IRReorderer::visit(Label&) {}
 void IRReorderer::visit(Return&) {}
+void IRReorderer::visit(Return2&) {}
 void IRReorderer::visit(SSeq&) {}
 void IRReorderer::visit(SCall&) {}
 void IRReorderer::visit(Data&) {}

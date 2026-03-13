@@ -3,6 +3,7 @@
 
 #include "ast/visitor.hpp"
 #include "visitor.hpp"
+#include "ast/ast.hpp"
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -119,6 +120,7 @@ public:
   WITH_ACCEPT_IR()
 };
 
+
 // Binary operator types for BinOp nodes.
 enum class OpType {
   ADD,
@@ -141,6 +143,29 @@ enum class OpType {
   LEQ,
   GEQ
 };
+
+
+static inline OpType convert_op(ast::BinOp op){
+    using ast::BinOp;
+    switch (op) {
+        case BinOp::PLUS:     return OpType::ADD;
+        case BinOp::MINUS:    return OpType::SUB;
+        case BinOp::TIMES:    return OpType::MUL;
+        case BinOp::HIGH_MULT: return OpType::HMUL;
+        case BinOp::DIV:      return OpType::DIV;
+        case BinOp::MOD:      return OpType::MOD;
+        case BinOp::EQ:       return OpType::EQ;
+        case BinOp::NEQ:      return OpType::NEQ;
+        case BinOp::LT:       return OpType::LT;
+        case BinOp::LEQ:      return OpType::LEQ;
+        case BinOp::GEQ:      return OpType::GEQ;
+        case BinOp::GT:       return OpType::GT;
+        case BinOp::AND:      return OpType::AND;
+        case BinOp::OR:       return OpType::OR;
+        default:
+            throw std::runtime_error("Unidentified binary operation in IR generation. ");
+    }
+}
 
 // clang-format off
 static inline std::string optype_tostring(OpType op) {
@@ -208,8 +233,7 @@ public:
   WITH_ACCEPT_IR()
 };
 
-// A function call as an expression (returns a value). The target is typically
-// a Name node, and args are the function arguments.
+/** An intermediate representation for a function call CALL(e_target, e_1, ..., e_n) */
 class ECall : public Expr {
 private:
   std::unique_ptr<Expr> target_;
@@ -306,6 +330,17 @@ class Return : public Stmt {
 public:
   Return() {};
   std::string to_string(size_t depth = 0) override;
+  WITH_ACCEPT_IR()
+};
+
+class Return2 : public Stmt {
+private:
+  std::vector<std::unique_ptr<Expr>> exprs_;
+public:
+  Return2() {};
+  Return2(std::vector<std::unique_ptr<Expr>> exprs) : exprs_(std::move(exprs)) {};
+  std::string to_string(size_t depth = 0) override;
+   std::vector<std::unique_ptr<Expr>>& exprs() { return exprs_; };
   WITH_ACCEPT_IR()
 };
 

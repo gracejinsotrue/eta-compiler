@@ -66,6 +66,7 @@ public:
   void visit(Jump &node) override;
   void visit(Label &node) override;
   void visit(Return &node) override;
+  void visit(Return2 &node) override;
   void visit(SSeq &node) override;
   void visit(SCall &node) override;
 

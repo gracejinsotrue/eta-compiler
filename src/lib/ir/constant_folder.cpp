@@ -165,6 +165,12 @@ void ConstantFolder::visit(CJump &node) {
 void ConstantFolder::visit(Jump &node) {} //just goes to label name 
 void ConstantFolder::visit(Label &node) {} // just a marker in the code
 void ConstantFolder::visit(Return &node) {} // return in ir.hpp has no children
+void ConstantFolder::visit(Return2 &node) {
+  for(auto& e : node.exprs()){
+    fold_child(e);
+  }
+}
+
 
 // list of statements
 // just go through each sequence of satetement. not foldable
