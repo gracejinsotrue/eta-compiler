@@ -6,8 +6,9 @@ count: int = 0
 
 next(): int {
     count = count + 1
+    print("[")
     print(unparseInt(count))
-    print(" ")
+    print("]")
     return count
 }
 

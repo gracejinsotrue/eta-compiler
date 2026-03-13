@@ -17,8 +17,8 @@ main(args: int[][]) {
     // Print squares: 0 1 4 9 16
     i = 0
     while i < n {
+        if (i > 0) print(" ")
         print(unparseInt(a[i]))
-        print(" ")
         i = i + 1
     }
     println("")

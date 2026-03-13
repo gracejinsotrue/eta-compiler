@@ -43,3 +43,4 @@ out
 *.tmp
 /tmp
 /eth*
+ethScript.results

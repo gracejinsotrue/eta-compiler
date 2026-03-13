@@ -42,11 +42,13 @@ If unspecified, the default path is the root directory.
 ## Tests
 ### Executing Test Harness
 1. Inside Docker, go to the the eth directory (/home/student/eth)
-2. To run all Eth Test Harness tests AND custom tests at once, execute this command:
+2. To run the eth pa4 tests and our custom pa4-tests, execute the following commands
+-  ` eth -compilerpath ../shared -testpath ./tests/pa4 ./tests/pa4/ethScript `
+-  ` eth -compilerpath ../shared -testpath ../shared/tests/pa4-custom ../shared/tests/pa4-custom/ethScript `
+3. (Optional) To run all Eth Test Harness tests AND custom tests at once, execute this command:
 - `../shared/run-eth-tests`
 - Any ethScripts that failed at least one test will be reported at the end of the output.
-
-3. (Optional) How to run individual tests:
+4. (Optional) How to run individual tests:
     - `eth -compilerpath ../shared -testpath ./tests/pa1 ./tests/pa1/ethScript`
     - `eth -compilerpath ../shared -testpath ./tests/pa2 ./tests/pa2/ethScript`
     - `eth -compilerpath ../shared -testpath ./tests/pa3 ./tests/pa3/ethScript`

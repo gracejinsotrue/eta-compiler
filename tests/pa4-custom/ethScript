@@ -47,30 +47,32 @@ etac ("Test --irgen") "-libpath $(testpath) --irgen" {
     ex01.eta;
     primes.eta;
     string-literal-array-literal.eta;
-    # New black-box tests
-    #arith-basic.eta;
-    #arith-overflow.eta;
-    #short-circuit-sideeffect.eta;
-    #bool-ops.eta;
-    #comparisons.eta;
-    #strings-chars.eta;
-    #array-literals.eta;
-    #array-alloc.eta;
-    #array-concat.eta;
-    #array-3d.eta;
+
+    # Black-box tests
+    arith-basic.eta;
+    arith-overflow.eta;
+    short-circuit-sideeffect.eta;
+    bool-ops.eta;
+    comparisons.eta;
+    strings-chars.eta;
+    array-literals.eta;
+    array-alloc.eta;
+    array-concat.eta;
+    array-3d.eta;
     array-swap.eta;
-    #control-flow.eta;
-    #functions.eta;
-    #globals-extensive.eta;
-    #multireturn-extensive.eta;
-    #insertion-sort.eta;
-    #void-branches.eta;
-    #gcd-euclid.eta;
+    control-flow.eta;
+    functions.eta;
+    globals-extensive.eta;
+    multireturn-extensive.eta;
+    insertion-sort.eta;
+    void-branches.eta;
+    gcd-euclid.eta;
+
     # Glass-box tests
-    #eval-order.eta;
-    #edge-cases.eta;
-    #const-fold-verify.eta;
-    #interface-use.eta;
+    eval-order.eta;
+    edge-cases.eta;
+    const-fold-verify.eta;
+    interface-use.eta;
 }
 
 etac ("Test --irgen -O") "-libpath $(testpath) --irgen -O" {
