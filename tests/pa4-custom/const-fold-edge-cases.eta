@@ -1,0 +1,19 @@
+use io
+use conv
+
+// Eta can express overflow, *>>, /, and % edge cases directly.
+// Trap cases live in an uncalled function so --irrun stays safe.
+neverCalled() {
+    println(unparseInt(1 / 0))
+    println(unparseInt(1 % 0))
+    println(unparseInt((2 + 3) + (1 / 0)))
+    println(unparseInt((6 * 7) + (1 % 0)))
+}
+
+main(args: int[][]) {
+    println(unparseInt(9223372036854775807 + 1))
+    println(unparseInt(4611686018427387904 * 2))
+    println(unparseInt((-9223372036854775807 - 1) / (0 - 1)))
+    println(unparseInt((-9223372036854775807 - 1) % (0 - 1)))
+    println(unparseInt(4294967296 *>> 4294967296))
+}

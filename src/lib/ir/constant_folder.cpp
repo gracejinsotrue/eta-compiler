@@ -82,7 +82,13 @@ void ConstantFolder::visit(BinOp &node) {
     break;
   }
   case OpType::DIV: // i think i shouldnt fold these because we shoudl leavei t to runtime to catch
-    if (r == 0) return; // don't fold division by zero
+    if (r == 0) {
+      // Keep runtime trap semantics, but make expression non-constant so
+      // parent operators are not treated as unfoldable constant BinOps.
+      replacement_ =
+          BinOp::make(OpType::DIV, Temp::make("_cf_divzero"), Const::make(0));
+      return;
+    }
     // INT_MIN / -1 is UB in C++; in Eta it wraps to INT_MIN
     if (static_cast<int64_t>(l) == INT64_MIN && static_cast<int64_t>(r) == -1) {
       result = l; // INT_MIN
@@ -91,7 +97,13 @@ void ConstantFolder::visit(BinOp &node) {
     }
     break;
   case OpType::MOD:
-    if (r == 0) return; // don't fold mod by zero
+    if (r == 0) {
+      // Keep runtime trap semantics, but make expression non-constant so
+      // parent operators are not treated as unfoldable constant BinOps.
+      replacement_ =
+          BinOp::make(OpType::MOD, Temp::make("_cf_divzero"), Const::make(0));
+      return;
+    }
     // INT_MIN % -1 is UB in C++; in Eta the result is 0
     if (static_cast<int64_t>(l) == INT64_MIN && static_cast<int64_t>(r) == -1) {
       result = 0;

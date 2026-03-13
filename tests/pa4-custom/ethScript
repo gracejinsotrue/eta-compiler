@@ -71,7 +71,10 @@ etac ("Test --irgen") "-libpath $(testpath) --irgen" {
     # Glass-box tests
     eval-order.eta;
     edge-cases.eta;
+    const-fold-edge-cases.eta;
     const-fold-verify.eta;
+    hmul-edge-cases.eta;
+    control-flow-stress.eta;
     interface-use.eta;
     reserved-names.eta;
 }
@@ -116,7 +119,10 @@ etac ("Test --irgen -O") "-libpath $(testpath) --irgen -O" {
     # Glass-box tests
     eval-order.eta;
     edge-cases.eta;
+    const-fold-edge-cases.eta;
     const-fold-verify.eta;
+    hmul-edge-cases.eta;
+    control-flow-stress.eta;
     interface-use.eta;
     reserved-names.eta;
 }
