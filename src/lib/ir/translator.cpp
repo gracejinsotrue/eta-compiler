@@ -7,16 +7,49 @@
 #include <format>
 #include <iostream>
 #include <iterator>
+#include <cctype>
 #include <memory>
 #include <ranges>
 #include <sstream>
+#include <string_view>
 #include <utility>
 
 namespace eta::ir {
 
-// Mangle an identifier name by prepending an underscore, so as to never
-// conflict with reserved variable names
-std::string mangle_idname(std::string name) { return std::format("_{}", name); }
+// Encode identifier characters according to the Eta ABI:
+// '_' -> "__" and '\'' -> "$1".
+std::string encode_abi_identifier(std::string_view name) {
+  std::string encoded;
+  for (char c : name) {
+    if (c == '_') {
+      encoded += "__";
+    } else if (c == '\'') {
+      encoded += "$1";
+    } else {
+      encoded.push_back(c);
+    }
+  }
+  return encoded;
+}
+
+// Place all user-defined locals in a dedicated namespace so they never
+// collide with ABI temps such as _ARG1/_RV1 or runtime helper labels.
+std::string mangle_local_name(std::string_view name) {
+  std::string mangled = "__local_";
+  for (unsigned char c : std::string(name)) {
+    if (std::isalnum(c)) {
+      mangled.push_back(static_cast<char>(c));
+    } else {
+      mangled += std::format("_x{:02x}_", c);
+    }
+  }
+  return mangled;
+}
+
+// Global variables use the ABI-prescribed symbol namespace.
+std::string mangle_global_name(std::string_view name) {
+  return std::format("_V{}", encode_abi_identifier(name));
+}
 
 // Encode a single type according to the Eta ABI spec
 [[nodiscard]] std::string encode_type(const IType *type) {
@@ -42,13 +75,7 @@ std::string mangle_idname(std::string name) { return std::format("_{}", name); }
 [[nodiscard]] std::string mangle_fname(ast::Id &id, Function *ft) {
   std::ostringstream name;
   name << "_I";
-  for (const auto &c : id.name()) {
-    if (c == '_') {
-      name << "__";
-    } else {
-      name << c;
-    }
-  }
+  name << encode_abi_identifier(id.name());
   name << "_";
   // we assume that the IR translator will only ever run after the typechecker
   // has already been run
@@ -239,9 +266,9 @@ void IRTranslator::visit(ast::Str &node) {
 void IRTranslator::visit(ast::Id &node) {
   if (glob_names.contains(node.name())) {
     result = std::make_unique<Mem>(
-        std::make_unique<Name>(mangle_idname(node.name())));
+        std::make_unique<Name>(mangle_global_name(node.name())));
   } else {
-    result = std::make_unique<Temp>(mangle_idname(node.name()));
+    result = std::make_unique<Temp>(mangle_local_name(node.name()));
   }
 };
 
@@ -670,7 +697,7 @@ void IRTranslator::visit(ast::Assignment &node) {
 void IRTranslator::visit(ast::CallStmt &node) { visit_call(node.call()); };
 
 void IRTranslator::visit(ast::GlobalDecl &node) {
-  std::string data_name = mangle_idname(node.id().name());
+  std::string data_name = mangle_global_name(node.id().name());
   glob_names.insert(node.id().name());
   if (node.has_init_val()) {
     // Global init values are literals (int, bool, or char).
@@ -712,7 +739,7 @@ void IRTranslator::visit(ast::Decl &node) {
   if (!sizes.empty()) {
     generate_sized_array_alloc(sizes, 0);
     stmts.emplace_back(Move::make(
-        Temp::make(mangle_idname(node.id().name())),
+        Temp::make(mangle_local_name(node.id().name())),
         make_tempvar(tempvar_idx - 1)));
     result = pop_seq();
   } else {
@@ -793,7 +820,7 @@ void IRTranslator::visit(ast::FunctionDef &node) {
   // generate preamble for arguments
   for (size_t i = 0; i < node.params().size(); i++) {
     stmts.emplace_back(std::make_unique<Move>(
-        std::make_unique<Temp>(mangle_idname(node.params()[i]->id().name())),
+        std::make_unique<Temp>(mangle_local_name(node.params()[i]->id().name())),
         std::make_unique<Temp>(std::format("_ARG{}", i + 1))));
   }
 

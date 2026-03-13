@@ -83,13 +83,21 @@ void ConstantFolder::visit(BinOp &node) {
   }
   case OpType::DIV: // i think i shouldnt fold these because we shoudl leavei t to runtime to catch
     if (r == 0) return; // don't fold division by zero
-    result = static_cast<uint64_t>(static_cast<int64_t>(l) / static_cast<int64_t>(r));
+    // INT_MIN / -1 is UB in C++; in Eta it wraps to INT_MIN
+    if (static_cast<int64_t>(l) == INT64_MIN && static_cast<int64_t>(r) == -1) {
+      result = l; // INT_MIN
+    } else {
+      result = static_cast<uint64_t>(static_cast<int64_t>(l) / static_cast<int64_t>(r));
+    }
     break;
   case OpType::MOD:
     if (r == 0) return; // don't fold mod by zero
-    //eta integers are signed so we gotta static cast it 
-    // and then cast the result back to unsigned 64
-    result = static_cast<uint64_t>(static_cast<int64_t>(l) % static_cast<int64_t>(r));
+    // INT_MIN % -1 is UB in C++; in Eta the result is 0
+    if (static_cast<int64_t>(l) == INT64_MIN && static_cast<int64_t>(r) == -1) {
+      result = 0;
+    } else {
+      result = static_cast<uint64_t>(static_cast<int64_t>(l) % static_cast<int64_t>(r));
+    }
     break;
   case OpType::AND:
     result = l & r;
@@ -100,15 +108,19 @@ void ConstantFolder::visit(BinOp &node) {
   case OpType::XOR:
     result = l ^ r;
     break;
-  case OpType::LSHIFT: 
+  case OpType::LSHIFT:
+    // Shifting by >= 64 is UB in C++; don't fold
+    if (r >= 64) return;
     result = l << r;
     break;
   case OpType::RSHIFT:
+    if (r >= 64) return;
     result = l >> r;
     break;
     //arithmetic rightshift says to preserve sign
     // therefore first cast to signed int so >> will fill with sign bit unstead of 0
   case OpType::ARSHIFT:
+    if (r >= 64) return;
     result = static_cast<uint64_t>(static_cast<int64_t>(l) >> r);
     break;
   case OpType::EQ:

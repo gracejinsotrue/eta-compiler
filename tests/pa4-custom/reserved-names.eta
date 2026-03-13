@@ -1,0 +1,16 @@
+use io
+use conv
+
+eta_alloc: int = 4
+
+id(x: int): int {
+    return x
+}
+
+main(args: int[][]) {
+    RV1: int = 10
+    ARG1: int = 5
+    arr: int[] = {1}
+    tmp: int = id(ARG1)
+    println(unparseInt(RV1 + tmp + arr[0] + eta_alloc))
+}
