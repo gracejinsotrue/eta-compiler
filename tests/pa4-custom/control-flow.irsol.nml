@@ -1,0 +1,11 @@
+if-true: ok
+if-else: ok
+medium
+block body
+0 1 2 3 4
+while-false: ok
+0 1 2 3 4 5 6 7 8
+5 5
+deep: ok
+7
+3

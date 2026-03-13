@@ -1,0 +1,14 @@
+use io
+use conv
+
+main(args: int[][]) {
+    a: int[] = {10, 20, 30}
+
+    // Valid accesses
+    println(unparseInt(a[0]))
+    println(unparseInt(a[2]))
+
+    // Out of bounds — should halt with error
+    // Testing positive OOB
+    println(unparseInt(a[3]))
+}

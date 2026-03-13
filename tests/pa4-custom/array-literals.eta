@@ -1,0 +1,43 @@
+use io
+use conv
+
+print_arr(a: int[]) {
+    print("{")
+    i: int = 0
+    while i < length(a) {
+        if (i > 0) print(", ")
+        print(unparseInt(a[i]))
+        i = i + 1
+    }
+    println("}")
+}
+
+main(args: int[][]) {
+    // Empty array
+    e: int[] = {}
+    println(unparseInt(length(e)))
+
+    // Single element
+    s: int[] = {42}
+    print_arr(s)
+
+    // Trailing comma
+    t: int[] = {1, 2, 3,}
+    print_arr(t)
+
+    // Regular array literal
+    a: int[] = {10, 20, 30, 40, 50}
+    print_arr(a)
+    println(unparseInt(length(a)))
+
+    // Nested array (2D)
+    m: int[][] = {{1, 2}, {3, 4}, {5, 6}}
+    println(unparseInt(length(m)))
+    print_arr(m[0])
+    print_arr(m[1])
+    print_arr(m[2])
+
+    // Bool array
+    b: bool[] = {true, false, true}
+    println(unparseInt(length(b)))
+}

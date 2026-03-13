@@ -1,0 +1,72 @@
+use io
+use conv
+
+// Int global with init
+counter: int = 0
+
+// Int global with negative init
+offset: int = -10
+
+// Bool global with init
+flag: bool = false
+
+// Int global no init
+total: int
+
+// Array global (no init allowed)
+data: int[]
+
+increment() {
+    counter = counter + 1
+}
+
+setFlag(b: bool) {
+    flag = b
+}
+
+addToTotal(n: int) {
+    total = total + n
+}
+
+getCounter(): int {
+    return counter
+}
+
+main(args: int[][]) {
+    // Read initial values
+    println(unparseInt(counter))
+    println(unparseInt(offset))
+
+    // Modify from functions
+    increment()
+    increment()
+    increment()
+    println(unparseInt(getCounter()))
+
+    // Bool global
+    setFlag(true)
+    if (flag) println("flag is true")
+
+    // Global with negative init
+    println(unparseInt(offset + 10))
+
+    // Array global
+    data = {100, 200, 300}
+    println(unparseInt(length(data)))
+    println(unparseInt(data[1]))
+
+    // Modify array global element
+    data[0] = 999
+    println(unparseInt(data[0]))
+
+    // Multiple functions writing same global
+    addToTotal(5)
+    addToTotal(10)
+    addToTotal(15)
+    println(unparseInt(total))
+
+    // Global zero init
+    println(unparseInt(g0))
+}
+
+g0: int = 0

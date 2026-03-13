@@ -624,29 +624,44 @@ void IRTranslator::visit(ast::Return &node) {
 
 void IRTranslator::visit(ast::Assignment &node) {
   if (node.has_init_vals()) {
-    for (size_t i = 0; i < node.init_vals().size(); i++) {
-      auto v = node.init_vals()[i].get();
-      v->accept(*this);
-
-      auto *fnode = dynamic_cast<ast::FunctionCall *>(v);
+    // Check if the single RHS is a multi-return function call
+    if (node.init_vals().size() == 1) {
+      auto *fnode = dynamic_cast<ast::FunctionCall *>(node.init_vals()[0].get());
       if (fnode) {
         Function *ft
             = static_cast<Function *>(context->lookup(fnode->id().name()));
-        stmts.emplace_back(Node::take_as<Stmt>(result));
-        for (size_t j = 0; j < ft->num_returns(); j++) {
-          node.lhs()[j]->accept(*this);
-          stmts.emplace_back(std::make_unique<Move>(
-              Node::take_as<Expr>(result),
-              make_tempvar(tempvar_idx - ft->num_returns() + j)));
+        if (ft->num_returns() > 1 || node.lhs().size() > 1) {
+          fnode->accept(*this);
+          stmts.emplace_back(Node::take_as<Stmt>(result));
+          for (size_t j = 0; j < ft->num_returns(); j++) {
+            node.lhs()[j]->accept(*this);
+            stmts.emplace_back(std::make_unique<Move>(
+                Node::take_as<Expr>(result),
+                make_tempvar(tempvar_idx - ft->num_returns() + j)));
+          }
+          result = pop_seq();
+          return;
         }
-        break; // if we're destructuring a function call, it must be the only
-               // rvalue
       }
+    }
+
+    // General case: evaluate ALL RHS values into temps first, then assign.
+    // This is required because "the expressions on the right-hand side are
+    // all evaluated before any assignments" (Eta spec Section 3.1).
+    std::vector<size_t> rhs_temps;
+    for (size_t i = 0; i < node.init_vals().size(); i++) {
+      node.init_vals()[i]->accept(*this);
       auto rval = resolve_expr();
+      stmts.emplace_back(Move::make(make_tempvar(), std::move(rval)));
+      rhs_temps.push_back(tempvar_idx - 1);
+    }
+
+    // Now perform all assignments
+    for (size_t i = 0; i < node.lhs().size(); i++) {
       node.lhs()[i]->accept(*this);
       std::unique_ptr<Expr> dest = resolve_expr();
       stmts.emplace_back(
-          std::make_unique<Move>(std::move(dest), std::move(rval)));
+          std::make_unique<Move>(std::move(dest), make_tempvar(rhs_temps[i])));
     }
   }
   result = pop_seq();

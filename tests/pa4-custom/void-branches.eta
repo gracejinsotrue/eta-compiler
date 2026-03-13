@@ -1,0 +1,48 @@
+use io
+use conv
+
+// Both branches return — body type is void
+classify(n: int): int[] {
+    if (n < 0) return "negative"
+    else if (n == 0) return "zero"
+    else return "positive"
+}
+
+// Nested returns in blocks
+nested(n: int): int {
+    if (n > 0) {
+        if (n > 100) {
+            return 3
+        } else {
+            return 2
+        }
+    } else {
+        return 1
+    }
+}
+
+// While + return (loop may not execute, return at end)
+search(a: int[], target: int): int {
+    i: int = 0
+    while i < length(a) {
+        if (a[i] == target) return i
+        i = i + 1
+    }
+    return -1
+}
+
+main(args: int[][]) {
+    println(classify(-5))
+    println(classify(0))
+    println(classify(42))
+
+    println(unparseInt(nested(-1)))
+    println(unparseInt(nested(50)))
+    println(unparseInt(nested(200)))
+
+    data: int[] = {10, 20, 30, 40, 50}
+    println(unparseInt(search(data, 30)))
+    println(unparseInt(search(data, 99)))
+    println(unparseInt(search(data, 10)))
+    println(unparseInt(search(data, 50)))
+}

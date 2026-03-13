@@ -1,0 +1,9 @@
+use io
+use conv
+
+main(args: int[][]) {
+    a: int[] = {10, 20, 30}
+
+    // Negative index — ULT check should catch this
+    println(unparseInt(a[-1]))
+}

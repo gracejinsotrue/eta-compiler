@@ -1,0 +1,80 @@
+use io
+use conv
+
+// Two returns
+swap(a: int, b: int): int, int {
+    return b, a
+}
+
+// Three returns
+rgb(): int, int, int {
+    return 255, 128, 0
+}
+
+// Return computed values
+minmax(a: int, b: int): int, int {
+    if (a < b) { return a, b }
+    else { return b, a }
+}
+
+// Multi-return used in multi-assign with declarations
+pair(): int, int {
+    return 10, 20
+}
+
+// Procedure with no return value
+proc() {
+    return
+}
+
+main(args: int[][]) {
+    // Basic multi-return
+    a: int, b: int = swap(1, 2)
+    print(unparseInt(a))
+    print(" ")
+    println(unparseInt(b))
+
+    // Three returns
+    r: int, g: int, bl: int = rgb()
+    print(unparseInt(r))
+    print(" ")
+    print(unparseInt(g))
+    print(" ")
+    println(unparseInt(bl))
+
+    // Discard first
+    _, lo: int = minmax(7, 3)
+    println(unparseInt(lo))
+
+    // Discard second
+    hi: int, _ = minmax(7, 3)
+    println(unparseInt(hi))
+
+    // Both into existing vars
+    x: int = 0
+    y: int = 0
+    x, y = pair()
+    print(unparseInt(x))
+    print(" ")
+    println(unparseInt(y))
+
+    // Swap using multi-assign
+    p: int = 100
+    q: int = 200
+    p, q = q, p
+    print(unparseInt(p))
+    print(" ")
+    println(unparseInt(q))
+
+    // Discard all
+    _ = justOne()
+    println("discard single: ok")
+
+    // Procedure return
+    proc()
+    println("proc: ok")
+}
+
+justOne(): int {
+    return 99
+}

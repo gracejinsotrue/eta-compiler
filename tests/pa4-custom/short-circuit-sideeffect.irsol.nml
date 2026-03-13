@@ -1,0 +1,7 @@
+or-true: ok
+SIDE_EFFECT or-false: ok
+and-false: ok
+SIDE_EFFECT and-true: ok
+nested-and-false: ok
+nested-or-true: ok
+SIDE_EFFECT chained: ok

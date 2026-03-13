@@ -1,0 +1,59 @@
+use io
+use conv
+
+printbool(b: bool) {
+    if (b) print("T") else print("F")
+}
+
+main(args: int[][]) {
+    // Int comparisons
+    printbool(1 < 2)
+    printbool(2 < 1)
+    printbool(1 < 1)
+    print(" ")
+    printbool(1 <= 2)
+    printbool(2 <= 1)
+    printbool(1 <= 1)
+    print(" ")
+    printbool(2 > 1)
+    printbool(1 > 2)
+    printbool(1 > 1)
+    print(" ")
+    printbool(2 >= 1)
+    printbool(1 >= 2)
+    printbool(1 >= 1)
+    println("")
+
+    // Equality
+    printbool(5 == 5)
+    printbool(5 == 6)
+    print(" ")
+    printbool(5 != 6)
+    printbool(5 != 5)
+    println("")
+
+    // Negative numbers
+    printbool(-1 < 0)
+    printbool(-5 > -3)
+    printbool(-5 < -3)
+    println("")
+
+    // Array equality (aliasing, not content)
+    a: int[] = {1, 2, 3}
+    b: int[] = {1, 2, 3}
+    c: int[] = a
+    printbool(a == b)
+    print(" ")
+    printbool(a == c)
+    print(" ")
+    printbool(a != b)
+    print(" ")
+    printbool(a != c)
+    println("")
+
+    // Bool equality
+    printbool(true == true)
+    printbool(false == false)
+    printbool(true == false)
+    println("")
+}

@@ -1,0 +1,60 @@
+use io
+use conv
+
+// Side-effecting functions to verify evaluation order
+count: int = 0
+
+next(): int {
+    count = count + 1
+    print(unparseInt(count))
+    print(" ")
+    return count
+}
+
+sideA(): int[] {
+    print("A ")
+    return {10, 20, 30}
+}
+
+sideI(): int {
+    print("I ")
+    return 1
+}
+
+main(args: int[][]) {
+    // Binary expression: left before right
+    // Should print "1 2 " then the sum
+    a: int = next() + next()
+    println(unparseInt(a))
+
+    // Function arguments: left to right
+    // Should print "3 4 5 " then call sum3
+    count = 0
+    println(unparseInt(sum3(next(), next(), next())))
+
+    // Array subscript: base before index
+    // Should print "A I " then value
+    println(unparseInt(sideA()[sideI()]))
+
+    // Multi-assign evaluates all RHS before any LHS/assignment
+    arr: int[] = {0, 0, 0}
+    count = 0
+    arr[next() - 1] = next() * 10
+    // RHS first: next()=1, value=10; then LHS: next()=2, index=1
+    // So arr[1] = 10, arr[0] stays 0
+    println("")
+    println(unparseInt(arr[0]))
+    println(unparseInt(arr[1]))
+
+    // Multiple assignment: RHS all evaluated before assignments
+    x: int = 1
+    y: int = 2
+    x, y = y, x
+    print(unparseInt(x))
+    print(" ")
+    println(unparseInt(y))
+}
+
+sum3(a: int, b: int, c: int): int {
+    return a + b + c
+}
