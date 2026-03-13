@@ -673,9 +673,24 @@ void IRTranslator::visit(ast::GlobalDecl &node) {
   std::string data_name = mangle_idname(node.id().name());
   glob_names.insert(node.id().name());
   if (node.has_init_val()) {
-    node.init_val().accept(*this);
-    root_->data().emplace(
-        data_name, Data(data_name, {Node::take_as<Const>(result)->value()}));
+    // Global init values are literals (int, bool, or char).
+    // We need to evaluate them to get the constant value, handling
+    // negated literals like -10 (which is UnaryExpr(UMINUS, Num(10))).
+    ast::Expr &init = node.init_val();
+    uint64_t val = 0;
+    if (auto *num = dynamic_cast<ast::Num *>(&init)) {
+      val = num->value();
+    } else if (auto *bl = dynamic_cast<ast::Bool *>(&init)) {
+      val = bl->value() ? 1 : 0;
+    } else if (auto *ch = dynamic_cast<ast::Char *>(&init)) {
+      val = ch->value();
+    } else if (auto *un = dynamic_cast<ast::UnaryExpr *>(&init);
+               un && un->op() == ast::UnOp::UMINUS) {
+      if (auto *inner = dynamic_cast<ast::Num *>(&un->operand())) {
+        val = static_cast<uint64_t>(-static_cast<int64_t>(inner->value()));
+      }
+    }
+    root_->data().emplace(data_name, Data(data_name, {val}));
   }
 };
 
