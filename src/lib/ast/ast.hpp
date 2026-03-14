@@ -236,6 +236,16 @@ class BoolAnnotation : public Annotation {
 };
 
 // Example: int[], bool[], int[5], int[][] (nested arrays)
+/*
+int[5][8] = 
+ArrayAnnotation(
+  ArrayAnnotation(
+      inner = IntAnnot,
+      size = 8
+  ),
+  size = 5
+)
+*/
 class ArrayAnnotation : public Annotation {
 private:
   std::unique_ptr<Annotation> inner_annotation_;

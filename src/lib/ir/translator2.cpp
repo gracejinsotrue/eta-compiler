@@ -2,6 +2,7 @@
 
 constexpr uint64_t _BYTE_ = 8;
 const std::string _ETA_OUT_OF_BOUNDS = "_eta_out_of_bounds";
+const std::string _MALLOC = "_eta_alloc";
 
 namespace eta::ir {
 
@@ -59,13 +60,10 @@ std::unique_ptr<Stmt> IRTranslator::C_trans(ast::Expr& e, Label& t, Label& f){ /
 
   void IRTranslator::visit(ast::Str &node) {};
   void IRTranslator::visit(ast::UnaryExpr &node) {};
-  void IRTranslator::visit(ast::Array &node) {};
-  void IRTranslator::visit(ast::SubscriptExpr &node) {};
   void IRTranslator::visit(ast::IntAnnotation &node) {};
   void IRTranslator::visit(ast::BoolAnnotation &node) {};
   void IRTranslator::visit(ast::ArrayAnnotation &node) {};
   void IRTranslator::visit(ast::IdLval &node){}; 
-  void IRTranslator::visit(ast::SubscriptLval &node) {};
   void IRTranslator::visit(ast::CallStmt &node) {};
   void IRTranslator::visit(ast::GlobalDecl &node) {};
   void IRTranslator::visit(ast::Use &node) {};
@@ -164,7 +162,7 @@ void IRTranslator::visit(ast::Assignment& node){
         throw std::runtime_error("Multassign not implemented");
     } else {
         node.lhs()[0]->accept(*this); // this visits either ID or Subscript.
-        auto lhs = Node::take_as<Expr>(result_);
+        auto lhs = Node::take_as<Expr>(result_); //result_ is decl.
 
         node.init_vals()[0]->accept(*this);
         auto rhs = Node::take_as<Expr>(result_);
@@ -178,8 +176,10 @@ void IRTranslator::visit(ast::Block& node){
     std::vector<std::unique_ptr<Stmt>> stmts;
     for (auto &stmt : node.body()) {
         stmt->accept(*this);
-        if (result_) { // Declarations might return nullptr
+        if (result_ && dynamic_cast<Stmt*>(result_.get())) {
             stmts.push_back(Node::take_as<Stmt>(result_));
+        } else {
+            // decl returned temp, which we ignore.
         }
     }
     result_ = std::make_unique<SSeq>(std::move(stmts));
@@ -201,14 +201,70 @@ void IRTranslator::visit(ast::Return& node){
 }
 
 
+/* Decl can be either standalone or lhs of an assignment. 
+* For the standalone, we generate a temp.
+* For the LHS, we generate TODO
+*/
 void IRTranslator::visit(ast::Decl &node){
     ast::Annotation *ann = &node.annotation();
+    auto x = temp_generator_.make_temp();
+    std::string x_name = x->name();
+    temp_map_[node.id().name()] = std::move(x);
+    
     if (auto *arr_ann = dynamic_cast<ast::ArrayAnnotation *>(ann)) {
-        //TODO: arrays and nested arrays
+        auto tn_ptr = temp_generator_.make_temp();
+        auto tm_ptr = temp_generator_.make_temp();
+        std::string tn = tn_ptr->name();
+        std::string tm = tm_ptr->name();
+
+        std::vector<std::unique_ptr<Stmt>> stmts;
+        if(arr_ann->has_size()){
+            arr_ann->size().accept(*this);
+            stmts.push_back(std::make_unique<Move>(std::make_unique<Temp>(tn), Node::take_as<Expr>(result_)));
+
+            std::vector<std::unique_ptr<Expr>> malloc_args;
+            malloc_args.push_back(
+                std::make_unique<BinOp>(
+                    OpType::ADD,
+                    std::make_unique<BinOp>(
+                        OpType::MUL,
+                        std::make_unique<Temp>(tn),
+                        std::make_unique<Const>(_BYTE_)
+                    ),
+                    std::make_unique<Const>(8)
+                )
+            );
+
+            stmts.push_back(std::make_unique<Move>(
+                std::make_unique<Temp>(tm),
+                std::make_unique<ECall>(
+                    std::make_unique<Name>(_MALLOC),
+                    std::move(malloc_args)
+                )
+            ));
+
+            stmts.push_back(std::make_unique<Move>(
+                std::make_unique<Mem>(std::make_unique<Temp>(tm)),
+                std::make_unique<Temp>(tn)
+            ));
+
+            stmts.push_back(std::make_unique<Move>(
+                std::make_unique<Temp>(x_name),
+                std::make_unique<BinOp>(
+                    OpType::ADD,
+                    std::make_unique<Temp>(tm),
+                    std::make_unique<Const>(_BYTE_)
+                )
+            ));
+            
+            // 3. Return the statements instead of nullptr!
+            result_ = std::make_unique<SSeq>(std::move(stmts));
+        } else {
+            result_ = std::make_unique<Temp>(x_name);
+        }
     } else {
         temp_map_[node.id().name()] = temp_generator_.make_temp(); //TODO: Critical: temp_map_ needs scoping.
-        result_ = nullptr; 
-        // Declaration is a command to generate temporaries. Therefore, no returns.
+        result_ = std::make_unique<Temp>(x_name);
     }
 }
 
@@ -216,6 +272,7 @@ void IRTranslator::visit(ast::Decl &node){
 * E[[ f(x1:t1, ... , xn:tn) : t' = s ]].
 */
 void IRTranslator::visit(ast::FunctionDef& node){
+    temp_map_.clear();
     std::string manname = mangler_.mangle_function(node.id().name(), *ctx_);
 
     std::vector<std::unique_ptr<Stmt>> stmts;
@@ -257,6 +314,7 @@ void IRTranslator::visit(ast::If& node){
 
 void IRTranslator::visit(ast::While& node){
     auto lh = label_generator_.make_label();
+    std::string lhname = lh->name();
     auto l1 = label_generator_.make_label();
     auto le = label_generator_.make_label();
 
@@ -266,7 +324,7 @@ void IRTranslator::visit(ast::While& node){
     stmts.push_back(std::move(l1));
     node.body().accept(*this);
     stmts.push_back(Node::take_as<Stmt>(result_));
-    stmts.push_back(std::make_unique<Jump>(std::make_unique<Name>(lh->name())));
+    stmts.push_back(std::make_unique<Jump>(std::make_unique<Name>(lhname)));
     stmts.push_back(std::move(le));
     
     auto seq = std::make_unique<SSeq>(std::move(stmts));
@@ -389,11 +447,74 @@ void IRTranslator::visit(ast::SubscriptLval& node){
 
     auto seq = std::make_unique<SSeq>(std::move(stmts));
     auto eseq = std::make_unique<ESeq>(std::move(seq), std::move(dest_mem));
+    result_ = std::move(eseq);
 }
 
 // Array literal.
-void IRTranslator::visit(ast::Array& node){
+void IRTranslator::visit(ast::Array& node) {
+    auto& elements = node.elements(); 
+    size_t n = elements.size();
 
+    // Generate the temporary for the malloc pointer
+    auto tm_ptr = temp_generator_.make_temp();
+    std::string tm = tm_ptr->name();
+
+    std::vector<std::unique_ptr<Stmt>> stmts;
+
+    // 2. t_m <- CALL _eta_alloc(n * 8 + 8)
+    // Optimization: We compute the exact byte size in C++ directly
+    std::vector<std::unique_ptr<Expr>> malloc_args;
+    malloc_args.push_back(std::make_unique<Const>(n * 8 + 8));
+
+    stmts.push_back(std::make_unique<Move>(
+        std::make_unique<Temp>(tm),
+        std::make_unique<ECall>(
+            std::make_unique<Name>("_eta_alloc"), // Or _MALLOC if defined as macro
+            std::move(malloc_args)
+        )
+    ));
+
+    // 3. [t_m] <- n   (Store the length header)
+    stmts.push_back(std::make_unique<Move>(
+        std::make_unique<Mem>(std::make_unique<Temp>(tm)),
+        std::make_unique<Const>(n)
+    ));
+
+    // 4. Evaluate each element and store it at the correct offset
+    for (size_t i = 0; i < n; ++i) {
+        // Evaluate E[[e_i]]
+        elements[i]->accept(*this);
+        auto e_val = Node::take_as<Expr>(result_);
+
+        // Calculate the static byte offset for this element: (i + 1) * 8
+        // e.g., i=0 -> offset 8, i=1 -> offset 16
+        size_t byte_offset = (i + 1) * 8;
+
+        // [t_m + byte_offset] <- E[[e_i]]
+        stmts.push_back(std::make_unique<Move>(
+            std::make_unique<Mem>(
+                std::make_unique<BinOp>(
+                    OpType::ADD,
+                    std::make_unique<Temp>(tm),
+                    std::make_unique<Const>(byte_offset) // Folded constant!
+                )
+            ),
+            std::move(e_val)
+        ));
+    }
+
+    // 5. Build the final return value: t_m + 8
+    auto return_expr = std::make_unique<BinOp>(
+        OpType::ADD,
+        std::make_unique<Temp>(tm),
+        std::make_unique<Const>(_BYTE_)
+    );
+
+    // 6. Wrap in ESeq and assign to result_
+    result_ = std::make_unique<ESeq>(
+        std::make_unique<SSeq>(std::move(stmts)),
+        std::move(return_expr)
+    );
 }
 }
 
