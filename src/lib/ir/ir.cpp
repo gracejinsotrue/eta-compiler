@@ -135,4 +135,19 @@ std::string CompUnit::to_string(size_t depth) {
                   consts.empty() ? "" : "\n" + join(consts, "\n", depth + 1),
                   funcs.empty() ? "" : "\n" + join(funcs, "\n", depth + 1)));
 }
+
+
+std::string ESeq::to_string(size_t depth) {
+  // ESeq represents (stmt, expr). We print them on new lines for readability.
+  return ADD_DEPTH(std::format("(ESEQ\n{}\n{})", 
+                               stmt_->to_string(depth + 1), 
+                               expr_->to_string(depth + 1)));
+}
+
+std::string ECall::to_string(size_t depth) {
+  // ECall is printed as (CALL target arg1 arg2 ...)
+  return ADD_DEPTH(std::format("(CALL {}{})", 
+                               target_->to_string(), 
+                               args_.empty() ? "" : " " + join(args_, " ")));
+}
 } // namespace eta::ir

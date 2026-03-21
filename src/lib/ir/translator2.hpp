@@ -11,28 +11,6 @@
 
 namespace eta::ir {
 
-class TempGenerator {
-private:
-    int idx;
-
-public:
-    std::unique_ptr<eta::ir::Temp> make_temp(std::optional<size_t> at_idx = std::nullopt) {
-    if (at_idx.has_value()) {
-        return std::make_unique<eta::ir::Temp>(std::format("t{}", at_idx.value()));
-    }
-    return std::make_unique<eta::ir::Temp>(std::format("t{}", idx++));
-    }
-};
-
-class LabelGenerator {
-private:
-	int idx;
-public:
-    std::unique_ptr<eta::ir::Label> make_label() {
-    return std::make_unique<eta::ir::Label>(std::format("_l{}", idx++));
-    }
-};
-
 
 /**
  * A class that mangles names and caches global names (glob var, functions).
@@ -139,12 +117,12 @@ class IRTranslator : public ast::Visitor {
 private:
     std::unique_ptr<Node> result_; //for simulating returns.
     std::unique_ptr<CompUnit> root_;
-    std::unordered_map<std::string, std::unique_ptr<Temp>> temp_map_;
+    std::unordered_map<std::string, std::string> temp_map_;
 	Context* ctx_;
-
 	Mangler mangler_;
-	TempGenerator temp_generator_;
-	LabelGenerator label_generator_;
+	uint64_t tidx = 0;
+	uint64_t lidx = 0;
+
 
 public:
   IRTranslator(Context *context);
@@ -181,7 +159,19 @@ public:
   void visit(ast::Program &node) override;
 
 private:
-	std::unique_ptr<Stmt> C_trans(ast::Expr& e, Label& t, Label& f);
+	std::unique_ptr<Stmt> C_trans(ast::Expr& e, std::string t, std::string f);
+	std::string make_temp() {return std::format("t{}", tidx++); }
+	std::string make_label() { return std::format("_l{}", lidx++); }
+	inline std::unique_ptr<eta::ir::Expr> trans_expr(ast::Node& node) { 
+		// the param has to be ast expr, but our ast is weird
+    	node.accept(*this);
+		return Node::take_as<eta::ir::Expr>(result_);
+	}
+
+	inline std::unique_ptr<eta::ir::Stmt> trans_stmt(ast::Node& node) {
+		node.accept(*this);
+		return Node::take_as<eta::ir::Stmt>(result_);
+	}
 };
 
 } 

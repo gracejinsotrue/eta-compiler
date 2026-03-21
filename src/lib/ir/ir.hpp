@@ -230,6 +230,7 @@ public:
       : stmt_(std::move(stmt)), expr_(std::move(expr)) {}
   Stmt &stmt() { return *stmt_; }
   Expr &expr() { return *expr_; }
+  std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
 
@@ -244,6 +245,7 @@ public:
       : target_(std::move(target)), args_(std::move(args)) {};
   Expr &target() { return *target_; }
   std::vector<std::unique_ptr<Expr>> &args() { return args_; }
+  std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
 
