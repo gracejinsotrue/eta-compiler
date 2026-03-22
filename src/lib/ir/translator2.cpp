@@ -66,7 +66,6 @@ void IRTranslator::visit(ast::UnaryExpr &node) { throw std::runtime_error("Unary
 void IRTranslator::visit(ast::IntAnnotation &node) { throw std::runtime_error("IntAnnotation not implemented"); };
 void IRTranslator::visit(ast::BoolAnnotation &node) { throw std::runtime_error("BoolAnnotation not implemented"); };
 void IRTranslator::visit(ast::ArrayAnnotation &node) { throw std::runtime_error("ArrayAnnotation not implemented"); };
-void IRTranslator::visit(ast::IdLval &node){ throw std::runtime_error("IdLval not implemented"); }; 
 void IRTranslator::visit(ast::MethodDecl &node) { throw std::runtime_error("MethodDecl not implemented"); };
 void IRTranslator::visit(ast::Interface &node) { throw std::runtime_error("Interface not implemented"); };
 
@@ -157,6 +156,10 @@ void IRTranslator::visit(ast::Id& node){
         throw std::runtime_error("Could not find variable: " + str);
     }
 }
+
+void IRTranslator::visit(ast::IdLval &node){ 
+    node.id().accept(*this); //what's the point of IdLval?
+}; 
 
 
 void IRTranslator::visit(ast::FunctionCall& node){
