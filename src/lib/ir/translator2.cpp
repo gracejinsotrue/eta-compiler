@@ -244,35 +244,117 @@ void IRTranslator::visit(ast::Return& node){
 * For the LHS, we generate TODO
 */
 void IRTranslator::visit(ast::Decl &node){
-    ast::Annotation *ann = &node.annotation();
     std::string var_name = node.id().name();
     std::string  xname = make_temp();
     temp_map_[var_name] = xname;
 
+    ast::Annotation *ann = &node.annotation();
+
     if (auto *arr_ann = dynamic_cast<ast::ArrayAnnotation *>(ann)) {
         if(arr_ann->has_size()){
-            auto size_expr = trans_expr(arr_ann->size());
             std::string tn = make_temp();
             std::string tm = make_temp();
 
+            auto size_expr = trans_expr(arr_ann->size());
+
             std::vector<std::unique_ptr<Expr>> malloc_args;
-            malloc_args.push_back(
-                binop(ADD, 
-                    binop(MUL, temp(tn), const_(_BYTE_)),
-                    const_(_BYTE_))
-            );
+            malloc_args.push_back(binop(ADD, binop(MUL, temp(tn), const_(_BYTE_)), const_(_BYTE_)));
             
-            result_ = seq(
-                mov(temp(tn), std::move(size_expr)),                        // tn <- E[[e]]
-                mov(temp(tm),ecall(name(_MALLOC), std::move(malloc_args))),  // tm <- CALL NAME(malloc)(tn * 8 + 8)
-                mov(mem(temp(tm)), temp(tn)),                               // [tm] <- tn
-                mov(temp(xname), binop(ADD, temp(tm), const_(_BYTE_)))      // x <- tm + 8
-            );
+            std::vector<std::unique_ptr<Stmt>> stmts;
+            stmts.push_back(mov(temp(tn), std::move(size_expr)));
+            stmts.push_back(mov(temp(tm), ecall(name(_MALLOC), std::move(malloc_args))));
+            stmts.push_back(mov(mem(temp(tm)), temp(tn)));
+            stmts.push_back(mov(temp(xname), binop(ADD, temp(tm), const_(_BYTE_))));
+
+            if (auto* inner = dynamic_cast<ast::ArrayAnnotation*>(&arr_ann->inner_annotation())) {
+                if (inner->has_size()) {
+                    stmts.push_back(array_alloc(tn, xname, *inner));
+                }
+            }
+
+            result_ = seq(std::move(stmts));
             return;
         }
     }
 
-    result_ = seq(); // return no-op.
+    result_ = seq(); // return no-op (but the variables are registered).
+}
+
+std::unique_ptr<Stmt> IRTranslator::array_alloc(
+    std::string outer_length,
+    std::string outer_ptr,
+    ast::ArrayAnnotation& ann
+){
+    std::string counter = make_temp();
+    std::string inner_length = make_temp();
+    std::string inner_ptr = make_temp();
+    std::string inner_base = make_temp();
+
+    std::string guard = make_label();
+    std::string loop = make_label();
+    std::string fall = make_label();
+
+    std::vector<std::unique_ptr<Stmt>> stmts;
+
+    // counter ← 0
+    stmts.push_back(mov(temp(counter), const_(0)));
+
+    stmts.push_back(label(guard));
+    stmts.push_back(
+        cjump(binop(ULT, temp(counter), temp(outer_length)), loop, fall)
+    );
+
+    stmts.push_back(label(loop));
+
+    // --- size expression (per iteration) ---
+    auto size_expr = trans_expr(ann.size());
+    stmts.push_back(mov(temp(inner_length), std::move(size_expr)));
+
+    // --- malloc ---
+    std::vector<std::unique_ptr<Expr>> malloc_args;
+    malloc_args.push_back(binop(ADD, binop(MUL, temp(inner_length), const_(_BYTE_)), const_(_BYTE_)));
+    
+    auto malloc_expr = ecall(name(_MALLOC), std::move(malloc_args));
+
+    stmts.push_back(mov(temp(inner_ptr), std::move(malloc_expr)));
+
+    // [inner_ptr] ← inner_length
+    stmts.push_back(mov(mem(temp(inner_ptr)), temp(inner_length)));
+
+    // inner_base ← inner_ptr + 8
+    stmts.push_back(
+        mov(temp(inner_base), binop(ADD, temp(inner_ptr), const_(_BYTE_)))
+    );
+
+    // outer[i] ← inner_base
+    stmts.push_back(
+        mov(
+            mem(binop(ADD,
+                temp(outer_ptr),
+                binop(MUL, temp(counter), const_(_BYTE_))
+            )),
+            temp(inner_base)
+        )
+    );
+
+    // --- recursive allocation ---
+    if (auto* inner_ann = dynamic_cast<ast::ArrayAnnotation*>(&ann.inner_annotation())) {
+        if (inner_ann->has_size()) {
+            stmts.push_back(
+                array_alloc(inner_length, inner_base, *inner_ann)
+            );
+        }
+    }
+
+    // counter++
+    stmts.push_back(
+        mov(temp(counter), binop(ADD, temp(counter), const_(1)))
+    );
+
+    stmts.push_back(jump(name(guard)));
+    stmts.push_back(label(fall));
+
+    return seq(std::move(stmts));
 }
 
 
@@ -422,7 +504,8 @@ void IRTranslator::visit(ast::Array& node) {
     // 1. DYNAMIC PART: Evaluate elements into a local vector
     std::vector<std::unique_ptr<Stmt>> init_stmts;
     for (size_t i = 0; i < n; ++i) {
-        auto e_val = trans_expr(*elements[i]);
+        auto e_val = trans_expr(*elements[i]); 
+        //this recursion automatically handles multi dimensional array
         init_stmts.push_back(mov(
             mem(binop(ADD, temp(tm), const_((i + 1) * 8))),
             std::move(e_val)
