@@ -61,7 +61,6 @@ std::unique_ptr<Stmt> IRTranslator::C_trans(ast::Expr& e, std::string t, std::st
 }
 
 
-void IRTranslator::visit(ast::Str &node) { throw std::runtime_error("Str not implemented"); };
 void IRTranslator::visit(ast::UnaryExpr &node) { throw std::runtime_error("UnaryExpr not implemented"); };
 void IRTranslator::visit(ast::IntAnnotation &node) { throw std::runtime_error("IntAnnotation not implemented"); };
 void IRTranslator::visit(ast::BoolAnnotation &node) { throw std::runtime_error("BoolAnnotation not implemented"); };
@@ -107,6 +106,15 @@ void IRTranslator::visit(ast::Char &node) {
   result_ = const_(node.value());
 };
 
+void IRTranslator::visit(ast::Str &node) { 
+    std::vector<uint64_t> data = {node.value().size()};
+    for (const uint64_t c : node.value()) {
+        data.push_back(c);
+    }
+    std::string data_name = std::format("string_const{}", string_const_idx++);
+    root_->constants().emplace(data_name, Data(data_name, data));
+    result_ = name(data_name);
+};
 
 /* TODO: no short-circuit yet for (AND and OR) */
 void IRTranslator::visit(ast::BinaryExpr &node) {
@@ -296,7 +304,6 @@ void IRTranslator::visit(ast::FunctionDef& node){
     result_ = std::make_unique<eta::ir::FuncDecl>(
         name, 
         seq(
-            label(name),
             seq(std::move(moves)),
             std::move(body)
         )

@@ -123,7 +123,7 @@ private:
 	Mangler mangler_;
 	uint64_t tidx = 0;
 	uint64_t lidx = 0;
-
+	uint64_t string_const_idx = 0;
 
 public:
   IRTranslator(Context *context);
