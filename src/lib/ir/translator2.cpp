@@ -35,7 +35,7 @@ std::unique_ptr<Stmt> IRTranslator::C_trans(ast::Expr& e, std::string t, std::st
     if(auto* b = dynamic_cast<ast::BinaryExpr*>(&e)) {
         // C[[e1 & e2, t, f]] = C[[e1, l, f]], l:, C[[e2, t, f]].
         if(b->op() == ast::BinOp::AND){
-            auto l = make_label();
+            auto l = VarGen::make_label();
             std::vector<std::unique_ptr<Stmt>> stmts;
             stmts.push_back(C_trans(b->left(), l, f));
             stmts.push_back(label(l));
@@ -44,7 +44,7 @@ std::unique_ptr<Stmt> IRTranslator::C_trans(ast::Expr& e, std::string t, std::st
         }
 
         if (b->op() == ast::BinOp::OR) {
-            auto l_next = make_label();
+            auto l_next = VarGen::make_label();
             std::vector<std::unique_ptr<Stmt>> stmts;
             stmts.push_back(C_trans(b->left(), t, l_next));
             stmts.push_back(label(l_next));
@@ -123,10 +123,10 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
     switch (op){
         // case AND:
         // case OR:
-            // auto x = temp_generator_.make_temp();
-            // auto l1 = label_generator_.make_label();
-            // auto l2 = label_generator_.make_label();
-            // auto lf = label_generator_.make_label();
+            // auto x = temp_generator_.VarGen::make_temp();
+            // auto l1 = label_generator_.VarGen::make_label();
+            // auto l2 = label_generator_.VarGen::make_label();
+            // auto lf = label_generator_.VarGen::make_label();
             // std::vector<std::unique_ptr<Stmt>> stmts;
 
             // stmts.push_back(mov(temp(x->name()), const_(0)));
@@ -177,7 +177,13 @@ void IRTranslator::visit(ast::FunctionCall& node){
     for(auto& arg : node.args()){
         args.push_back(trans_expr(*arg));
     }
-    result_ = ecall(name(manname), std::move(args));
+
+    auto* ptr = ctx_->lookup(node.id().name());
+    if(!ptr) throw std::runtime_error("Context does not have type info for: " + node.id().name());
+    auto* type_info = dynamic_cast<Function*> (ptr);
+    if(!type_info) throw std::runtime_error("Type of " + node.id().name() + " is not Function");
+
+    result_ = ecall(name(manname), std::move(args), type_info->num_returns());
 }
 
 
@@ -245,15 +251,15 @@ void IRTranslator::visit(ast::Return& node){
 */
 void IRTranslator::visit(ast::Decl &node){
     std::string var_name = node.id().name();
-    std::string  xname = make_temp();
+    std::string  xname = VarGen::make_temp();
     temp_map_[var_name] = xname;
 
     ast::Annotation *ann = &node.annotation();
 
     if (auto *arr_ann = dynamic_cast<ast::ArrayAnnotation *>(ann)) {
         if(arr_ann->has_size()){
-            std::string tn = make_temp();
-            std::string tm = make_temp();
+            std::string tn = VarGen::make_temp();
+            std::string tm = VarGen::make_temp();
 
             auto size_expr = trans_expr(arr_ann->size());
 
@@ -262,7 +268,7 @@ void IRTranslator::visit(ast::Decl &node){
             
             std::vector<std::unique_ptr<Stmt>> stmts;
             stmts.push_back(mov(temp(tn), std::move(size_expr)));
-            stmts.push_back(mov(temp(tm), ecall(name(_MALLOC), std::move(malloc_args))));
+            stmts.push_back(mov(temp(tm), ecall(name(_MALLOC), std::move(malloc_args), 1)));
             stmts.push_back(mov(mem(temp(tm)), temp(tn)));
             stmts.push_back(mov(temp(xname), binop(ADD, temp(tm), const_(_BYTE_))));
 
@@ -285,14 +291,14 @@ std::unique_ptr<Stmt> IRTranslator::array_alloc(
     std::string outer_ptr,
     ast::ArrayAnnotation& ann
 ){
-    std::string counter = make_temp();
-    std::string inner_length = make_temp();
-    std::string inner_ptr = make_temp();
-    std::string inner_base = make_temp();
+    std::string counter = VarGen::make_temp();
+    std::string inner_length = VarGen::make_temp();
+    std::string inner_ptr = VarGen::make_temp();
+    std::string inner_base = VarGen::make_temp();
 
-    std::string guard = make_label();
-    std::string loop = make_label();
-    std::string fall = make_label();
+    std::string guard = VarGen::make_label();
+    std::string loop = VarGen::make_label();
+    std::string fall = VarGen::make_label();
 
     std::vector<std::unique_ptr<Stmt>> stmts;
 
@@ -314,7 +320,7 @@ std::unique_ptr<Stmt> IRTranslator::array_alloc(
     std::vector<std::unique_ptr<Expr>> malloc_args;
     malloc_args.push_back(binop(ADD, binop(MUL, temp(inner_length), const_(_BYTE_)), const_(_BYTE_)));
     
-    auto malloc_expr = ecall(name(_MALLOC), std::move(malloc_args));
+    auto malloc_expr = ecall(name(_MALLOC), std::move(malloc_args), 1);
 
     stmts.push_back(mov(temp(inner_ptr), std::move(malloc_expr)));
 
@@ -394,9 +400,9 @@ void IRTranslator::visit(ast::FunctionDef& node){
 
 
 void IRTranslator::visit(ast::If& node) {
-    std::string l_then = make_label();
-    std::string l_else = make_label();
-    std::string l_end  = make_label();
+    std::string l_then = VarGen::make_label();
+    std::string l_else = VarGen::make_label();
+    std::string l_end  = VarGen::make_label();
 
     auto cond_stmt = C_trans(node.test(), l_then, l_else);
     auto then_stmt = trans_stmt(node.then());
@@ -426,9 +432,9 @@ void IRTranslator::visit(ast::If& node) {
 
 
 void IRTranslator::visit(ast::While& node){
-    auto lh = make_label();
-    auto l1 = make_label();
-    auto le = make_label();
+    auto lh = VarGen::make_label();
+    auto l1 = VarGen::make_label();
+    auto le = VarGen::make_label();
 
     auto body = trans_stmt(node.body());
     auto guard = C_trans(node.test(), l1, le);
@@ -445,10 +451,10 @@ void IRTranslator::visit(ast::While& node){
 
 
 void IRTranslator::visit(ast::SubscriptExpr& node){
-    auto ta  = make_temp();
-    auto ti = make_temp();
-    auto tn = make_temp();
-    auto l_ok = make_label();
+    auto ta  = VarGen::make_temp();
+    auto ti = VarGen::make_temp();
+    auto tn = VarGen::make_temp();
+    auto l_ok = VarGen::make_label();
 
     auto arr_expr = trans_expr(node.arr());
     auto idx_expr = trans_expr(node.index());
@@ -469,9 +475,9 @@ void IRTranslator::visit(ast::SubscriptExpr& node){
 
 
 void IRTranslator::visit(ast::SubscriptLval& node) {
-    std::string ta = make_temp();
-    std::string ti = make_temp();
-    std::string l_ok = make_label(); 
+    std::string ta = VarGen::make_temp();
+    std::string ti = VarGen::make_temp();
+    std::string l_ok = VarGen::make_label(); 
     auto arr_expr = trans_expr(node.arr());
     auto index_expr = trans_expr(node.index());
 
@@ -499,7 +505,7 @@ void IRTranslator::visit(ast::SubscriptLval& node) {
 void IRTranslator::visit(ast::Array& node) {
     auto& elements = node.elements(); 
     size_t n = elements.size();
-    std::string tm = make_temp();
+    std::string tm = VarGen::make_temp();
 
     // 1. DYNAMIC PART: Evaluate elements into a local vector
     std::vector<std::unique_ptr<Stmt>> init_stmts;
@@ -519,7 +525,7 @@ void IRTranslator::visit(ast::Array& node) {
     // 3. STATIC PART: Pure declarative tree construction!
     result_ = eseq(
         seq(
-            mov(temp(tm), ecall(name(_MALLOC), std::move(malloc_args))),
+            mov(temp(tm), ecall(name(_MALLOC), std::move(malloc_args), 1)),
             mov(mem(temp(tm)), const_(n)),
             seq(std::move(init_stmts)) 
         ),

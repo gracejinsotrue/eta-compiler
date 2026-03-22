@@ -2,6 +2,7 @@ add_subdirectory(ast)
 add_subdirectory(analyzers)
 add_subdirectory(semantics)
 add_subdirectory(frontend-utils)
+add_subdirectory(backend-utils)
 add_subdirectory(ir)
 
 add_library(libeta INTERFACE)

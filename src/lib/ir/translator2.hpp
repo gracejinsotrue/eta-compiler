@@ -6,11 +6,11 @@
 #include "ast/visitor.hpp"
 #include "context.hpp"
 #include "ir.hpp"
+#include "backend-utils/fresh_gen.hpp"
 #include <format>
 
 
 namespace eta::ir {
-
 
 /**
  * A class that mangles names and caches global names (glob var, functions).
@@ -121,8 +121,6 @@ private:
 	std::unordered_map<std::string, std::string> globals_;
 	Context* ctx_;
 	Mangler mangler_;
-	uint64_t tidx = 0;
-	uint64_t lidx = 0;
 	uint64_t string_const_idx = 0;
 
 public:
@@ -162,8 +160,6 @@ public:
 private:
 	std::unique_ptr<Stmt> C_trans(ast::Expr& e, std::string t, std::string f);
 	std::unique_ptr<Stmt> array_alloc(std::string outer_length, std::string outer_ptr, ast::ArrayAnnotation& ann);
-	std::string make_temp() {return std::format("t{}", tidx++); }
-	std::string make_label() { return std::format("_l{}", lidx++); }
 	inline std::unique_ptr<eta::ir::Expr> trans_expr(ast::Node& node) { 
 		// the param has to be ast expr, but our ast is weird, so sometimes it's node but take
     	node.accept(*this);

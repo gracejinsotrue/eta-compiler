@@ -248,12 +248,14 @@ class ECall : public Expr {
 private:
   std::unique_ptr<Expr> target_;
   std::vector<std::unique_ptr<Expr>> args_;
+  uint64_t n_rets_;
 
 public:
-  ECall(std::unique_ptr<Expr> target, std::vector<std::unique_ptr<Expr>> args)
-      : target_(std::move(target)), args_(std::move(args)) {};
+  ECall(std::unique_ptr<Expr> target, std::vector<std::unique_ptr<Expr>> args, uint64_t rets)
+      : target_(std::move(target)), args_(std::move(args)), n_rets_(rets) {};
   Expr &target() { return *target_; }
   std::vector<std::unique_ptr<Expr>> &args() { return args_; }
+  uint64_t nrets() {return n_rets_; }
   std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
