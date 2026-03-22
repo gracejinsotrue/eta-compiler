@@ -61,17 +61,28 @@ std::unique_ptr<Stmt> IRTranslator::C_trans(ast::Expr& e, std::string t, std::st
 }
 
 
-  void IRTranslator::visit(ast::Str &node) { throw std::runtime_error("Str not implemented"); };
-  void IRTranslator::visit(ast::UnaryExpr &node) { throw std::runtime_error("UnaryExpr not implemented"); };
-  void IRTranslator::visit(ast::IntAnnotation &node) { throw std::runtime_error("IntAnnotation not implemented"); };
-  void IRTranslator::visit(ast::BoolAnnotation &node) { throw std::runtime_error("BoolAnnotation not implemented"); };
-  void IRTranslator::visit(ast::ArrayAnnotation &node) { throw std::runtime_error("ArrayAnnotation not implemented"); };
-  void IRTranslator::visit(ast::IdLval &node){ throw std::runtime_error("IdLval not implemented"); }; 
-  void IRTranslator::visit(ast::CallStmt &node) { throw std::runtime_error("CallStmt not implemented"); };
-  void IRTranslator::visit(ast::GlobalDecl &node) { throw std::runtime_error("GlobalDecl not implemented"); };
-  void IRTranslator::visit(ast::Use &node) { throw std::runtime_error("Use not implemented"); };
-  void IRTranslator::visit(ast::MethodDecl &node) { throw std::runtime_error("MethodDecl not implemented"); };
-  void IRTranslator::visit(ast::Interface &node) { throw std::runtime_error("Interface not implemented"); };
+void IRTranslator::visit(ast::Str &node) { throw std::runtime_error("Str not implemented"); };
+void IRTranslator::visit(ast::UnaryExpr &node) { throw std::runtime_error("UnaryExpr not implemented"); };
+void IRTranslator::visit(ast::IntAnnotation &node) { throw std::runtime_error("IntAnnotation not implemented"); };
+void IRTranslator::visit(ast::BoolAnnotation &node) { throw std::runtime_error("BoolAnnotation not implemented"); };
+void IRTranslator::visit(ast::ArrayAnnotation &node) { throw std::runtime_error("ArrayAnnotation not implemented"); };
+void IRTranslator::visit(ast::IdLval &node){ throw std::runtime_error("IdLval not implemented"); }; 
+void IRTranslator::visit(ast::MethodDecl &node) { throw std::runtime_error("MethodDecl not implemented"); };
+void IRTranslator::visit(ast::Interface &node) { throw std::runtime_error("Interface not implemented"); };
+
+void IRTranslator::visit(ast::Use &node) { }; //skip
+
+void IRTranslator::visit(ast::GlobalDecl &node) {
+    std::string name = node.id().name();
+    std::string mangled = mangler_.mangle_glob_var(name);
+    globals_[name] = mangled;
+    if (node.has_init_val()) {
+        node.init_val().accept(*this);
+        root_->data().emplace(
+            mangled, Data(mangled, {Node::take_as<Const>(result_)->value()}));
+    }
+};
+
 
 void IRTranslator::visit(ast::Program &node) {
   root_ = std::make_unique<eta::ir::CompUnit> (node.loc.get_filename());
@@ -137,10 +148,13 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
  * Therefore, we do not generate new temporaries here.
  */
 void IRTranslator::visit(ast::Id& node){
-    if (temp_map_.contains(node.name())){
-        result_ = temp(temp_map_[node.name()]);
+    std::string str = node.name();
+    if (temp_map_.contains(str)){
+        result_ = temp(temp_map_[str]);
+    } else if(globals_.contains(str)) {
+        result_ = mem(name(globals_[str]));
     } else {
-        // TODO: globals and errors
+        throw std::runtime_error("Could not find variable: " + str);
     }
 }
 
@@ -250,6 +264,7 @@ void IRTranslator::visit(ast::Decl &node){
     result_ = seq(); // return no-op.
 }
 
+
 /*
 * E[[ f(x1:t1, ... , xn:tn) : t' = s ]] = seq.
 */
@@ -259,22 +274,29 @@ void IRTranslator::visit(ast::FunctionDef& node){
 
     std::vector<std::unique_ptr<Stmt>> moves;
     auto& params = node.params();
-    
+
     for(size_t i = 0; i < params.size(); i++){
+        std::string param_name = node.params()[i]->id().name();
+        std::string tmp_param = mangler_.mangle_idname(param_name);
+        temp_map_[param_name] = tmp_param;
+
         moves.emplace_back(
             mov(
-                temp(mangler_.mangle_idname((node.params()[i]->id().name()))),
-                temp(mangler_.mangle_arg(i + 1))
+                temp(tmp_param),
+                temp(mangler_.mangle_arg(i+1))
             )
         );
     }
 
-    auto body = trans_stmt(node.body());;
+    auto body = trans_stmt(node.body());
     
-    result_ = seq(
-        label(name),
-        seq(std::move(moves)),
-        std::move(body)
+    result_ = std::make_unique<eta::ir::FuncDecl>(
+        name, 
+        seq(
+            label(name),
+            seq(std::move(moves)),
+            std::move(body)
+        )
     );
 }
 
@@ -353,6 +375,7 @@ void IRTranslator::visit(ast::SubscriptExpr& node){
     );
 }
 
+
 void IRTranslator::visit(ast::SubscriptLval& node) {
     std::string ta = make_temp();
     std::string ti = make_temp();
@@ -410,5 +433,11 @@ void IRTranslator::visit(ast::Array& node) {
         binop(ADD, temp(tm), const_(_BYTE_))
     );
 }
+
+
+void IRTranslator::visit(ast::CallStmt &node) { 
+    node.call().accept(*this);
+};
+
 }
 

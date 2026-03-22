@@ -118,6 +118,7 @@ private:
     std::unique_ptr<Node> result_; //for simulating returns.
     std::unique_ptr<CompUnit> root_;
     std::unordered_map<std::string, std::string> temp_map_;
+	std::unordered_map<std::string, std::string> globals_;
 	Context* ctx_;
 	Mangler mangler_;
 	uint64_t tidx = 0;
@@ -163,7 +164,7 @@ private:
 	std::string make_temp() {return std::format("t{}", tidx++); }
 	std::string make_label() { return std::format("_l{}", lidx++); }
 	inline std::unique_ptr<eta::ir::Expr> trans_expr(ast::Node& node) { 
-		// the param has to be ast expr, but our ast is weird
+		// the param has to be ast expr, but our ast is weird, so sometimes it's node but take
     	node.accept(*this);
 		return Node::take_as<eta::ir::Expr>(result_);
 	}

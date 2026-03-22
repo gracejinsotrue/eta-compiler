@@ -119,7 +119,7 @@ IRReorderer::build_blocks(std::vector<std::unique_ptr<Stmt>> stmts) {
   if (!current.stmts.empty()) {
     // Ensure the final block has explicit control transfer.
     if (!is_block_terminator(*current.stmts.back())) {
-      current.stmts.push_back(std::make_unique<Return>());
+      current.stmts.push_back(std::make_unique<Return2>());
     }
     close_current_block();
   }

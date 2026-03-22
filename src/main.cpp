@@ -142,8 +142,10 @@ int run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
 
       // Canonicalize control-flow layout before any optional optimization so
       // emitted IR is in canonical block order expected by the PA4 checker.
-      eta::ir::IRReorderer reorderer;
-      reorderer.reorder(*unit);
+      
+      // TODO
+      // eta::ir::IRReorderer reorderer;
+      // reorderer.reorder(*unit);
 
       // If optimizations are enabled, fold constants after reordering so newly
       // introduced expressions (e.g. condition negations) are also folded.

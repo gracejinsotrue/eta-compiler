@@ -79,7 +79,7 @@ std::string FuncDecl::to_string(size_t depth) {
       std::format("(FUNC {} \n{})", name_, body_->to_string(depth + 1)));
 }
 
-std::string Return::to_string(size_t depth) { return ADD_DEPTH("(RETURN)"); }
+std::string Return::to_string(size_t depth) { return ADD_DEPTH("(RETURadsadasdN)"); }
 
 std::string Return2::to_string(size_t depth) { return ADD_DEPTH(
   std::format( "(RETURN {})", join(exprs(), " "))); 
