@@ -167,11 +167,13 @@ private:
 	inline std::unique_ptr<eta::ir::Expr> trans_expr(ast::Node& node) { 
 		// the param has to be ast expr, but our ast is weird, so sometimes it's node but take
     	node.accept(*this);
+		if(!(*result_).is<eta::ir::Expr>()){ throw std::runtime_error((*result_).to_string() + " is not an expression."); }
 		return Node::take_as<eta::ir::Expr>(result_);
 	}
 
 	inline std::unique_ptr<eta::ir::Stmt> trans_stmt(ast::Node& node) {
 		node.accept(*this);
+		if(!(*result_).is<eta::ir::Stmt>()){ throw std::runtime_error((*result_).to_string() + " is not a statement."); }
 		return Node::take_as<eta::ir::Stmt>(result_);
 	}
 };
