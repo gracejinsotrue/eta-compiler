@@ -1,3 +1,12 @@
+/**
+ * This class defines IR nodes, both high-level and canonical.
+ * Canonical IR nodes are same as high-level, except:
+ * 1. ESeq and ECall should not exist in canonical form.
+ * 2. SCall is added to the canonical statements.
+ */
+
+
+
 #ifndef __IR_AST_HPP__
 #define __IR_AST_HPP__
 
@@ -249,6 +258,16 @@ public:
   WITH_ACCEPT_IR()
 };
 
+class ExpStmt : public Stmt { 
+private:
+  std::unique_ptr<Expr> expr_;
+public:
+  ExpStmt(std::unique_ptr<Expr> expr) : expr_(std::move(expr)) {}
+  Expr &expr() { return *expr_; }
+  std::string to_string(size_t depth = 0) override;
+  WITH_ACCEPT_IR()
+};
+
 // Statements
 
 // Moves (assigns) the value of the source expression into the destination.
@@ -358,8 +377,10 @@ public:
   WITH_ACCEPT_IR()
 };
 
-// A function call as a statement (called for side effects). Tracks the number
-// of return values (n_rets) for multi-return functions.
+/*
+A function call as a statement (called for side effects). Tracks the number
+of return values (n_rets) for multi-return functions.
+*/
 class SCall : public Stmt {
 private:
   std::unique_ptr<Expr> target_;

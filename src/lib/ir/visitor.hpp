@@ -10,6 +10,7 @@ class Name;
 class BinOp;
 class ESeq;
 class ECall;
+class ExpStmt;
 class Move;
 class CJump;
 class Jump;
@@ -33,6 +34,7 @@ public:
   virtual void visit(BinOp &node) = 0;
   virtual void visit(ESeq &node) = 0;
   virtual void visit(ECall &node) = 0;
+  virtual void visit(ExpStmt &node) = 0;
   virtual void visit(Move &node) = 0;
   virtual void visit(CJump &node) = 0;
   virtual void visit(Jump &node) = 0;

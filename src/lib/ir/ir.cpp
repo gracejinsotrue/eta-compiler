@@ -150,4 +150,10 @@ std::string ECall::to_string(size_t depth) {
                                target_->to_string(), 
                                args_.empty() ? "" : " " + join(args_, " ")));
 }
+
+std::string ExpStmt::to_string(size_t depth) {
+    return std::string(depth * 2, ' ') + "(EXP\n" + 
+           expr_->to_string(depth + 1) + "\n" + 
+           std::string(depth * 2, ' ') + ")";
+}
 } // namespace eta::ir

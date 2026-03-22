@@ -530,6 +530,7 @@ void IRTranslator::visit(ast::Array& node) {
 
 void IRTranslator::visit(ast::CallStmt &node) { 
     node.call().accept(*this);
+    result_ = std::make_unique<eta::ir::ExpStmt>(Node::take_as<Expr>(result_));
 };
 
 }

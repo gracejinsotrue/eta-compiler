@@ -61,6 +61,7 @@ public:
   void visit(ECall &node) override;
 
   // Stmt nodes
+  void visit(ExpStmt &node) override {node.expr().accept(*this);}
   void visit(Move &node) override;
   void visit(CJump &node) override;
   void visit(Jump &node) override;
