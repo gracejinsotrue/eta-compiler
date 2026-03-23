@@ -103,40 +103,39 @@ namespace eta::ir {
     }
 
     void Canonicalizer::visit(Move &node) {
-        auto subsrc = lower_expr(node.source()); //s2;e2
-        auto& dest = node.dest();
-        if(dynamic_cast<Mem*>(&dest)){
-            if(subsrc.stmts.empty()){ //move-naive
-                auto subdest = lower_expr(dest);
+        auto subdest = lower_expr(node.dest());
+        auto subsrc = lower_expr(node.source()); 
+
+        if (auto* temp_node = dynamic_cast<Temp*>(subdest.expr.get())) {
+            auto stmts = std::move(subdest.stmts);
+            stmts.insert(stmts.end(), 
+                        std::make_move_iterator(subsrc.stmts.begin()), 
+                        std::make_move_iterator(subsrc.stmts.end()));
+            
+            stmts.push_back(mov(temp(temp_node->name()), std::move(subsrc.expr)));
+            result_ = Result{std::move(stmts), nullptr};
+
+        } else if (auto* mem_node = dynamic_cast<Mem*>(subdest.expr.get())) {
+            if(subsrc.stmts.empty()){ 
                 auto stmts = std::move(subdest.stmts);
                 stmts.push_back(mov(std::move(subdest.expr), std::move(subsrc.expr)));
                 result_ = Result{std::move(stmts), nullptr};
-                return;
-            } else { //general
-                auto subdest = lower_expr(dest); //s1;e1
+            } else { 
                 auto stmts = std::move(subdest.stmts);
                 std::string t = VarGen::make_temp();
-                stmts.push_back(mov(temp(t), std::move(subdest.expr)));
-                stmts.insert(
-                    stmts.end(),
-                    std::make_move_iterator(subsrc.stmts.begin()), 
-                    std::make_move_iterator(subsrc.stmts.end())
-                );
+                stmts.push_back(mov(temp(t), std::move(mem_node->expr_ptr()))); 
+                
+                stmts.insert(stmts.end(),
+                            std::make_move_iterator(subsrc.stmts.begin()), 
+                            std::make_move_iterator(subsrc.stmts.end()));
+
                 stmts.push_back(mov(mem(temp(t)), std::move(subsrc.expr)));
                 result_ = Result{std::move(stmts), nullptr};
-                return;
             }
-        } else if (auto* dest_ptr = dynamic_cast<Temp*>(&dest)){
-            auto stmts = std::move(subsrc.stmts);
-            stmts.push_back(mov(temp(dest_ptr->name()), std::move(subsrc.expr)));
-            result_ = Result{std::move(stmts), nullptr};
-            return;
         } else {
-            throw std::runtime_error("Move node contains illegal dest/source expression type: " 
-                + node.to_string()
-            );
+            throw std::runtime_error("Move destination must be Temp or Mem: " + node.to_string());
         }
-    };
+    }
 
 
     void Canonicalizer::visit(Return2 &node) {
