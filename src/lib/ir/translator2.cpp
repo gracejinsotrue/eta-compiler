@@ -149,7 +149,80 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
                 result_ = add(std::move(le), std::move(re));
                 return;
             } else {
-                throw std::runtime_error("Array concat not implemented");
+                std::string base1 = VarGen::make_temp();
+                std::string base2 = VarGen::make_temp();
+                std::string new_base = VarGen::make_temp();
+                std::string len1 = VarGen::make_temp();
+                std::string len2 = VarGen::make_temp();
+                std::string new_len = VarGen::make_temp();
+
+                std::vector<std::unique_ptr<Expr>> margs;
+                margs.push_back(add(mul(temp(new_len),const_(8)),const_(8)));
+
+                auto alloc = seq(
+                    mov(temp(base1), std::move(le)),
+                    mov(temp(base2), std::move(re)),
+                    mov(temp(len1), mem(sub(temp(base1), const_(8)))),
+                    mov(temp(len2), mem(sub(temp(base2), const_(8)))),
+                    mov(temp(new_len), add(temp(len1), temp(len2))),
+                    mov(temp(new_base), ecall(name(_MALLOC), std::move(margs), 1)),
+                    mov(mem(temp(new_base)), temp(new_len))
+                );
+
+                //copy 1st array
+                std::string cnt1 = VarGen::make_temp();
+                std::string guard1 = VarGen::make_label();
+                std::string loop1 = VarGen::make_label();
+                std::string fall1 = VarGen::make_label();
+                auto copy1 = seq(
+                    mov(temp(cnt1), const_(0)),
+                    label(guard1),
+                    cjump(binop(LT, temp(cnt1), temp(len1)), loop1, fall1),
+                    label(loop1),
+                    //[(new_base + 8) + (counter * 8)] <- [left_base + counter * 8]
+                    mov(mem(
+                        add(
+                            add(temp(new_base), const_(8)), 
+                            mul(temp(cnt1), const_(8))
+                        )
+                    ), mem(add(temp(base1), mul(temp(cnt1), const_(8))))),
+                    mov(temp(cnt1), add(temp(cnt1), const_(1))),
+                    jump(name(guard1)),
+                    label(fall1)
+                );
+
+                //copy 2nd array
+                std::string cnt2 = VarGen::make_temp();
+                std::string guard2 = VarGen::make_label();
+                std::string loop2 = VarGen::make_label();
+                std::string fall2 = VarGen::make_label();
+                auto copy2 = seq(
+                    mov(temp(cnt2), const_(0)),
+                    label(guard2),
+                    cjump(binop(LT, temp(cnt2), temp(len2)), loop2, fall2),
+                    label(loop2),
+                    //[(new_base + 8) + (counter * 8)] <- [left_base + counter * 8]
+                    mov(mem(
+                        add(
+                            add(temp(new_base), const_(8)), 
+                            mul(add(temp(len1), temp(cnt2)), const_(8))
+                        )
+                    ), mem(add(temp(base2), mul(temp(cnt2), const_(8))))),
+                    mov(temp(cnt2), add(temp(cnt2), const_(1))),
+                    jump(name(guard2)),
+                    label(fall2)
+                );
+
+                auto whole_stmt = seq(
+                    std::move(alloc),
+                    std::move(copy1),
+                    std::move(copy2)
+                );
+
+                result_ = eseq(
+                    std::move(whole_stmt), add(temp(new_base), const_(8))
+                );
+
             }
             break;
         // case AND:
