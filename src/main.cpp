@@ -87,32 +87,21 @@ void run_java_interpreter(std::string script_path, std::string ir_file) {
 
 /* TODO: move this somewhere else? */
 std::unique_ptr<eta::ir::CompUnit> lower_ir_tree(std::unique_ptr<eta::ir::CompUnit> hir_root) {
-    // 1. Create a new, empty CompUnit for the Lowered IR
   auto lir_root = std::make_unique<eta::ir::CompUnit>(hir_root->name());
-
-  // 2. Iterate through all the functions in the high-level CompUnit
-  for (auto& [func_name, func_decl] : hir_root->functions()) {
-      
-    // Create a fresh canonicalizer for each function 
-    // to ensure clean internal state
+  lir_root->constants() = hir_root->constants();
+  lir_root->data() = hir_root->data();
+  for (auto& [og_name, func_decl] : hir_root->functions()) {
     eta::ir::Canonicalizer canonicalizer;
-
-    // 3. Extract the function body (assuming it's a Stmt) and canonicalize it
     std::vector<std::unique_ptr<eta::ir::Stmt>> lowered_stmts = 
     canonicalizer.canonicalize(func_decl->body());
-
     auto wrap = std::make_unique<eta::ir::SSeq>(std::move(lowered_stmts));
-
     auto lowered_func = std::make_unique<eta::ir::FuncDecl>(
       func_decl->name(), 
       std::move(wrap)
     );
-
-    // 5. Add it to your new LIR CompUnit
     lir_root->functions().emplace(func_decl->name(), std::move(lowered_func));
   }
 
-  // 6. Return the fully lowered program!
   return lir_root;
 }
 
@@ -177,9 +166,9 @@ int run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       // emitted IR is in canonical block order expected by the PA4 checker.
       
       // TODO
-      // eta::ir::IRReorderer reorderer;
-      // reorderer.reorder(*unit);
       std::unique_ptr<eta::ir::CompUnit> lowered = lower_ir_tree(std::move(unit));
+      eta::ir::IRReorderer reorderer;
+      reorderer.reorder(*lowered);
 
       // If optimizations are enabled, fold constants after reordering so newly
       // introduced expressions (e.g. condition negations) are also folded.

@@ -19,7 +19,7 @@ std::string IRReorderer::fresh_label() {
 
 bool IRReorderer::is_block_terminator(Stmt &stmt) {
   // Block boundaries are determined by explicit control-transfer statements.
-  return stmt.is<CJump>() || stmt.is<Jump>() || stmt.is<Return>();
+  return stmt.is<CJump>() || stmt.is<Jump>() || stmt.is<Return2>();
 }
 
 std::optional<std::string> IRReorderer::jump_target_label(Jump &jump) {
