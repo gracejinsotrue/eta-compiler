@@ -35,11 +35,17 @@ private:
         std::vector<std::unique_ptr<Stmt>> stmts;
         stmts.reserve(a.stmts.size() + b.stmts.size());
 
-        for (auto &s : a.stmts) stmts.push_back(std::move(s));
-        for (auto &s : b.stmts) stmts.push_back(std::move(s));
+        stmts.insert(stmts.end(),
+                    std::make_move_iterator(a.stmts.begin()),
+                    std::make_move_iterator(a.stmts.end()));
+
+        stmts.insert(stmts.end(),
+                    std::make_move_iterator(b.stmts.begin()),
+                    std::make_move_iterator(b.stmts.end()));
 
         return Result{std::move(stmts), std::move(b.expr)};
     }
+
 
     Result lower_expr(Expr &e) {
         e.accept(*this);
