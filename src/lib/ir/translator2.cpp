@@ -191,87 +191,57 @@ void IRTranslator::visit(ast::FunctionCall& node){
     result_ = ecall(name(manname), std::move(args), type_info->num_returns());
 }
 
-
-void IRTranslator::visit(ast::Assignment& node){
+void IRTranslator::visit(ast::Assignment& node) {
+    auto& lhs = node.lhs();
+    auto& rhs = node.init_vals();
     std::vector<std::unique_ptr<Stmt>> stmts;
 
-    if(node.lhs().size() > 1){
-        auto& lhs = node.lhs();
-        auto& rhs = node.init_vals();
-
-        if(lhs.size() == rhs.size()){
-            size_t n = lhs.size();
-            std::vector<std::string> buffers;
-
-            for(auto& r_node : rhs){
-                auto tmp = VarGen::make_temp();
-                buffers.push_back(tmp);
-                auto ir_rhs = trans_expr(*r_node);
-                stmts.push_back(mov(temp(tmp), std::move(ir_rhs)));
-            }
-
-            for(size_t i = 0; i < lhs.size(); i++){
-                if(!lhs[i]) continue;
-                if(auto* decl = dynamic_cast<ast::Decl*>(lhs[i].get())){
-                    stmts.push_back(trans_stmt(*decl));
-                    std::string dest_temp = temp_map_[decl->id().name()]; //shouldn't fail
-                    stmts.push_back(mov(temp(dest_temp), temp(buffers[i])));
-                } else {
-                    lhs[i]->accept(*this);
-                    auto dest = Node::take_as<ir::Expr>(result_);
-                    stmts.push_back(mov(std::move(dest), temp(buffers[i])));
-                }
-            }
-
-            result_ = seq(std::move(stmts));
-            return;
-        } else if (node.init_vals().size() == 1){
-            auto call = trans_expr(*rhs[0]); //function call is expr
-            stmts.push_back(expstmt(std::move(call)));
-            for (size_t i = 0; i < lhs.size(); ++i) {
-                if (!lhs[i]) continue;
-
-                if (auto* decl = dynamic_cast<ast::Decl*>(lhs[i].get())) {
-                    stmts.push_back(trans_stmt(*decl));
-                    std::string dest_temp = temp_map_[decl->id().name()];
-                    stmts.push_back(mov(temp(dest_temp), temp("_RV" + std::to_string(i + 1))));
-                } else {
-                    lhs[i]->accept(*this);
-                    auto dest = Node::take_as<ir::Expr>(result_);
-                    stmts.push_back(mov(std::move(dest), temp("_RV" + std::to_string(i + 1))));
-                }
-            }
-
-            result_ = seq(std::move(stmts));
-            return;
-        } else {
-            throw std::runtime_error("Multiassign encountered illegal assignment");
+    auto move_to_target = [&](ast::Node* target, std::unique_ptr<ir::Expr> src_expr) {
+        if (!target) return;
+        // _ = ...
+        if (auto* id_lval = dynamic_cast<ast::IdLval*>(target)) {
+            if (id_lval->id().name() == "_") return;
         }
-    }
-    
-    auto& lhs_node = *node.lhs()[0];
-    auto& rhs_node = *node.init_vals()[0];
+        // x:int = ...
+        if (auto* decl = dynamic_cast<ast::Decl*>(target)) {
+            stmts.push_back(trans_stmt(*decl));
+            std::string dest_temp = temp_map_[decl->id().name()];
+            stmts.push_back(mov(temp(dest_temp), std::move(src_expr)));
+        }
+        // x = ...
+        else {
+            target->accept(*this);
+            auto dest = Node::take_as<ir::Expr>(result_);
+            stmts.push_back(mov(std::move(dest), std::move(src_expr)));
+        }
+    };
 
-    // Case 1: The LHS is a fresh variable declaration (e.g., x:int = 2)
-    if (auto* decl = dynamic_cast<ast::Decl*>(&lhs_node)) {
-        auto decl_stmt = trans_stmt(lhs_node);
-        std::string dest_temp = temp_map_[decl->id().name()];
-        auto rhs_val = trans_expr(rhs_node);
-        result_ = seq(
-            std::move(decl_stmt),
-            mov(temp(dest_temp), std::move(rhs_val))
-        );
-        return;
-    } 
-    // Case 2: The LHS is an existing LValue (e.g., x = 2, arr[0] = 5)
-    else {
-        auto lhs_val = trans_expr(lhs_node);
-        auto rhs_val = trans_expr(rhs_node);
-        result_ = mov(std::move(lhs_val), std::move(rhs_val));
-        return;
+    if (lhs.size() > 1 && rhs.size() == 1) {
+        // --- Case A: Multi-return Function Call ---
+        stmts.push_back(expstmt(trans_expr(*rhs[0]))); 
+
+        for (size_t i = 0; i < lhs.size(); ++i) {
+            move_to_target(lhs[i].get(), temp("_RV" + std::to_string(i + 1)));
+        }
+
+    } else if (lhs.size() == rhs.size()) {
+        // --- Case B: Parallel/Single Assignment ---
+        std::vector<std::string> buffers;
+        for (auto& r_node : rhs) {
+            std::string tmp = VarGen::make_temp();
+            buffers.push_back(tmp);
+            stmts.push_back(mov(temp(tmp), trans_expr(*r_node)));
+        }
+
+        for (size_t i = 0; i < lhs.size(); ++i) {
+            move_to_target(lhs[i].get(), temp(buffers[i]));
+        }
+    } else {
+        throw std::runtime_error("Assignment size mismatch");
     }
+
+    result_ = seq(std::move(stmts));
 }
-
 
 void IRTranslator::visit(ast::Block& node){
     std::vector<std::unique_ptr<Stmt>> stmts;
