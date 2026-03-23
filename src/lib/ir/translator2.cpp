@@ -222,7 +222,7 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
                 result_ = eseq(
                     std::move(whole_stmt), add(temp(new_base), const_(8))
                 );
-
+                return;
             }
             break;
         // case AND:
