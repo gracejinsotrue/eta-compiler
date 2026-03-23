@@ -193,36 +193,82 @@ void IRTranslator::visit(ast::FunctionCall& node){
 
 
 void IRTranslator::visit(ast::Assignment& node){
-    if(node.lhs().size() != 1 || node.init_vals().size() != 1){
-        throw std::runtime_error("Multassign not implemented");
-    } 
+    std::vector<std::unique_ptr<Stmt>> stmts;
+
+    if(node.lhs().size() > 1){
+        auto& lhs = node.lhs();
+        auto& rhs = node.init_vals();
+
+        if(lhs.size() == rhs.size()){
+            size_t n = lhs.size();
+            std::vector<std::string> buffers;
+
+            for(auto& r_node : rhs){
+                auto tmp = VarGen::make_temp();
+                buffers.push_back(tmp);
+                auto ir_rhs = trans_expr(*r_node);
+                stmts.push_back(mov(temp(tmp), std::move(ir_rhs)));
+            }
+
+            for(size_t i = 0; i < lhs.size(); i++){
+                if(!lhs[i]) continue;
+                if(auto* decl = dynamic_cast<ast::Decl*>(lhs[i].get())){
+                    stmts.push_back(trans_stmt(*decl));
+                    std::string dest_temp = temp_map_[decl->id().name()]; //shouldn't fail
+                    stmts.push_back(mov(temp(dest_temp), temp(buffers[i])));
+                } else {
+                    lhs[i]->accept(*this);
+                    auto dest = Node::take_as<ir::Expr>(result_);
+                    stmts.push_back(mov(std::move(dest), temp(buffers[i])));
+                }
+            }
+
+            result_ = seq(std::move(stmts));
+            return;
+        } else if (node.init_vals().size() == 1){
+            auto call = trans_expr(*rhs[0]); //function call is expr
+            stmts.push_back(expstmt(std::move(call)));
+            for (size_t i = 0; i < lhs.size(); ++i) {
+                if (!lhs[i]) continue;
+
+                if (auto* decl = dynamic_cast<ast::Decl*>(lhs[i].get())) {
+                    stmts.push_back(trans_stmt(*decl));
+                    std::string dest_temp = temp_map_[decl->id().name()];
+                    stmts.push_back(mov(temp(dest_temp), temp("_RV" + std::to_string(i + 1))));
+                } else {
+                    lhs[i]->accept(*this);
+                    auto dest = Node::take_as<ir::Expr>(result_);
+                    stmts.push_back(mov(std::move(dest), temp("_RV" + std::to_string(i + 1))));
+                }
+            }
+
+            result_ = seq(std::move(stmts));
+            return;
+        } else {
+            throw std::runtime_error("Multiassign encountered illegal assignment");
+        }
+    }
     
     auto& lhs_node = *node.lhs()[0];
     auto& rhs_node = *node.init_vals()[0];
 
     // Case 1: The LHS is a fresh variable declaration (e.g., x:int = 2)
     if (auto* decl = dynamic_cast<ast::Decl*>(&lhs_node)) {
-        // 1. Evaluate the decl to bind the name in temp_map_ 
-        // (and get any memory alloc stmts if it's an array)
         auto decl_stmt = trans_stmt(lhs_node);
-        
-        // 2. Fetch the newly generated temporary string from the map
         std::string dest_temp = temp_map_[decl->id().name()];
-        
-        // 3. Evaluate the RHS
         auto rhs_val = trans_expr(rhs_node);
-        
-        // 4. Sequence the declaration effects with the actual move!
         result_ = seq(
             std::move(decl_stmt),
             mov(temp(dest_temp), std::move(rhs_val))
         );
+        return;
     } 
     // Case 2: The LHS is an existing LValue (e.g., x = 2, arr[0] = 5)
     else {
         auto lhs_val = trans_expr(lhs_node);
         auto rhs_val = trans_expr(rhs_node);
         result_ = mov(std::move(lhs_val), std::move(rhs_val));
+        return;
     }
 }
 
