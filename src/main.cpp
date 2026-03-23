@@ -113,7 +113,7 @@ std::unique_ptr<eta::ir::CompUnit> lower_ir_tree(std::unique_ptr<eta::ir::CompUn
 //          &ir_out, const bool is_eta, const bool debug) {
 int run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
          std::ostream &parse_out, std::ostream &type_out, std::ostream &ir_out,
-         const bool is_eta, const bool debug, const bool disable_opt) {
+         const bool is_eta, const bool disable_opt, const bool debug) {
 
   /* This is stupid, but we need this lexer-only block so that test-harness
    * passes */
