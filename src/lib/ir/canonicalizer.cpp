@@ -50,6 +50,8 @@ namespace eta::ir {
         std::vector<std::unique_ptr<Stmt>> stmts;
         std::vector<std::unique_ptr<Expr>> new_args;
 
+        auto name_lowered = lower_expr(node.target());
+
         auto unroll = [&](Expr& e){
             auto subexpr = lower_expr(e);
             stmts.insert(
@@ -62,15 +64,11 @@ namespace eta::ir {
             new_args.push_back(temp(tmp));
         };
 
-        unroll(node.target());
         for(auto &arg : node.args()){
             unroll(*arg);
         }
 
-        auto new_target = std::move(new_args.front());
-        new_args.erase(new_args.begin());
-
-        stmts.push_back(scall(node.nrets(), std::move(new_target), std::move(new_args)));
+        stmts.push_back(scall(node.nrets(), std::move(name_lowered.expr), std::move(new_args)));
 
         result_ = Result{std::move(stmts), temp("_RV1")};
     }
@@ -111,7 +109,7 @@ namespace eta::ir {
             if(subsrc.stmts.empty()){ //move-naive
                 auto subdest = lower_expr(dest);
                 auto stmts = std::move(subdest.stmts);
-                stmts.push_back(mov(mem(std::move(subdest.expr)), std::move(subsrc.expr)));
+                stmts.push_back(mov(std::move(subdest.expr), std::move(subsrc.expr)));
                 result_ = Result{std::move(stmts), nullptr};
                 return;
             } else { //general
@@ -134,7 +132,7 @@ namespace eta::ir {
             result_ = Result{std::move(stmts), nullptr};
             return;
         } else {
-            throw std::runtime_error("Move node containis illegal dest/source expression type: " 
+            throw std::runtime_error("Move node contains illegal dest/source expression type: " 
                 + node.to_string()
             );
         }
@@ -156,10 +154,38 @@ namespace eta::ir {
     }
 
 
-    void Canonicalizer::visit(BinOp &node) {};
-    void Canonicalizer::visit(Return &node) {};
-    void Canonicalizer::visit(SCall &node) {};
-    void Canonicalizer::visit(FuncDecl &node) {};
-    void Canonicalizer::visit(Data &node) {};
-    void Canonicalizer::visit(CompUnit &node) {};
+    //TODO: support different ops.
+    void Canonicalizer::visit(BinOp &node) {
+        if(is_commutative(node.left()) && is_commutative(node.right())){
+            auto sub_left = lower_expr(node.left());
+            auto sub_right = lower_expr(node.right());
+            auto stmts = std::move(sub_left.stmts);
+            stmts.insert(
+                stmts.end(), 
+                std::make_move_iterator(sub_right.stmts.begin()), 
+                std::make_move_iterator(sub_right.stmts.end())
+            );
+            result_ = Result{std::move(stmts), binop(node.op_type(), std::move(sub_left.expr), std::move(sub_right.expr))};
+            return;
+        } else {
+            auto sub_left = lower_expr(node.left());
+            auto sub_right = lower_expr(node.right());
+            auto stmts = std::move(sub_left.stmts);
+            std::string t = VarGen::make_temp();
+            stmts.push_back(mov(temp(t), std::move(sub_left.expr)));
+            stmts.insert(
+                stmts.end(), 
+                std::make_move_iterator(sub_right.stmts.begin()), 
+                std::make_move_iterator(sub_right.stmts.end())
+            );
+            result_ = Result{std::move(stmts), binop(node.op_type(), temp(t), std::move(sub_right.expr))};
+        }
+    };
+
+    //Not used:
+    void Canonicalizer::visit(Return &node) { throw std::runtime_error("Lowering Return unimplemented"); };
+    void Canonicalizer::visit(SCall &node) { throw std::runtime_error("Lowering SCall unimplemented"); };
+    void Canonicalizer::visit(FuncDecl &node) { throw std::runtime_error("Lowering FuncDecl unimplemented"); };
+    void Canonicalizer::visit(Data &node) { throw std::runtime_error("Lowering Data unimplemented"); };
+    void Canonicalizer::visit(CompUnit &node) { throw std::runtime_error("Lowering CompUnit unimplemented"); };
 }

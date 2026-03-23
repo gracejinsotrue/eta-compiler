@@ -57,6 +57,12 @@ private:
         return std::move(result_);
     }
 
+    bool is_commutative(const Expr& e) {
+        return dynamic_cast<const Const*>(&e) ||
+            dynamic_cast<const Name*>(&e) ||
+            dynamic_cast<const Temp*>(&e);
+    };
+
 public:
     Canonicalizer() = default;
 

@@ -107,13 +107,18 @@ void IRTranslator::visit(ast::Char &node) {
 };
 
 void IRTranslator::visit(ast::Str &node) { 
-    std::vector<uint64_t> data = {node.value().size()};
+    std::vector<uint64_t> data = { node.value().size() };
     for (const uint64_t c : node.value()) {
         data.push_back(c);
     }
     std::string data_name = std::format("string_const{}", string_const_idx++);
     root_->constants().emplace(data_name, Data(data_name, data));
-    result_ = name(data_name);
+
+    result_ = binop(
+        OpType::ADD,
+        name(data_name),
+        const_(8)
+    );
 };
 
 /* TODO: no short-circuit yet for (AND and OR) */
@@ -369,7 +374,7 @@ std::unique_ptr<Stmt> IRTranslator::array_alloc(
 */
 void IRTranslator::visit(ast::FunctionDef& node){
     temp_map_.clear();
-    std::string name = mangler_.mangle_function(node.id().name(), *ctx_);
+    std::string _name = mangler_.mangle_function(node.id().name(), *ctx_);
 
     std::vector<std::unique_ptr<Stmt>> moves;
     auto& params = node.params();
@@ -388,9 +393,9 @@ void IRTranslator::visit(ast::FunctionDef& node){
     }
 
     auto body = trans_stmt(node.body());
-    
+
     result_ = std::make_unique<eta::ir::FuncDecl>(
-        name, 
+        _name, 
         seq(
             seq(std::move(moves)),
             std::move(body)
