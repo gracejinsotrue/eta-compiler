@@ -101,6 +101,7 @@ namespace eta::ir {
         result_ = Result{std::move(stmts), nullptr};
     }
 
+    /** TODO: There are rooms for optimizing moves if we know e1 and e2 commutes. */
     void Canonicalizer::visit(Move &node) {
         auto subdest = lower_expr(node.dest());
         auto subsrc = lower_expr(node.source()); 

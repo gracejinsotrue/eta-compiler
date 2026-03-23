@@ -201,7 +201,6 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
                     label(guard2),
                     cjump(binop(LT, temp(cnt2), temp(len2)), loop2, fall2),
                     label(loop2),
-                    //[(new_base + 8) + (counter * 8)] <- [left_base + counter * 8]
                     mov(mem(
                         add(
                             add(temp(new_base), const_(8)), 
