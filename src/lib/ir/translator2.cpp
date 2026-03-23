@@ -60,8 +60,27 @@ std::unique_ptr<Stmt> IRTranslator::C_trans(ast::Expr& e, std::string t, std::st
     return cjump(std::move(cond_expr), t, f);
 }
 
+void IRTranslator::visit(ast::UnaryExpr &node) { 
+    auto operand = trans_expr(node.operand());
+    switch(node.op()){
+        case ast::UnOp::UMINUS: {
+            result_ = binop(SUB, const_(0), std::move(operand));
+            return;
+        }
+        case ast::UnOp::NOT: {
+            result_ = binop(XOR, std::move(operand), const_(1));
+            return;
+        }
+        case ast::UnOp::LENGTH: {
+            result_ = mem(binop(SUB, std::move(operand), const_(8)));
+            return;
+        }
+        default:
+            throw std::runtime_error("Unrecognized unary expression");
+    }
+};
 
-void IRTranslator::visit(ast::UnaryExpr &node) { throw std::runtime_error("UnaryExpr not implemented"); };
+
 void IRTranslator::visit(ast::IntAnnotation &node) { throw std::runtime_error("IntAnnotation not implemented"); };
 void IRTranslator::visit(ast::BoolAnnotation &node) { throw std::runtime_error("BoolAnnotation not implemented"); };
 void IRTranslator::visit(ast::ArrayAnnotation &node) { throw std::runtime_error("ArrayAnnotation not implemented"); };
