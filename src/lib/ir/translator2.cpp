@@ -64,7 +64,7 @@ void IRTranslator::visit(ast::UnaryExpr &node) {
     auto operand = trans_expr(node.operand());
     switch(node.op()){
         case ast::UnOp::UMINUS: {
-            result_ = binop(SUB, const_(0), std::move(operand));
+            result_ = sub(const_(0), std::move(operand));
             return;
         }
         case ast::UnOp::NOT: {
@@ -72,7 +72,7 @@ void IRTranslator::visit(ast::UnaryExpr &node) {
             return;
         }
         case ast::UnOp::LENGTH: {
-            result_ = mem(binop(SUB, std::move(operand), const_(8)));
+            result_ = mem(sub(std::move(operand), const_(8)));
             return;
         }
         default:
@@ -133,18 +133,25 @@ void IRTranslator::visit(ast::Str &node) {
     std::string data_name = std::format("string_const{}", string_const_idx++);
     root_->constants().emplace(data_name, Data(data_name, data));
 
-    result_ = binop(
-        OpType::ADD,
-        name(data_name),
-        const_(8)
-    );
+    result_ = add(name(data_name), const_(8));
 };
 
 /* TODO: no short-circuit yet for (AND and OR) */
 void IRTranslator::visit(ast::BinaryExpr &node) {
     OpType op = convert_op(node.op());
 
+    auto le = trans_expr(node.left());
+    auto re = trans_expr(node.right());
+
     switch (op){
+        case ADD:
+            if (!dynamic_cast<Array *>(node.left().type.get())) {
+                result_ = add(std::move(le), std::move(re));
+                return;
+            } else {
+                throw std::runtime_error("Array concat not implemented");
+            }
+            break;
         // case AND:
         // case OR:
             // auto x = temp_generator_.VarGen::make_temp();
@@ -304,13 +311,13 @@ void IRTranslator::visit(ast::Decl &node){
             auto size_expr = trans_expr(arr_ann->size());
 
             std::vector<std::unique_ptr<Expr>> malloc_args;
-            malloc_args.push_back(binop(ADD, binop(MUL, temp(tn), const_(_BYTE_)), const_(_BYTE_)));
+            malloc_args.push_back(add(mul(temp(tn), const_(_BYTE_)), const_(_BYTE_)));
             
             std::vector<std::unique_ptr<Stmt>> stmts;
             stmts.push_back(mov(temp(tn), std::move(size_expr)));
             stmts.push_back(mov(temp(tm), ecall(name(_MALLOC), std::move(malloc_args), 1)));
             stmts.push_back(mov(mem(temp(tm)), temp(tn)));
-            stmts.push_back(mov(temp(xname), binop(ADD, temp(tm), const_(_BYTE_))));
+            stmts.push_back(mov(temp(xname), add(temp(tm), const_(_BYTE_))));
 
             if (auto* inner = dynamic_cast<ast::ArrayAnnotation*>(&arr_ann->inner_annotation())) {
                 if (inner->has_size()) {
@@ -358,7 +365,7 @@ std::unique_ptr<Stmt> IRTranslator::array_alloc(
 
     // --- malloc ---
     std::vector<std::unique_ptr<Expr>> malloc_args;
-    malloc_args.push_back(binop(ADD, binop(MUL, temp(inner_length), const_(_BYTE_)), const_(_BYTE_)));
+    malloc_args.push_back(add(mul(temp(inner_length), const_(_BYTE_)), const_(_BYTE_)));
     
     auto malloc_expr = ecall(name(_MALLOC), std::move(malloc_args), 1);
 
@@ -369,7 +376,7 @@ std::unique_ptr<Stmt> IRTranslator::array_alloc(
 
     // inner_base ← inner_ptr + 8
     stmts.push_back(
-        mov(temp(inner_base), binop(ADD, temp(inner_ptr), const_(_BYTE_)))
+        mov(temp(inner_base), add(temp(inner_ptr), const_(_BYTE_)))
     );
 
     // outer[i] ← inner_base
@@ -377,7 +384,7 @@ std::unique_ptr<Stmt> IRTranslator::array_alloc(
         mov(
             mem(binop(ADD,
                 temp(outer_ptr),
-                binop(MUL, temp(counter), const_(_BYTE_))
+                mul(temp(counter), const_(_BYTE_))
             )),
             temp(inner_base)
         )
@@ -394,7 +401,7 @@ std::unique_ptr<Stmt> IRTranslator::array_alloc(
 
     // counter++
     stmts.push_back(
-        mov(temp(counter), binop(ADD, temp(counter), const_(1)))
+        mov(temp(counter), add(temp(counter), const_(1)))
     );
 
     stmts.push_back(jump(name(guard)));
@@ -504,14 +511,14 @@ void IRTranslator::visit(ast::SubscriptExpr& node){
         seq(
             mov(temp(ta), std::move(arr_expr)),
             mov(temp(ti), std::move(idx_expr)),
-            mov(temp(tn), mem(binop(SUB, temp(ta), const_(_BYTE_)))),
+            mov(temp(tn), mem(sub(temp(ta), const_(_BYTE_)))),
             cjump(binop(ULT, temp(ti), temp(tn)), l_ok, l_err),
             label(l_err),
             expstmt(ecall(name(_ETA_OUT_OF_BOUNDS), {}, 0)),
             label(l_ok)
         ),
         mem(
-            binop(ADD, temp(ta), binop(MUL, temp(ti), const_(_BYTE_)))
+            add(temp(ta), mul(temp(ti), const_(_BYTE_)))
         )
     );
 }
@@ -527,7 +534,7 @@ void IRTranslator::visit(ast::SubscriptLval& node) {
     auto index_expr = trans_expr(node.index());
 
     auto dest_mem = mem(
-        binop(ADD, temp(ta), binop(MUL, temp(ti), const_(_BYTE_)))
+        add(temp(ta), mul(temp(ti), const_(_BYTE_)))
     );
 
     result_ = eseq(
@@ -535,7 +542,7 @@ void IRTranslator::visit(ast::SubscriptLval& node) {
             mov(temp(ta), std::move(arr_expr)),
             mov(temp(ti), std::move(index_expr)),
             cjump(
-                binop(ULT, temp(ti), mem(binop(SUB, temp(ta), const_(_BYTE_)))), 
+                binop(ULT, temp(ti), mem(sub(temp(ta), const_(_BYTE_)))), 
                 l_ok, 
                 l_err
             ),
@@ -560,7 +567,7 @@ void IRTranslator::visit(ast::Array& node) {
         auto e_val = trans_expr(*elements[i]); 
         //this recursion automatically handles multi dimensional array
         init_stmts.push_back(mov(
-            mem(binop(ADD, temp(tm), const_((i + 1) * 8))),
+            mem(add(temp(tm), const_((i + 1) * 8))),
             std::move(e_val)
         ));
     }
@@ -576,7 +583,7 @@ void IRTranslator::visit(ast::Array& node) {
             mov(mem(temp(tm)), const_(n)),
             seq(std::move(init_stmts)) 
         ),
-        binop(ADD, temp(tm), const_(_BYTE_))
+        add(temp(tm), const_(_BYTE_))
     );
 }
 
