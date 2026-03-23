@@ -137,19 +137,20 @@ namespace eta::ir {
         }
     }
 
-
     void Canonicalizer::visit(Return2 &node) {
-        std::vector<std::unique_ptr<Expr>> copies;
+        std::vector<std::unique_ptr<Stmt>> final_stmts;
+        std::vector<std::unique_ptr<Expr>> clean_exprs;
 
         for (auto& expr : node.exprs()) {
             auto sub = lower_expr(*expr);
-            copies.push_back(std::move(sub.expr));
+            final_stmts.insert(final_stmts.end(), 
+                            std::make_move_iterator(sub.stmts.begin()), 
+                            std::make_move_iterator(sub.stmts.end()));
+            clean_exprs.push_back(std::move(sub.expr));
         }
 
-        std::vector<std::unique_ptr<Stmt>> stmts;
-        stmts.push_back(return_(std::move(copies)));
-
-        result_ = Result{std::move(stmts), nullptr};
+        final_stmts.push_back(return_(std::move(clean_exprs)));
+        result_ = Result{std::move(final_stmts), nullptr};
     }
 
 
