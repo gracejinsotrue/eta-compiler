@@ -460,6 +460,7 @@ void IRTranslator::visit(ast::SubscriptExpr& node){
     auto ti = VarGen::make_temp();
     auto tn = VarGen::make_temp();
     auto l_ok = VarGen::make_label();
+    auto l_err = VarGen::make_label();
 
     auto arr_expr = trans_expr(node.arr());
     auto idx_expr = trans_expr(node.index());
@@ -469,7 +470,9 @@ void IRTranslator::visit(ast::SubscriptExpr& node){
             mov(temp(ta), std::move(arr_expr)),
             mov(temp(ti), std::move(idx_expr)),
             mov(temp(tn), mem(binop(SUB, temp(ta), const_(_BYTE_)))),
-            cjump(binop(ULT, temp(ti), temp(tn)), l_ok, _ETA_OUT_OF_BOUNDS),
+            cjump(binop(ULT, temp(ti), temp(tn)), l_ok, l_err),
+            label(l_err),
+            expstmt(ecall(name(_ETA_OUT_OF_BOUNDS), {}, 0)),
             label(l_ok)
         ),
         mem(
@@ -482,7 +485,9 @@ void IRTranslator::visit(ast::SubscriptExpr& node){
 void IRTranslator::visit(ast::SubscriptLval& node) {
     std::string ta = VarGen::make_temp();
     std::string ti = VarGen::make_temp();
-    std::string l_ok = VarGen::make_label(); 
+    std::string l_ok = VarGen::make_label();
+    std::string l_err = VarGen::make_label();
+
     auto arr_expr = trans_expr(node.arr());
     auto index_expr = trans_expr(node.index());
 
@@ -497,8 +502,10 @@ void IRTranslator::visit(ast::SubscriptLval& node) {
             cjump(
                 binop(ULT, temp(ti), mem(binop(SUB, temp(ta), const_(_BYTE_)))), 
                 l_ok, 
-                _ETA_OUT_OF_BOUNDS
+                l_err
             ),
+            label(l_err),
+            expstmt(ecall(name(_ETA_OUT_OF_BOUNDS), {}, 0)),
             label(l_ok)
         ),
         std::move(dest_mem)
