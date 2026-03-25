@@ -1,7 +1,7 @@
 #include "translator2.hpp"
-#include "builder.hpp"
+#include "node_factory.hpp"
 
-using namespace eta::ir::builder;
+using namespace eta::ir::node_factory;
 
 constexpr uint64_t _BYTE_ = 8;
 const std::string _ETA_OUT_OF_BOUNDS = "_eta_out_of_bounds";

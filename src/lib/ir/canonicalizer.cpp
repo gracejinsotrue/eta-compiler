@@ -1,8 +1,8 @@
 #include "canonicalizer.hpp"
-#include "builder.hpp"
+#include "node_factory.hpp"
 #include "backend-utils/fresh_gen.hpp"
 
-using namespace eta::ir::builder;
+using namespace eta::ir::node_factory;
 
 namespace eta::ir {
 

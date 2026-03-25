@@ -1,12 +1,12 @@
 #include "visitor.hpp"
 #include "ir.hpp"
-#include "builder.hpp"
+#include "node_factory.hpp"
 #include "context.hpp"
 #include <memory>
 #include <vector>
 #include <unordered_map>
 
-using namespace eta::ir::builder;
+using namespace eta::ir::node_factory;
 
 namespace eta::ir {
 
