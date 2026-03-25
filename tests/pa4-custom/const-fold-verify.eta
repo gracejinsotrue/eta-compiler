@@ -1,0 +1,32 @@
+use io
+use conv
+
+main(args: int[][]) {
+    // These should all be constant-folded at IR level
+    // (verify by checking .ir file has CONST results, not BinOps)
+
+    // Arithmetic folds
+    println(unparseInt(3 + 4))
+    println(unparseInt(100 - 37))
+    println(unparseInt(6 * 7))
+    println(unparseInt(99 / 10))
+    println(unparseInt(99 % 10))
+
+    // Nested fold
+    println(unparseInt((2 + 3) * (4 + 1)))
+
+    // Comparison folds
+    if (1 < 2) println("lt: ok")
+    if (5 == 5) println("eq: ok")
+    if (3 != 4) println("ne: ok")
+
+    // Fold should NOT happen for division by zero
+    // (this is a runtime test — if it folds 1/0, it would crash at compile time)
+    // We just test that the other folds produce correct values.
+
+    // Shift-like operations via multiply
+    println(unparseInt(1 * 1024))
+
+    // Negative constant fold
+    println(unparseInt(0 - 42))
+}

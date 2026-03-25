@@ -1,0 +1,85 @@
+use io
+use conv
+
+main(args: int[][]) {
+    // If-only, condition true
+    if (true) println("if-true: ok")
+
+    // If-only, condition false (nothing printed)
+    if (false) println("ERROR: if-false")
+
+    // If-else
+    if (1 > 2) println("ERROR")
+    else println("if-else: ok")
+
+    // Nested if-else chain
+    x: int = 15
+    if (x < 10) println("small")
+    else if (x < 20) println("medium")
+    else println("large")
+
+    // If with block body
+    if (true) {
+        print("block ")
+        println("body")
+    }
+
+    // While loop with counter
+    i: int = 0
+    while i < 5 {
+        if (i > 0) print(" ")
+        print(unparseInt(i))
+        i = i + 1
+    }
+    println("")
+
+    // While that never executes
+    while false {
+        println("ERROR: unreachable")
+    }
+    println("while-false: ok")
+
+    // Nested loops
+    r: int = 0
+    count: int = 0
+    while r < 3 {
+        c: int = 0
+        while c < 3 {
+            if (count > 0) print(" ")
+            print(unparseInt(r * 3 + c))
+            count = count + 1
+            c = c + 1
+        }
+        r = r + 1
+    }
+    println("")
+
+    // While with complex boolean condition
+    a: int = 0
+    b: int = 10
+    while (a < 5) & (b > 5) {
+        a = a + 1
+        b = b - 1
+    }
+    print(unparseInt(a))
+    print(" ")
+    println(unparseInt(b))
+
+    // Deeply nested if
+    if (true) {
+        if (true) {
+            if (true) {
+                println("deep: ok")
+            }
+        }
+    }
+
+    // If-else where both branches return from a function
+    println(unparseInt(abs(-7)))
+    println(unparseInt(abs(3)))
+}
+
+abs(n: int): int {
+    if (n < 0) { return 0 - n }
+    else { return n }
+}

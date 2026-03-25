@@ -2,11 +2,24 @@
 
 # Creates a separate build for ethscript testing purpose.
 # Only run in Docker.
-export CC=/usr/bin/gcc-13
-export CXX=/usr/bin/g++-13
 
 chmod +x ./cmake-init
-rm -rf test-build
-cmake -B test-build
+
+# Only run cmake configure if test-build doesn't exist yet
+if [ ! -d test-build ]; then
+  # Custom configuration if running Etac on Apple Silicon, since flex doesn't work out of the box.
+  if [ -x /opt/homebrew/opt/flex/bin/flex ] && [ -f /opt/homebrew/opt/flex/include/FlexLexer.h ]; then
+    cmake -B test-build \
+      -DFLEX_EXECUTABLE=/opt/homebrew/opt/flex/bin/flex \
+      -DFLEX_INCLUDE_DIR=/opt/homebrew/opt/flex/include
+  else #Docker Configuration
+    export CC=/usr/bin/gcc-13
+    export CXX=/usr/bin/g++-13
+    cmake -B test-build
+  fi
+fi
+
+# Incremental build — CMake only recompiles changed sources
 cmake --build test-build -j 4
+
 mv test-build/etac etac

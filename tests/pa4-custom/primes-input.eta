@@ -1,1 +1,60 @@
-./etac --irrun --irgen ../tests/pa4-custom/primes.eta  
+// Interactive Prime Finder
+use io
+use conv
+
+gcd(a:int, b:int):int {
+    while (a != 0) {
+        if (a < b) b = b - a
+        else a = a - b
+    }
+    return b
+}
+
+isprime(n:int):bool {
+    if (n < 2) {return false}
+    i:int = 2
+    while (i * i <= n) {
+        if (gcd(i, n) != 1) {
+            return false
+        }
+        i = i + 1
+    }
+    return true
+}
+
+largestprime(max:int):int {
+    a:int = 1
+    largest:int = 1
+    while (a < max) {
+        if (isprime(a)) largest = a
+        a = a + 1
+    }
+    return largest
+}
+
+main(args:int[][]) {
+    println("=== Eta Prime Discovery Tool ===")
+    
+    while !eof() {
+        print("Enter a limit to find the largest prime below it: ")
+        
+        // readln() returns an int[] representing the user's input string
+        input: int[] = readln()
+        
+        if length(input) > 0 {
+            // parseInt returns (value, success)
+            limit: int, ok: bool = parseInt(input)
+            
+            if ok {
+                if limit > 1 {
+                    result: int = largestprime(limit)
+                    println("The largest prime less than " + input + " is " + unparseInt(result) + "!")
+                } else {
+                    println("Please enter a number greater than 1.")
+                }
+            } else {
+                println("Invalid input. Please enter a valid integer.")
+            }
+        }
+    }
+}

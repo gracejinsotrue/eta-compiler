@@ -1,0 +1,27 @@
+use io
+use conv
+
+print_arr(a: int[]) {
+    i: int = 0
+    while i < length(a) {
+        if (i > 0) print(" ")
+        print(unparseInt(a[i]))
+        i = i + 1
+    }
+    println("")
+}
+
+main(args: int[][]) {
+    // Array element swap via multi-assign
+    a: int[] = {10, 20, 30, 40, 50}
+    a[1], a[3] = a[3], a[1]
+    print_arr(a)
+
+    // Swap first and last
+    a[0], a[4] = a[4], a[0]
+    print_arr(a)
+
+    // Self-swap (should be no-op)
+    a[2], a[2] = a[2], a[2]
+    print_arr(a)
+}

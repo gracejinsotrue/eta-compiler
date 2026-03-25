@@ -1,0 +1,47 @@
+use io
+use conv
+
+print_arr(a: int[]) {
+    print("{")
+    i: int = 0
+    while i < length(a) {
+        if (i > 0) print(", ")
+        print(unparseInt(a[i]))
+        i = i + 1
+    }
+    println("}")
+}
+
+main(args: int[][]) {
+    // Basic concatenation
+    a: int[] = {1, 2}
+    b: int[] = {3, 4}
+    c: int[] = a + b
+    print_arr(c)
+    println(unparseInt(length(c)))
+
+    // Empty + non-empty
+    e: int[] = {}
+    print_arr(e + a)
+    print_arr(a + e)
+
+    // Empty + empty
+    print_arr(e + e)
+    println(unparseInt(length(e + e)))
+
+    // String concatenation
+    println("Hello" + ", " + "World!")
+
+    // Concat result is independent copy
+    x: int[] = {10, 20}
+    y: int[] = {30, 40}
+    z: int[] = x + y
+    x[0] = 99
+    y[0] = 99
+    // z should be unchanged
+    print_arr(z)
+
+    // Multiple concats
+    d: int[] = {1} + {2} + {3} + {4} + {5}
+    print_arr(d)
+}

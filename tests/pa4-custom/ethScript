@@ -36,17 +36,93 @@ etac ("Test --help") "--help" {
 }
 
 etac ("Test --irgen") "-libpath $(testpath) --irgen" {
+    # Original tests
     globals.eta;
-    #longest-increasing-subsequence.eta;
-    #merge-sort-input.eta;
-    #merge-sort.eta;
-    #multireturn.eta;
-    #primes-input.eta;
-    #primes.eta;
-    #sqrt_finder.eta;
-    #sudoku-solver.eta;
+    short-circuit.eta;
+    arrays-simple.eta;
+    booleans.eta;
+    arrays.eta;
+    merge-sort.eta;
+    ack.eta;
+    ex01.eta;
+    primes.eta;
+    string-literal-array-literal.eta;
+
+    # Black-box tests
+    arith-basic.eta;
+    arith-overflow.eta;
+    short-circuit-sideeffect.eta;
+    bool-ops.eta;
+    comparisons.eta;
+    strings-chars.eta;
+    array-literals.eta;
+    array-alloc.eta;
+    array-concat.eta;
+    array-3d.eta;
+    array-swap.eta;
+    control-flow.eta;
+    functions.eta;
+    globals-extensive.eta;
+    multireturn-extensive.eta;
+    insertion-sort.eta;
+    void-branches.eta;
+    gcd-euclid.eta;
+
+    # Glass-box tests
+    eval-order.eta;
+    edge-cases.eta;
+    const-fold-edge-cases.eta;
+    const-fold-verify.eta;
+    hmul-edge-cases.eta;
+    control-flow-stress.eta;
+    interface-use.eta;
+    reserved-names.eta;
 }
 
 etac ("Test --irgen -O") "-libpath $(testpath) --irgen -O" {
+    #arith-basic.eta;
+    #const-fold-verify.eta;
+    #functions.eta;
+    #control-flow.eta;
+        # Original tests
+    globals.eta;
+    short-circuit.eta;
+    arrays-simple.eta;
+    booleans.eta;
+    arrays.eta;
+    merge-sort.eta;
+    ack.eta;
+    ex01.eta;
+    primes.eta;
+    string-literal-array-literal.eta;
 
+    # Black-box tests
+    arith-basic.eta;
+    arith-overflow.eta;
+    short-circuit-sideeffect.eta;
+    bool-ops.eta;
+    comparisons.eta;
+    strings-chars.eta;
+    array-literals.eta;
+    array-alloc.eta;
+    array-concat.eta;
+    array-3d.eta;
+    array-swap.eta;
+    control-flow.eta;
+    functions.eta;
+    globals-extensive.eta;
+    multireturn-extensive.eta;
+    insertion-sort.eta;
+    void-branches.eta;
+    gcd-euclid.eta;
+
+    # Glass-box tests
+    eval-order.eta;
+    edge-cases.eta;
+    const-fold-edge-cases.eta;
+    const-fold-verify.eta;
+    hmul-edge-cases.eta;
+    control-flow-stress.eta;
+    interface-use.eta;
+    reserved-names.eta;
 }

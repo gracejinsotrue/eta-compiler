@@ -62,25 +62,10 @@ void run_java_interpreter(std::string script_path, std::string ir_file) {
     perror("execvp failed");
     std::cerr << "Tried to execute: " << args[0] << std::endl;
     free(arg0); // strdup mallocs, so free it. but this won't be called if
-                // child process succeeds.
     free(arg_ir);
     _exit(EXIT_FAILURE);
-  } else {
-    // Parent process
-    std::cout << "[Parent] Waiting for child " << pid << " to finish...\n";
-
-    int status;
-    if (waitpid(pid, &status, 0) == -1) {
+  } else if (int status; waitpid(pid, &status, 0) == -1) {
       perror("waitpid failed");
-    } else if (WIFEXITED(status)) {
-      std::cout << "[Parent] Child exited with code " << WEXITSTATUS(status)
-                << std::endl;
-    } else if (WIFSIGNALED(status)) {
-      std::cout << "[Parent] Child killed by signal " << WTERMSIG(status)
-                << std::endl;
-    }
-
-    std::cout << "[Parent] Resume main program.\n";
   }
 }
 

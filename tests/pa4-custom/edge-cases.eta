@@ -1,0 +1,68 @@
+use io
+use conv
+
+// Empty function body
+doNothing() {
+}
+
+// Function with only a return
+justReturn(): int {
+    return 42
+}
+
+// Deeply nested expressions
+deepNest(): int {
+    return ((((1 + 2) + 3) + 4) + 5)
+}
+
+// Single-statement if/while (no braces)
+singleStmt() {
+    if (true) println("single-if")
+    i: int = 0
+    while i < 1
+        i = i + 1
+    println("single-while done")
+}
+
+main(args: int[][]) {
+    // Empty function
+    doNothing()
+    println("after doNothing")
+
+    // Only return
+    println(unparseInt(justReturn()))
+
+    // Deep nest
+    println(unparseInt(deepNest()))
+
+    // Single statement bodies
+    singleStmt()
+
+    // Empty block
+    {}
+    println("after empty block")
+
+    // Semicolons everywhere (optional in Eta)
+    x: int = 1;
+    y: int = 2;
+    z: int = x + y;
+    println(unparseInt(z));
+
+    // Zero-length array indexing (length check)
+    a: int[] = {}
+    println(unparseInt(length(a)))
+
+    // Boolean used as int in array (stored as 0/1)
+    b: bool[] = {true, false, true}
+    println(unparseInt(length(b)))
+
+    // length of string literal directly
+    println(unparseInt(length("test")))
+
+    // Chained function calls
+    println(unparseInt(square(square(3))))
+}
+
+square(n: int): int {
+    return n * n
+}

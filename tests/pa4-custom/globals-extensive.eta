@@ -1,0 +1,47 @@
+use io
+use conv
+
+// Int global with init
+counter: int = 0
+
+// Int global with negative init
+offset: int = -10
+
+// Bool global with init
+flag: bool = false
+
+g0: int = 0
+
+increment() {
+    counter = counter + 1
+}
+
+setFlag(b: bool) {
+    flag = b
+}
+
+getCounter(): int {
+    return counter
+}
+
+main(args: int[][]) {
+    // Read initial values
+    println(unparseInt(counter))
+    println(unparseInt(offset))
+
+    // Modify from functions
+    increment()
+    increment()
+    increment()
+    println(unparseInt(getCounter()))
+
+    // Bool global
+    setFlag(true)
+    if (flag) println("flag is true")
+
+    // Global with negative init
+    println(unparseInt(offset + 10))
+
+    // Global zero init
+    println(unparseInt(g0))
+}

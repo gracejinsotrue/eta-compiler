@@ -1,0 +1,27 @@
+#!/bin/zsh
+
+tests=(
+    "./test-harness/tests/pa1"
+    "./test-harness/tests/pa2"
+    "./test-harness/tests/pa3"
+    "./test-harness/tests/pa4"
+    "./tests/pa2_ta"
+    "./tests/pa3-custom"
+    "./tests/pa4-custom"
+)
+
+for TEST in "${tests[@]}"; do
+    echo "running tests under $TEST"
+    if ! eth -ec -compilerpath . -testpath $TEST $TEST/ethScript; then
+        failed+=("$TEST")
+    fi
+done
+
+if [ ${#failed[@]} -gt 0 ]; then
+    echo ""
+    echo "FAILED test suites:"
+    for f in "${failed[@]}"; do
+        echo "  - $f"
+    done
+    exit 1
+fi

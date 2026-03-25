@@ -7,29 +7,89 @@
 #include <format>
 #include <iostream>
 #include <iterator>
+#include <cctype>
 #include <memory>
 #include <ranges>
 #include <sstream>
+#include <string_view>
 #include <utility>
 
 namespace eta::ir {
 
-/* Mangles name of global variable. (e.g., a_b  -->  _Va__b)*/
-std::string mangle_glob_var(std::string name){
-  std::ostringstream s;
-  s << "_V";
-  for (const auto &c : name) {
+// Encode identifier characters according to the Eta ABI:
+// '_' -> "__" and '\'' -> "$1".
+std::string encode_abi_identifier(std::string_view name) {
+  std::string encoded;
+  for (char c : name) {
     if (c == '_') {
-      s << "__";
+      encoded += "__";
+    } else if (c == '\'') {
+      encoded += "$1";
     } else {
-      s << c;
+      encoded.push_back(c);
     }
   }
-  return s.str();
+  return encoded;
 }
 
-std::string mangle_idname(std::string name) { return std::format("_{}", name); }
+// Place all user-defined locals in a dedicated namespace so they never
+// collide with ABI temps such as _ARG1/_RV1 or runtime helper labels.
+std::string mangle_local_name(std::string_view name) {
+  std::string mangled = "__local_";
+  for (unsigned char c : std::string(name)) {
+    if (std::isalnum(c)) {
+      mangled.push_back(static_cast<char>(c));
+    } else {
+      mangled += std::format("_x{:02x}_", c);
+    }
+  }
+  return mangled;
+}
 
+// Global variables use the ABI-prescribed symbol namespace.
+std::string mangle_global_name(std::string_view name) {
+  return std::format("_V{}", encode_abi_identifier(name));
+}
+
+// Encode a single type according to the Eta ABI spec
+[[nodiscard]] std::string encode_type(const IType *type) {
+  std::ostringstream t_str;
+  if (dynamic_cast<const Int *>(type)) {
+    t_str << "i";
+  } else if (dynamic_cast<const Bool *>(type)) {
+    t_str << "b";
+  } else if (const Array *a = dynamic_cast<const Array *>(type)) {
+    t_str << "a";
+    t_str << encode_type(a->element_type());
+  } else if (const Tuple *t = dynamic_cast<const Tuple *>(type)) {
+    t_str << "t";
+    t_str << t->element_types()->size();
+    for (auto &ele_t : *t->element_types()) {
+      t_str << encode_type(ele_t.get());
+    }
+  }
+  return t_str.str();
+}
+
+// Mangle a function's name according to the Eta ABI spec
+[[nodiscard]] std::string mangle_fname(ast::Id &id, Function *ft) {
+  std::ostringstream name;
+  name << "_I";
+  name << encode_abi_identifier(id.name());
+  name << "_";
+  // we assume that the IR translator will only ever run after the typechecker
+  // has already been run
+  [[assume(ft != nullptr)]];
+  if (ft->return_type()->equals(*Tuple::make({}))) {
+    name << "p";
+  } else {
+    name << encode_type(ft->return_type());
+  }
+  for (auto &param : *ft->param_types()) {
+    name << encode_type(param.get());
+  }
+  return name.str();
+}
 
 std::vector<std::unique_ptr<Stmt>> flatten_sseq(SSeq *seq) {
   std::vector<std::unique_ptr<Stmt>> flat;
@@ -212,9 +272,9 @@ void IRTranslator::visit(ast::Str &node) {
 void IRTranslator::visit(ast::Id &node) {
   if (glob_names.contains(node.name())) {
     result = std::make_unique<Mem>(
-        std::make_unique<Name>(mangle_idname(node.name())));
+        std::make_unique<Name>(mangle_global_name(node.name())));
   } else {
-    result = std::make_unique<Temp>(mangle_idname(node.name()));
+    result = std::make_unique<Temp>(mangle_local_name(node.name()));
   }
 };
 
@@ -386,10 +446,6 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
     return;
   }
   case ast::BinOp::AND: {
-    // TODO: this should be optimized to short circuit iirc
-    // result = BinOp::make(OpType::AND, Node::take_as<Expr>(le),
-    //                      Node::take_as<Expr>(re));
-
     // Short-circuit: e1 & e2
     // MOVE(t, 0); CJUMP(e1, l1, lf); LABEL(l1); CJUMP(e2, l2, lf);
     // LABEL(l2); MOVE(t, 1); LABEL(lf); result = TEMP(t)
@@ -604,29 +660,44 @@ void IRTranslator::visit(ast::Return &node) {
 
 void IRTranslator::visit(ast::Assignment &node) {
   if (node.has_init_vals()) {
-    for (size_t i = 0; i < node.init_vals().size(); i++) {
-      auto v = node.init_vals()[i].get();
-      v->accept(*this);
-
-      auto *fnode = dynamic_cast<ast::FunctionCall *>(v);
+    // Check if the single RHS is a multi-return function call
+    if (node.init_vals().size() == 1) {
+      auto *fnode = dynamic_cast<ast::FunctionCall *>(node.init_vals()[0].get());
       if (fnode) {
         Function *ft
             = static_cast<Function *>(context->lookup(fnode->id().name()));
-        stmts.emplace_back(Node::take_as<Stmt>(result));
-        for (size_t j = 0; j < ft->num_returns(); j++) {
-          node.lhs()[j]->accept(*this);
-          stmts.emplace_back(std::make_unique<Move>(
-              Node::take_as<Expr>(result),
-              make_tempvar(tempvar_idx - ft->num_returns() + j)));
+        if (ft->num_returns() > 1 || node.lhs().size() > 1) {
+          fnode->accept(*this);
+          stmts.emplace_back(Node::take_as<Stmt>(result));
+          for (size_t j = 0; j < ft->num_returns(); j++) {
+            node.lhs()[j]->accept(*this);
+            stmts.emplace_back(std::make_unique<Move>(
+                Node::take_as<Expr>(result),
+                make_tempvar(tempvar_idx - ft->num_returns() + j)));
+          }
+          result = pop_seq();
+          return;
         }
-        break; // if we're destructuring a function call, it must be the only
-               // rvalue
       }
+    }
+
+    // General case: evaluate ALL RHS values into temps first, then assign.
+    // This is required because "the expressions on the right-hand side are
+    // all evaluated before any assignments" (Eta spec Section 3.1).
+    std::vector<size_t> rhs_temps;
+    for (size_t i = 0; i < node.init_vals().size(); i++) {
+      node.init_vals()[i]->accept(*this);
       auto rval = resolve_expr();
+      stmts.emplace_back(Move::make(make_tempvar(), std::move(rval)));
+      rhs_temps.push_back(tempvar_idx - 1);
+    }
+
+    // Now perform all assignments
+    for (size_t i = 0; i < node.lhs().size(); i++) {
       node.lhs()[i]->accept(*this);
       std::unique_ptr<Expr> dest = resolve_expr();
       stmts.emplace_back(
-          std::make_unique<Move>(std::move(dest), std::move(rval)));
+          std::make_unique<Move>(std::move(dest), make_tempvar(rhs_temps[i])));
     }
   }
   result = pop_seq();
@@ -635,13 +706,27 @@ void IRTranslator::visit(ast::Assignment &node) {
 void IRTranslator::visit(ast::CallStmt &node) { visit_call(node.call()); };
 
 void IRTranslator::visit(ast::GlobalDecl &node) {
-  std::string data_name = mangle_glob_var(node.id().name());
+  std::string data_name = mangle_global_name(node.id().name());
   glob_names.insert(node.id().name());
   if (node.has_init_val()) {
-    node.init_val().accept(*this);
-    root_->data().emplace(
-        data_name, Data(data_name, {Node::take_as<Const>(result)->value()}));
-        //safe because only int and bool can be initialized global variables.
+    // Global init values are literals (int, bool, or char).
+    // We need to evaluate them to get the constant value, handling
+    // negated literals like -10 (which is UnaryExpr(UMINUS, Num(10))).
+    ast::Expr &init = node.init_val();
+    uint64_t val = 0;
+    if (auto *num = dynamic_cast<ast::Num *>(&init)) {
+      val = num->value();
+    } else if (auto *bl = dynamic_cast<ast::Bool *>(&init)) {
+      val = bl->value() ? 1 : 0;
+    } else if (auto *ch = dynamic_cast<ast::Char *>(&init)) {
+      val = ch->value();
+    } else if (auto *un = dynamic_cast<ast::UnaryExpr *>(&init);
+               un && un->op() == ast::UnOp::UMINUS) {
+      if (auto *inner = dynamic_cast<ast::Num *>(&un->operand())) {
+        val = static_cast<uint64_t>(-static_cast<int64_t>(inner->value()));
+      }
+    }
+    root_->data().emplace(data_name, Data(data_name, {val}));
   }
 };
 
@@ -663,7 +748,7 @@ void IRTranslator::visit(ast::Decl &node) {
   if (!sizes.empty()) {
     generate_sized_array_alloc(sizes, 0);
     stmts.emplace_back(Move::make(
-        Temp::make(mangle_idname(node.id().name())),
+        Temp::make(mangle_local_name(node.id().name())),
         make_tempvar(tempvar_idx - 1)));
     result = pop_seq();
   } else {
@@ -744,7 +829,7 @@ void IRTranslator::visit(ast::FunctionDef &node) {
   int n = node.params().size();
   for (size_t i = 0; i < node.params().size(); i++) {
     stmts.emplace_back(std::make_unique<Move>(
-        std::make_unique<Temp>(mangle_idname(node.params()[i]->id().name())),
+        std::make_unique<Temp>(mangle_local_name(node.params()[i]->id().name())),
         std::make_unique<Temp>(std::format("_ARG{}", i + 1))));
   }
 

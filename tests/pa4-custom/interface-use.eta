@@ -1,0 +1,36 @@
+use io
+use conv
+
+// Tests that both io and conv interfaces work together
+// and that interface-backed function calls produce correct IR
+
+main(args: int[][]) {
+    // io functions
+    print("A")
+    print("B")
+    println("C")
+
+    // conv functions
+    n: int = 12345
+    s: int[] = unparseInt(n)
+    println(s)
+    println(unparseInt(length(s)))
+
+    // parseInt round-trip
+    val: int, ok: bool = parseInt("67890")
+    if (ok) {
+        println(unparseInt(val))
+    }
+
+    // parseInt failure
+    val2: int, ok2: bool = parseInt("notanumber")
+    if (!ok2) {
+        println("parse failed: ok")
+    }
+
+    // unparseInt of negative
+    println(unparseInt(-999))
+
+    // unparseInt of zero
+    println(unparseInt(0))
+}

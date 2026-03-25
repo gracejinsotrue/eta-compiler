@@ -1,0 +1,45 @@
+use io
+use conv
+
+main(args: int[][]) {
+    // Basic string printing
+    println("Hello, World!")
+
+    // Empty string
+    s0: int[] = ""
+    println(unparseInt(length(s0)))
+
+    // String length
+    s1: int[] = "abcde"
+    println(unparseInt(length(s1)))
+
+    // Character literals equal ASCII
+    println(unparseInt('a'))
+    println(unparseInt('A'))
+    println(unparseInt('0'))
+
+    // Index into string
+    hello: int[] = "Hello"
+    println(unparseInt(hello[0]))
+    println(unparseInt(hello[4]))
+
+    // String as int[] — modify a copy
+    msg: int[] = "abc"
+    msg[0] = 'x'
+    println(msg)
+
+    // Escape sequences
+    println("line1\nline2")
+    print("back\\slash")
+    println("")
+
+    // Unicode escape
+    println(unparseInt('\x{41}'))
+
+    // Build string from chars
+    arr: int[3]
+    arr[0] = 'H'
+    arr[1] = 'i'
+    arr[2] = '!'
+    println(arr)
+}

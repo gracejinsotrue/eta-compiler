@@ -1,0 +1,46 @@
+use io
+
+printbool(b: bool) {
+    if (b) print("true")
+    else print("false")
+}
+
+main(args: int[][]) {
+    // Negation
+    printbool(!true)
+    print(" ")
+    printbool(!false)
+    print(" ")
+    printbool(!!true)
+    println("")
+
+    // Boolean equality
+    printbool(true == true)
+    print(" ")
+    printbool(true == false)
+    print(" ")
+    printbool(false != true)
+    print(" ")
+    printbool(false != false)
+    println("")
+
+    // AND truth table
+    printbool(false & false)
+    print(" ")
+    printbool(false & true)
+    print(" ")
+    printbool(true & false)
+    print(" ")
+    printbool(true & true)
+    println("")
+
+    // OR truth table
+    printbool(false | false)
+    print(" ")
+    printbool(false | true)
+    print(" ")
+    printbool(true | false)
+    print(" ")
+    printbool(true | true)
+    println("")
+}

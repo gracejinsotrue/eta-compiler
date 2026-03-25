@@ -1,0 +1,149 @@
+=== CLASSIFY ===
+DEEP_NEG
+MID_NEG
+LOW_NEG
+SLIGHT_NEG
+REG_NEG
+SMALL_NEG
+TINY_NEG
+NEG_ONE
+ZERO
+POS_ONE
+TINY_POS
+SMALL_POS
+REG_POS
+SLIGHT_POS
+LOW_POS
+MID_POS
+DEEP_POS
+=== BOOL ===
+ALL_POS
+AB_POS
+C_BIG
+ALL_NEG
+SOME_NEG
+MIXED
+=== PRIMES ===
+2
+3
+5
+7
+11
+13
+17
+19
+23
+29
+31
+37
+41
+43
+47
+=== BSEARCH ===
+5
+0
+9
+-1
+-1
+=== COLLATZ ===
+0
+1
+7
+8
+16
+111
+=== SORT ===
+[1,2,3,4,5,6,7,8,9]
+[1]
+[1,2,3]
+[1,2,3]
+=== FIZZBUZZ ===
+1
+2
+Fizz
+4
+Buzz
+Fizz
+Seven
+8
+Fizz
+Buzz
+11
+Fizz
+13
+Seven
+FizzBuzz
+16
+17
+Fizz
+19
+Buzz
+FizzSeven
+22
+23
+Fizz
+Buzz
+26
+Fizz
+Seven
+29
+FizzBuzz
+31
+32
+Fizz
+34
+BuzzSeven
+=== NOT ===
+COMPOSITE_SMALL
+PRIME
+COMPOSITE_ODD_BIG
+COMPOSITE_EVEN_BIG
+PRIME
+COMPOSITE_SMALL
+COMPOSITE_SMALL
+=== FSM ===
+ACCEPT
+ACCEPT
+ACCEPT
+ACCEPT
+ACCEPT
+REJECT
+REJECT
+REJECT
+REJECT
+REJECT
+=== ACCUM ===
+0
+1
+11
+111
+1111
+11111
+=== MUTUAL ===
+0 even
+1 odd
+2 even
+3 odd
+4 even
+5 odd
+6 even
+7 odd
+8 even
+9 odd
+10 even
+=== GCD ===
+6
+25
+1
+6
+5
+7
+=== BOOLGRID ===
+195
+643
+176
+304
+874
+874
+806
+=== DONE ===

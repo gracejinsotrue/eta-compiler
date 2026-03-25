@@ -1,0 +1,523 @@
+use io
+use conv
+
+// ================================================================
+// SECTION 1: Deep nested if-else (7 levels, every comparison op)
+// Exercises CJUMP reordering and fall-through at every level
+// ================================================================
+
+classify(n: int): int[] {
+    if (n < -100) {
+        if (n < -1000) {
+            return "DEEP_NEG"
+        } else {
+            if (n <= -500) {
+                return "MID_NEG"
+            } else {
+                if (n < -200) {
+                    return "LOW_NEG"
+                } else {
+                    return "SLIGHT_NEG"
+                }
+            }
+        }
+    } else {
+        if (n < 0) {
+            if (n == -1) {
+                return "NEG_ONE"
+            } else {
+                if (n >= -10) {
+                    return "TINY_NEG"
+                } else {
+                    if (n >= -50) {
+                        return "SMALL_NEG"
+                    } else {
+                        return "REG_NEG"
+                    }
+                }
+            }
+        } else {
+            if (n == 0) {
+                return "ZERO"
+            } else {
+                if (n > 100) {
+                    if (n > 1000) {
+                        return "DEEP_POS"
+                    } else {
+                        if (n >= 500) {
+                            return "MID_POS"
+                        } else {
+                            if (n > 200) {
+                                return "LOW_POS"
+                            } else {
+                                return "SLIGHT_POS"
+                            }
+                        }
+                    }
+                } else {
+                    if (n == 1) {
+                        return "POS_ONE"
+                    } else {
+                        if (n <= 10) {
+                            return "TINY_POS"
+                        } else {
+                            if (n <= 50) {
+                                return "SMALL_POS"
+                            } else {
+                                return "REG_POS"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ================================================================
+// SECTION 2: Short-circuit boolean stress test
+// Exercises transform_condition for &, |, and mixed nesting
+// ================================================================
+
+complexBool(a: int, b: int, c: int): int[] {
+    if ((a > 0 & b > 0) | c > 100) {
+        if (a > 0 & b > 0 & c > 0) {
+            return "ALL_POS"
+        } else {
+            if (c > 100) {
+                return "C_BIG"
+            } else {
+                return "AB_POS"
+            }
+        }
+    } else {
+        if (a < 0 | b < 0 | c < 0) {
+            if (a < 0 & b < 0 & c < 0) {
+                return "ALL_NEG"
+            } else {
+                return "SOME_NEG"
+            }
+        } else {
+            return "MIXED"
+        }
+    }
+}
+
+// ================================================================
+// SECTION 3: Prime checker (while + early return inside loop)
+// ================================================================
+
+isPrime(n: int): bool {
+    if (n < 2) { return false }
+    if (n == 2) { return true }
+    if (n % 2 == 0) { return false }
+    d: int = 3
+    while (d * d <= n) {
+        if (n % d == 0) {
+            return false
+        }
+        d = d + 2
+    }
+    return true
+}
+
+// ================================================================
+// SECTION 4: Binary search (while + nested if-else-if)
+// ================================================================
+
+binarySearch(arr: int[], target: int): int {
+    lo: int = 0
+    hi: int = length(arr) - 1
+    while (lo <= hi) {
+        mid: int = lo + (hi - lo) / 2
+        if (arr[mid] == target) {
+            return mid
+        } else {
+            if (arr[mid] < target) {
+                lo = mid + 1
+            } else {
+                hi = mid - 1
+            }
+        }
+    }
+    return 0 - 1
+}
+
+// ================================================================
+// SECTION 5: Collatz (while with alternating if-else branches)
+// ================================================================
+
+collatzLen(start: int): int {
+    steps: int = 0
+    n: int = start
+    while (n != 1) {
+        if (n % 2 == 0) {
+            n = n / 2
+        } else {
+            n = 3 * n + 1
+        }
+        steps = steps + 1
+    }
+    return steps
+}
+
+// ================================================================
+// SECTION 6: Bubble sort (nested while loops + conditional swap)
+// ================================================================
+
+bubbleSort(arr: int[]): int[] {
+    sz: int = length(arr)
+    i: int = 0
+    while (i < sz) {
+        j: int = 0
+        while (j < sz - i - 1) {
+            if (arr[j] > arr[j + 1]) {
+                tmp: int = arr[j]
+                arr[j] = arr[j + 1]
+                arr[j + 1] = tmp
+            }
+            j = j + 1
+        }
+        i = i + 1
+    }
+    return arr
+}
+
+printArray(arr: int[]) {
+    i: int = 0
+    s: int[] = "["
+    while (i < length(arr)) {
+        if (i > 0) {
+            s = s + ","
+        }
+        s = s + unparseInt(arr[i])
+        i = i + 1
+    }
+    println(s + "]")
+}
+
+// ================================================================
+// SECTION 7: FizzBuzz variant (chained if-else-if with %)
+// ================================================================
+
+fizzBuzzPlus(n: int): int[] {
+    if (n % 15 == 0) {
+        return "FizzBuzz"
+    } else {
+        if (n % 3 == 0) {
+            if (n % 7 == 0) {
+                return "FizzSeven"
+            } else {
+                return "Fizz"
+            }
+        } else {
+            if (n % 5 == 0) {
+                if (n % 7 == 0) {
+                    return "BuzzSeven"
+                } else {
+                    return "Buzz"
+                }
+            } else {
+                if (n % 7 == 0) {
+                    return "Seven"
+                } else {
+                    return unparseInt(n)
+                }
+            }
+        }
+    }
+}
+
+// ================================================================
+// SECTION 8: Negation in conditions (! with calls and compounds)
+// ================================================================
+
+notTests(x: int): int[] {
+    if (!isPrime(x)) {
+        if (!(x > 10)) {
+            return "COMPOSITE_SMALL"
+        } else {
+            if (!(x % 2 == 0) & !(x < 0)) {
+                return "COMPOSITE_ODD_BIG"
+            } else {
+                return "COMPOSITE_EVEN_BIG"
+            }
+        }
+    } else {
+        return "PRIME"
+    }
+}
+
+// ================================================================
+// SECTION 9: State machine (large if-else chain inside a while)
+// Accepts strings matching the pattern a+b+a
+// ================================================================
+
+stateMachine(input: int[]): bool {
+    state: int = 0
+    i: int = 0
+    while (i < length(input)) {
+        c: int = input[i]
+        if (state == 0) {
+            if (c == 97) {
+                state = 1
+            } else {
+                state = 4
+            }
+        } else {
+            if (state == 1) {
+                if (c == 97) {
+                    state = 1
+                } else {
+                    if (c == 98) {
+                        state = 2
+                    } else {
+                        state = 4
+                    }
+                }
+            } else {
+                if (state == 2) {
+                    if (c == 98) {
+                        state = 2
+                    } else {
+                        if (c == 97) {
+                            state = 3
+                        } else {
+                            state = 4
+                        }
+                    }
+                } else {
+                    state = 4
+                }
+            }
+        }
+        i = i + 1
+    }
+    return state == 3
+}
+
+// ================================================================
+// SECTION 10: if-without-else chains (fall-through correctness)
+// Each if is independent; code after must always execute
+// ================================================================
+
+accumulate(n: int): int {
+    result: int = 0
+    if (n > 100) {
+        result = result + 10000
+    }
+    if (n > 50) {
+        result = result + 1000
+    }
+    if (n > 10) {
+        result = result + 100
+    }
+    if (n > 5) {
+        result = result + 10
+    }
+    if (n > 0) {
+        result = result + 1
+    }
+    return result
+}
+
+// ================================================================
+// SECTION 11: Mutual recursion with branching
+// ================================================================
+
+isEvenRec(n: int): bool {
+    if (n < 0) { return isEvenRec(0 - n) }
+    if (n == 0) { return true }
+    return isOddRec(n - 1)
+}
+
+isOddRec(n: int): bool {
+    if (n < 0) { return isOddRec(0 - n) }
+    if (n == 0) { return false }
+    return isEvenRec(n - 1)
+}
+
+// ================================================================
+// SECTION 12: GCD with conditional negation
+// ================================================================
+
+gcd(a: int, b: int): int {
+    if (a < 0) { a = 0 - a }
+    if (b < 0) { b = 0 - b }
+    while (b != 0) {
+        t: int = b
+        b = a % b
+        a = t
+    }
+    return a
+}
+
+// ================================================================
+// SECTION 13: Boolean grid -- every combo of &, |, ! on 4 bools
+// Bit-encodes which conditions fired; catches any wrong branch
+// ================================================================
+
+boolGrid(a: bool, b: bool, c: bool, d: bool): int {
+    result: int = 0
+    if (a & b) {
+        result = result + 1
+    }
+    if (a | b) {
+        result = result + 2
+    }
+    if (!a & b) {
+        result = result + 4
+    }
+    if (a & !b) {
+        result = result + 8
+    }
+    if (!a & !b) {
+        result = result + 16
+    }
+    if (!a | !b) {
+        result = result + 32
+    }
+    if ((a | b) & (c | d)) {
+        result = result + 64
+    }
+    if ((a & b) | (c & d)) {
+        result = result + 128
+    }
+    if (!(a & b) & !(c & d)) {
+        result = result + 256
+    }
+    if ((a | b) & !(c & d)) {
+        result = result + 512
+    }
+    return result
+}
+
+// ================================================================
+// MAIN: call every section and produce verifiable output
+// ================================================================
+
+main(args: int[][]) {
+    println("=== CLASSIFY ===")
+    println(classify(-5000))
+    println(classify(-700))
+    println(classify(-300))
+    println(classify(-150))
+    println(classify(-75))
+    println(classify(-30))
+    println(classify(-5))
+    println(classify(-1))
+    println(classify(0))
+    println(classify(1))
+    println(classify(5))
+    println(classify(30))
+    println(classify(75))
+    println(classify(150))
+    println(classify(300))
+    println(classify(700))
+    println(classify(5000))
+
+    println("=== BOOL ===")
+    println(complexBool(1, 1, 1))
+    println(complexBool(1, 1, -1))
+    println(complexBool(-1, -1, 200))
+    println(complexBool(-1, -1, -1))
+    println(complexBool(-1, 1, -1))
+    println(complexBool(0, 0, 0))
+
+    println("=== PRIMES ===")
+    n: int = 2
+    while (n <= 50) {
+        if (isPrime(n)) {
+            println(unparseInt(n))
+        }
+        n = n + 1
+    }
+
+    println("=== BSEARCH ===")
+    arr: int[] = {2, 5, 8, 12, 16, 23, 38, 56, 72, 91}
+    println(unparseInt(binarySearch(arr, 23)))
+    println(unparseInt(binarySearch(arr, 2)))
+    println(unparseInt(binarySearch(arr, 91)))
+    println(unparseInt(binarySearch(arr, 50)))
+    println(unparseInt(binarySearch(arr, 1)))
+
+    println("=== COLLATZ ===")
+    println(unparseInt(collatzLen(1)))
+    println(unparseInt(collatzLen(2)))
+    println(unparseInt(collatzLen(3)))
+    println(unparseInt(collatzLen(6)))
+    println(unparseInt(collatzLen(7)))
+    println(unparseInt(collatzLen(27)))
+
+    println("=== SORT ===")
+    printArray(bubbleSort({5, 3, 8, 1, 9, 2, 7, 4, 6}))
+    printArray(bubbleSort({1}))
+    printArray(bubbleSort({3, 2, 1}))
+    printArray(bubbleSort({1, 2, 3}))
+
+    println("=== FIZZBUZZ ===")
+    i: int = 1
+    while (i <= 35) {
+        println(fizzBuzzPlus(i))
+        i = i + 1
+    }
+
+    println("=== NOT ===")
+    println(notTests(4))
+    println(notTests(7))
+    println(notTests(15))
+    println(notTests(12))
+    println(notTests(13))
+    println(notTests(1))
+    println(notTests(9))
+
+    println("=== FSM ===")
+    if (stateMachine("abba"))  { println("ACCEPT") } else { println("REJECT") }
+    if (stateMachine("aabba")) { println("ACCEPT") } else { println("REJECT") }
+    if (stateMachine("abbba")) { println("ACCEPT") } else { println("REJECT") }
+    if (stateMachine("aba"))   { println("ACCEPT") } else { println("REJECT") }
+    if (stateMachine("aaba"))  { println("ACCEPT") } else { println("REJECT") }
+    if (stateMachine("abab"))  { println("ACCEPT") } else { println("REJECT") }
+    if (stateMachine("ab"))    { println("ACCEPT") } else { println("REJECT") }
+    if (stateMachine("a"))     { println("ACCEPT") } else { println("REJECT") }
+    if (stateMachine("b"))     { println("ACCEPT") } else { println("REJECT") }
+    if (stateMachine(""))      { println("ACCEPT") } else { println("REJECT") }
+
+    println("=== ACCUM ===")
+    println(unparseInt(accumulate(0)))
+    println(unparseInt(accumulate(3)))
+    println(unparseInt(accumulate(7)))
+    println(unparseInt(accumulate(20)))
+    println(unparseInt(accumulate(75)))
+    println(unparseInt(accumulate(200)))
+
+    println("=== MUTUAL ===")
+    k: int = 0
+    while (k <= 10) {
+        if (isEvenRec(k)) {
+            println(unparseInt(k) + " even")
+        } else {
+            println(unparseInt(k) + " odd")
+        }
+        k = k + 1
+    }
+
+    println("=== GCD ===")
+    println(unparseInt(gcd(48, 18)))
+    println(unparseInt(gcd(100, 75)))
+    println(unparseInt(gcd(17, 13)))
+    println(unparseInt(gcd(-48, 18)))
+    println(unparseInt(gcd(0, 5)))
+    println(unparseInt(gcd(7, 7)))
+
+    println("=== BOOLGRID ===")
+    println(unparseInt(boolGrid(true, true, true, true)))
+    println(unparseInt(boolGrid(true, true, false, false)))
+    println(unparseInt(boolGrid(false, false, true, true)))
+    println(unparseInt(boolGrid(false, false, false, false)))
+    println(unparseInt(boolGrid(true, false, true, false)))
+    println(unparseInt(boolGrid(true, false, false, true)))
+    println(unparseInt(boolGrid(false, true, false, false)))
+
+    println("=== DONE ===")
+}

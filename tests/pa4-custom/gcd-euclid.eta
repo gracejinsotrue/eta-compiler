@@ -1,0 +1,19 @@
+use io
+use conv
+
+gcd(a: int, b: int): int {
+    while (a != 0) {
+        if (a < b) b = b - a
+        else a = a - b
+    }
+    return b
+}
+
+main(args: int[][]) {
+    println(unparseInt(gcd(12, 8)))
+    println(unparseInt(gcd(100, 75)))
+    println(unparseInt(gcd(17, 13)))
+    println(unparseInt(gcd(0, 5)))
+    println(unparseInt(gcd(7, 7)))
+    println(unparseInt(gcd(1, 1000000)))
+}

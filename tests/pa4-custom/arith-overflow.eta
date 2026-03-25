@@ -1,0 +1,19 @@
+use io
+use conv
+
+main(args: int[][]) {
+    // Max int + 1 wraps to min int
+    max:int = 9223372036854775807
+    println(unparseInt(max + 1))
+
+    // Min int - 1 wraps to max int
+    min:int = -9223372036854775807 - 1
+    println(unparseInt(min - 1))
+
+    // Multiply overflow
+    big:int = 4611686018427387904
+    println(unparseInt(big * 2))
+
+    // Negate min int (stays min int due to 2's complement)
+    println(unparseInt(0 - min))
+}

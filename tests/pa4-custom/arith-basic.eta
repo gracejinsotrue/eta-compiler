@@ -1,0 +1,26 @@
+use io
+use conv
+
+main(args: int[][]) {
+    // Basic arithmetic
+    println(unparseInt(3 + 4))
+    println(unparseInt(10 - 7))
+    println(unparseInt(6 * 8))
+    println(unparseInt(100 / 3))
+    println(unparseInt(100 % 3))
+    println(unparseInt(-42))
+    println(unparseInt(0 - 0))
+
+    // Nested expressions
+    println(unparseInt((2 + 3) * (4 - 1)))
+    println(unparseInt(10 / 2 + 3 * 4))
+
+    // High multiply: (2^32) *>> (2^32) = 1
+    a:int = 1
+    i:int = 0
+    while i < 32 {
+        a = a * 2
+        i = i + 1
+    }
+    println(unparseInt(a *>> a))
+}

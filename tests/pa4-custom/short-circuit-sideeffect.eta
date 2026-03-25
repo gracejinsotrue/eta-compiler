@@ -1,0 +1,51 @@
+use io
+use conv
+
+// Side-effecting function to verify short-circuit skips it
+sideeffect(): bool {
+    print("SIDE_EFFECT ")
+    return true
+}
+
+main(args: int[][]) {
+    // OR short-circuit: true | f() should NOT call f
+    if (true | sideeffect()) {
+        println("or-true: ok")
+    }
+
+    // OR no short-circuit: false | f() SHOULD call f
+    if (false | sideeffect()) {
+        println("or-false: ok")
+    }
+
+    // AND short-circuit: false & f() should NOT call f
+    if (false & sideeffect()) {
+        println("ERROR")
+    } else {
+        println("and-false: ok")
+    }
+
+    // AND no short-circuit: true & f() SHOULD call f
+    if (true & sideeffect()) {
+        println("and-true: ok")
+    }
+
+    // Nested short-circuit
+    // false & (print | print) => skip both
+    if (false & (sideeffect() | sideeffect())) {
+        println("ERROR")
+    } else {
+        println("nested-and-false: ok")
+    }
+
+    // true | (print & print) => skip both
+    if (true | (sideeffect() & sideeffect())) {
+        println("nested-or-true: ok")
+    }
+
+    // Chained: (true | f()) & (false | f())
+    // first part skips f, second part calls f
+    if ((true | sideeffect()) & (false | sideeffect())) {
+        println("chained: ok")
+    }
+}

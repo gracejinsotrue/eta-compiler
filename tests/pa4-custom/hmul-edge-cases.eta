@@ -1,0 +1,41 @@
+use io
+use conv
+
+main(args: int[][]) {
+    // Small values: product fits in 64 bits, high bits = 0
+    println(unparseInt(3 *>> 5))
+    println(unparseInt(0 *>> 9223372036854775807))
+    println(unparseInt(1 *>> 1))
+
+    // Cross-sign: (-1) * 1 = -1 in 128-bit, high 64 bits = -1
+    println(unparseInt((0 - 1) *>> 1))
+    println(unparseInt(1 *>> (0 - 1)))
+
+    // Negative * negative: (-1) * (-1) = 1 in 128-bit, high = 0
+    println(unparseInt((0 - 1) *>> (0 - 1)))
+
+    // 2^32 * 2^32 = 2^64, high = 1  (already in const-fold-edge-cases,
+    // but included for completeness with the other HMUL tests)
+    println(unparseInt(4294967296 *>> 4294967296))
+
+    // MAX_INT * MAX_INT = 2^126 - 2^64 + 1, high = 2^62 - 1
+    println(unparseInt(9223372036854775807 *>> 9223372036854775807))
+
+    // MIN_INT * MIN_INT = 2^126, high = 2^62
+    println(unparseInt((-9223372036854775807 - 1) *>> (-9223372036854775807 - 1)))
+
+    // MIN_INT * 2 = -2^64, high = -1
+    println(unparseInt((-9223372036854775807 - 1) *>> 2))
+
+    // MIN_INT * (-1) = 2^63, high = 0
+    println(unparseInt((-9223372036854775807 - 1) *>> (0 - 1)))
+
+    // Non-constant operands to exercise the interpreter's HMUL at runtime
+    a:int = 4294967296
+    b:int = 4294967296
+    println(unparseInt(a *>> b))
+
+    c:int = 0 - 1
+    d:int = 9223372036854775807
+    println(unparseInt(c *>> d))
+}
