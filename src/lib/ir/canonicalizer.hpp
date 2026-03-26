@@ -10,6 +10,7 @@ using namespace eta::ir::node_factory;
 
 namespace eta::ir {
 
+// s; e (s = sequence of lowered IR statements, e = lowered IR expression)
 struct Result {
     std::vector<std::unique_ptr<Stmt>> stmts;
     std::unique_ptr<Expr> expr;

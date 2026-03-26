@@ -87,17 +87,30 @@ void IRTranslator::visit(ast::ArrayAnnotation &node) { throw std::runtime_error(
 void IRTranslator::visit(ast::MethodDecl &node) { throw std::runtime_error("MethodDecl not implemented"); };
 void IRTranslator::visit(ast::Interface &node) { throw std::runtime_error("Interface not implemented"); };
 
-void IRTranslator::visit(ast::Use &node) { }; //skip
+void IRTranslator::visit(ast::Use &node) { throw std::runtime_error("Use not implemented"); }; //skip
 
+/** TODO: Make compatible with unary nodes /bool/num etc. in it. */
 void IRTranslator::visit(ast::GlobalDecl &node) {
     std::string name = node.id().name();
     std::string mangled = mangler_.mangle_glob_var(name);
     globals_[name] = mangled;
-    if (node.has_init_val()) {
-        node.init_val().accept(*this);
-        root_->data().emplace(
-            mangled, Data(mangled, {Node::take_as<Const>(result_)->value()}));
+  if (node.has_init_val()) {
+    ast::Expr &init = node.init_val();
+    uint64_t val = 0;
+    if (auto *num = dynamic_cast<ast::Num *>(&init)) {
+      val = num->value();
+    } else if (auto *bl = dynamic_cast<ast::Bool *>(&init)) {
+      val = bl->value() ? 1 : 0;
+    } else if (auto *ch = dynamic_cast<ast::Char *>(&init)) {
+      val = ch->value();
+    } else if (auto *un = dynamic_cast<ast::UnaryExpr *>(&init);
+               un && un->op() == ast::UnOp::UMINUS) {
+      if (auto *inner = dynamic_cast<ast::Num *>(&un->operand())) {
+        val = static_cast<uint64_t>(-static_cast<int64_t>(inner->value()));
+      }
     }
+    root_->data().emplace(mangled, Data(mangled, {val}));
+  }
 };
 
 
@@ -376,6 +389,24 @@ void IRTranslator::visit(ast::Decl &node){
     ast::Annotation *ann = &node.annotation();
 
     if (auto *arr_ann = dynamic_cast<ast::ArrayAnnotation *>(ann)) {
+        // One+ Dimensional:
+            // tn <- E[e]
+            // tm <- CALL NAME(malloc)(tn*8 + 8)
+            // [tm] <- tn
+            // x <- tm + 8
+        // (Then, we do the following if it is two+ dimensional)
+        // ti <-  0 (Counter)
+        // guard:
+            // CJUMP(ti < tn, loop, fall)
+        // loop:
+            // tn' <- E[e2]
+            // tm' <- CALL NAME(malloc)(tn'*8 + 8)
+            // [tm'] < tn'
+            // x' <- tm' + 8 (x' temporary)
+            // [x + ti*8] <- x'
+            // ti <- ti + 1
+            // JUMP(NAME(guard))
+
         if(arr_ann->has_size()){
             std::string tn = VarGen::make_temp();
             std::string tm = VarGen::make_temp();
@@ -521,12 +552,13 @@ void IRTranslator::visit(ast::FunctionDef& node){
 void IRTranslator::visit(ast::If& node) {
     std::string l_then = VarGen::make_label();
     std::string l_else = VarGen::make_label();
-    std::string l_end  = VarGen::make_label();
+  
 
     auto cond_stmt = C_trans(node.test(), l_then, l_else);
     auto then_stmt = trans_stmt(node.then());
     
     if (node.has_else()) {
+        std::string l_end  = VarGen::make_label();
         auto else_stmt = trans_stmt(node.or_else());
         
         result_ = seq(
@@ -638,6 +670,7 @@ void IRTranslator::visit(ast::Array& node) {
     for (size_t i = 0; i < n; ++i) {
         auto e_val = trans_expr(*elements[i]); 
         //this recursion automatically handles multi dimensional array
+        // tm is a pointer to malloc-ed memory, look below
         init_stmts.push_back(mov(
             mem(add(temp(tm), const_((i + 1) * 8))),
             std::move(e_val)

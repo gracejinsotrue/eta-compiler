@@ -151,9 +151,6 @@ private:
   std::unique_ptr<Expr> lval_expr;
   Context *context;
 
-  Mangler mangler_;
-  TempGenerator tgen_;
-
   std::unordered_set<std::string> glob_names;
   std::vector<std::unique_ptr<Stmt>> stmts;
   std::unordered_map<std::string, std::string> mangled_names_;

@@ -47,11 +47,11 @@ namespace eta::ir {
     }
 
     void Canonicalizer::visit(ECall& node){
-        auto name_lowered = lower_expr(node.target());
+        auto name_lowered = lower_expr(node.target()); // e0
         auto stmts = std::move(name_lowered.stmts);
 
-        std::vector<std::unique_ptr<Expr>> new_args;
-        auto unroll = [&](Expr& e){
+        std::vector<std::unique_ptr<Expr>> new_args; // e1..en
+        auto unroll = [&](Expr& e){ 
             auto subexpr = lower_expr(e);
             stmts.insert(
                 stmts.end(), 
