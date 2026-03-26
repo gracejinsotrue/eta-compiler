@@ -301,8 +301,9 @@ void IRReorderer::visit(FuncDecl &node) {
   flatten_stmt(std::move(body), linear_stmts);
 
   if (linear_stmts.empty()) {
-    node.body_ptr() = std::make_unique<SSeq>(std::vector<std::unique_ptr<Stmt>>{});
-    return;
+    linear_stmts.push_back(std::make_unique<Return2>());
+    // node.body_ptr() = std::make_unique<SSeq>(std::vector<std::unique_ptr<Stmt>>{});
+    // return;
   }
 
   collect_existing_labels(linear_stmts);
