@@ -213,6 +213,8 @@ int main(int argc, char **argv) {
       argv[i] = const_cast<char *>("--sourcepath");
     } else if (arg == "-libpath") {
       argv[i] = const_cast<char *>("--libpath");
+    } else if (arg == "-taget"){
+      argv[i] = const_cast<char *>("--target");
     }
   }
 
@@ -274,7 +276,7 @@ int main(int argc, char **argv) {
 
 
   std::string target_os = "linux"; //not used anywhere yet.
-  app.add_option("-target", target_os, "Specify the operating system for which to generate code (linux, windows, macos)")
+  app.add_option("--target", target_os, "Specify the operating system for which to generate code (linux, windows, macos)")
    ->check(CLI::IsMember({"linux", "windows", "macos"}));
 
   CLI11_PARSE(app, argc, argv);
