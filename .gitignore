@@ -19,6 +19,8 @@ lex.yy.cc
 *.parsed
 *.typed
 *.ir
+*.s
+
 
 etac
 test-harness

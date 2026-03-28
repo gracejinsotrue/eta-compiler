@@ -335,13 +335,20 @@ void IRTranslator::visit(ast::Assignment& node) {
             move_to_target(lhs[i].get(), temp("_RV" + std::to_string(i + 1)));
         }
 
+    } else if (lhs.size() == 1 && rhs.size() == 1) {
+        // --- Case B: Single Assignment (Optimized) ---
+        // Evaluate the RHS first, then pass it directly to the target.
+        auto r_expr = trans_expr(*rhs[0]);
+        move_to_target(lhs[0].get(), std::move(r_expr));
+
     } else if (lhs.size() == rhs.size()) {
-        // --- Case B: Parallel/Single Assignment ---
+        // --- Case B: Parallel Assignment ---
         std::vector<std::string> buffers;
         for (auto& r_node : rhs) {
+            auto r_expr = trans_expr(*r_node);
             std::string tmp = VarGen::make_temp();
             buffers.push_back(tmp);
-            stmts.push_back(mov(temp(tmp), trans_expr(*r_node)));
+            stmts.push_back(mov(temp(tmp), std::move(r_expr)));
         }
 
         for (size_t i = 0; i < lhs.size(); ++i) {
