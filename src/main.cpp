@@ -70,38 +70,13 @@ void run_java_interpreter(std::string script_path, std::string ir_file) {
 }
 
 
-/* TODO: move this somewhere else? */
-std::unique_ptr<eta::ir::CompUnit> lower_ir_tree(std::unique_ptr<eta::ir::CompUnit> hir_root) {
-  auto lir_root = std::make_unique<eta::ir::CompUnit>(hir_root->name());
-  lir_root->constants() = hir_root->constants();
-  lir_root->data() = hir_root->data();
-  for (auto& [og_name, func_decl] : hir_root->functions()) {
-    eta::ir::Canonicalizer canonicalizer;
-    std::vector<std::unique_ptr<eta::ir::Stmt>> lowered_stmts = 
-    canonicalizer.canonicalize(func_decl->body());
-    auto wrap = std::make_unique<eta::ir::SSeq>(std::move(lowered_stmts));
-    auto lowered_func = std::make_unique<eta::ir::FuncDecl>(
-      func_decl->name(), 
-      std::move(wrap)
-    );
-    lir_root->functions().emplace(func_decl->name(), std::move(lowered_func));
-  }
-
-  return lir_root;
-}
-
 /**
  * Executes complete compilation steps.
  */
-// void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
-//          std::ostream &parse_out, std::ostream &type_out, std::ostream
-//          &ir_out, const bool is_eta, const bool debug) {
 void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
          std::ostream &parse_out, std::ostream &type_out, std::ostream &ir_out, std::ostream &asm_out,
          const bool is_eta, const bool disable_opt) {
 
-  /* This is stupid, but we need this lexer-only block so that test-harness
-   * passes */
   eta::Lexer lexer0{file_id, input, lexer_out, true, is_eta, false};
   eta::BisonParser::semantic_type dummy;
   eta::location_t dummy2;
@@ -148,24 +123,20 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
 
     if (ast_root) {
       eta::ir::IRTranslator ir_translator(checker.context());
-      std::unique_ptr<eta::ir::CompUnit> unit
-          = ir_translator.translate(*ast_root);
+      std::unique_ptr<eta::ir::CompUnit> hir = ir_translator.translate(*ast_root);
 
-      // Canonicalize control-flow layout before any optional optimization so
-      // emitted IR is in canonical block order expected by the PA4 checker.
-      
-      // TODO
-      std::unique_ptr<eta::ir::CompUnit> lowered = lower_ir_tree(std::move(unit));
+      eta::ir::Canonicalizer canon;
+      auto lir = canon.canonicalize(*hir);
+
       eta::ir::IRReorderer reorderer;
-      reorderer.reorder(*lowered);
+      reorderer.reorder(*lir);
 
-      // If optimizations are enabled, fold constants after reordering so newly
-      // introduced expressions (e.g. condition negations) are also folded.
       if (!disable_opt) {
         eta::ir::ConstantFolder folder;
-        folder.fold(*lowered);
+        folder.fold(*lir);
       }
-      ir_out << lowered->to_string() << std::endl;
+
+      ir_out << lir->to_string() << std::endl;
     }
 
   } catch (const FileNotFoundError &e) {

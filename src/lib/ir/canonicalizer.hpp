@@ -64,13 +64,22 @@ private:
             dynamic_cast<const Temp*>(&e);
     };
 
-public:
-    Canonicalizer() = default;
-
-    std::vector<std::unique_ptr<Stmt>> canonicalize(Stmt& function_body) {
+    std::vector<std::unique_ptr<Stmt>> lower_function(Stmt& function_body) {
         function_body.accept(*this);
         return std::move(result_.stmts);
     }
+
+
+public:
+    Canonicalizer() = default;
+
+    /**
+     * Constructs a canonical IR tree.
+     * Canonical IR has no ESeq nodes and all CALL expressions are moved to the top level.
+     * Creates copies of IR nodes from high-IR.
+     * Does not do reordering / basic block thingy.
+     */
+    std::unique_ptr<CompUnit> canonicalize(CompUnit& root);
 
     void visit(Const &node) override;
     void visit(Temp &node) override;

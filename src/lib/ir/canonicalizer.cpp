@@ -6,6 +6,21 @@ using namespace eta::ir::node_factory;
 
 namespace eta::ir {
 
+    std::unique_ptr<CompUnit> Canonicalizer::canonicalize(CompUnit& root) {
+        std::unique_ptr<CompUnit> new_root = std::make_unique<CompUnit>(root.name());
+        new_root->constants() = root.constants(); //deep copy
+        new_root->data() = root.data(); //deep copy
+
+        for (auto& [og_name, old_decl] : root.functions()){
+            std::vector<std::unique_ptr<Stmt>> lowered_stmts = lower_function(old_decl->body());
+            auto sseq = std::make_unique<SSeq>(std::move(lowered_stmts));
+            auto new_decl = std::make_unique<FuncDecl>(old_decl->name(), std::move(sseq));
+            new_root->functions().emplace(og_name, std::move(new_decl));
+        }
+
+        return new_root;
+    }
+
     void Canonicalizer::visit(Const& node) {
         result_ = make_expr(const_(node.value()));
     }
