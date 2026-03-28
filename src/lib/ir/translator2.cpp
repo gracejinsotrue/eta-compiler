@@ -335,13 +335,7 @@ void IRTranslator::visit(ast::Assignment& node) {
             move_to_target(lhs[i].get(), temp("_RV" + std::to_string(i + 1)));
         }
 
-    } else if (lhs.size() == 1 && rhs.size() == 1) {
-        // --- Case B: Single Assignment (Optimized) ---
-        // Evaluate the RHS first, then pass it directly to the target.
-        auto r_expr = trans_expr(*rhs[0]);
-        move_to_target(lhs[0].get(), std::move(r_expr));
-
-    } else if (lhs.size() == rhs.size()) {
+    } else if (lhs.size() == rhs.size()) { //TODO: this creates additional move for single assignment too.
         // --- Case B: Parallel Assignment ---
         std::vector<std::string> buffers;
         for (auto& r_node : rhs) {
