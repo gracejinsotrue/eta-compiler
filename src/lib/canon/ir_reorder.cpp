@@ -3,7 +3,9 @@
 #include <unordered_map>
 #include <utility>
 
-namespace eta::ir {
+namespace eta::canon {
+
+using namespace eta::ir;
 
 std::string IRReorderer::fresh_label() {
   // Generate synthetic labels that cannot collide with user-generated labels.

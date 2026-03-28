@@ -10,19 +10,18 @@
 #include <unistd.h>
 #include <vector>
 
-#include "ast/ast.hpp"
-#include "ast/printer.hpp"
 #include "exceptions.hpp"
-#include "ir/constant_folder.hpp"
-#include "ir/ir.hpp"
-#include "ir/ir_reorder.hpp"
-#include "ir/translator2.hpp"
 #include "lexer.hpp"
 #include "libcache.hpp"
-#include "nullstream.hpp"
 #include "parser.tab.hpp"
+#include "ast/ast.hpp"
+#include "ast/printer.hpp"
 #include "typechecker.hpp"
-#include "ir/canonicalizer.hpp"
+#include "ir/constant_folder.hpp"
+#include "ir/ir.hpp"
+#include "ir/translator2.hpp"
+#include "canon/linearizer.hpp"
+#include "canon/ir_reorder.hpp"
 
 namespace ExitCode {
 constexpr int Success = 0;
@@ -125,10 +124,10 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       eta::ir::IRTranslator ir_translator(checker.context());
       std::unique_ptr<eta::ir::CompUnit> hir = ir_translator.translate(*ast_root);
 
-      eta::ir::Canonicalizer canon;
-      auto lir = canon.canonicalize(*hir);
+      eta::canon::Linearizer canon;
+      auto lir = canon.linearize(*hir);
 
-      eta::ir::IRReorderer reorderer;
+      eta::canon::IRReorderer reorderer;
       reorderer.reorder(*lir);
 
       if (!disable_opt) {

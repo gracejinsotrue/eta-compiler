@@ -1,15 +1,17 @@
 #ifndef __IR_REORDER_HPP__
 #define __IR_REORDER_HPP__
 
-#include "ir.hpp"
-#include "visitor.hpp"
+#include "ir/ir.hpp"
+#include "ir/visitor.hpp"
 #include <optional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
-namespace eta::ir {
+namespace eta::canon {
+
+using namespace eta::ir;
 
 /** Reorders function IR into canonical traces so control flow is easier to
  * analyze and accepted by the PA4 canonical IR checker.

@@ -1,12 +1,13 @@
-#include "canonicalizer.hpp"
-#include "node_factory.hpp"
+#include "linearizer.hpp"
+#include "ir/node_factory.hpp"
 #include "backend-utils/fresh_gen.hpp"
 
 using namespace eta::ir::node_factory;
 
-namespace eta::ir {
+namespace eta::canon {
+    using namespace eta::ir;
 
-    std::unique_ptr<CompUnit> Canonicalizer::canonicalize(CompUnit& root) {
+    std::unique_ptr<CompUnit> Linearizer::linearize(CompUnit& root) {
         std::unique_ptr<CompUnit> new_root = std::make_unique<CompUnit>(root.name());
         new_root->constants() = root.constants(); //deep copy
         new_root->data() = root.data(); //deep copy
@@ -21,19 +22,19 @@ namespace eta::ir {
         return new_root;
     }
 
-    void Canonicalizer::visit(Const& node) {
+    void Linearizer::visit(Const& node) {
         result_ = make_expr(const_(node.value()));
     }
 
-    void Canonicalizer::visit(Name& node){
+    void Linearizer::visit(Name& node){
         result_ = make_expr(name(node.name()));
     }
 
-    void Canonicalizer::visit(Temp& node){
+    void Linearizer::visit(Temp& node){
         result_ = make_expr(temp(node.name()));
     }
 
-    void Canonicalizer::visit(Mem& node){
+    void Linearizer::visit(Mem& node){
         auto subexpr = lower_expr(node.expr());
         result_ = Result{
             std::move(subexpr.stmts), 
@@ -41,27 +42,27 @@ namespace eta::ir {
         };
     }
 
-    void Canonicalizer::visit(Jump& node) {
+    void Linearizer::visit(Jump& node) {
         auto subexpr = lower_expr(node.label_dest()); 
         std::vector<std::unique_ptr<Stmt>> stmts = std::move(subexpr.stmts);
         stmts.push_back(jump(std::move(subexpr.expr)));
         result_ = Result{std::move(stmts), nullptr};
     }
 
-    void Canonicalizer::visit(CJump& node){
+    void Linearizer::visit(CJump& node){
         auto subexpr = lower_expr(node.test());
         std::vector<std::unique_ptr<Stmt>> stmts = std::move(subexpr.stmts);
         stmts.push_back(cjump(std::move(subexpr.expr), node.label_t(), node.label_f()));
         result_ = Result{std::move(stmts), nullptr};
     }
 
-    void Canonicalizer::visit(ESeq& node){
+    void Linearizer::visit(ESeq& node){
         auto substmt = lower_stmt(node.stmt());
         auto subexpr = lower_expr(node.expr()); 
         result_ = combine(std::move(substmt), std::move(subexpr));
     }
 
-    void Canonicalizer::visit(ECall& node){
+    void Linearizer::visit(ECall& node){
         auto name_lowered = lower_expr(node.target()); // e0
         auto stmts = std::move(name_lowered.stmts);
 
@@ -88,19 +89,19 @@ namespace eta::ir {
     }
 
 
-    void Canonicalizer::visit(Label& node) {
+    void Linearizer::visit(Label& node) {
         std::vector<std::unique_ptr<Stmt>> stmts;
         stmts.push_back(label(node.name()));
         result_ = Result{std::move(stmts), nullptr};
     }
 
 
-    void Canonicalizer::visit(ExpStmt& node) {
+    void Linearizer::visit(ExpStmt& node) {
         auto subexpr = lower_expr(node.expr());
         result_ = Result{std::move(subexpr.stmts), nullptr};
     }
 
-    void Canonicalizer::visit(SSeq& node) {
+    void Linearizer::visit(SSeq& node) {
         std::vector<std::unique_ptr<Stmt>> stmts;
         
         for (auto& stmt : node.stmts()) {
@@ -117,7 +118,7 @@ namespace eta::ir {
     }
 
     /** TODO: There are rooms for optimizing moves if we know e1 and e2 commutes. */
-    void Canonicalizer::visit(Move &node) {
+    void Linearizer::visit(Move &node) {
         auto subdest = lower_expr(node.dest());
         auto subsrc = lower_expr(node.source()); 
 
@@ -152,7 +153,7 @@ namespace eta::ir {
         }
     }
 
-    void Canonicalizer::visit(Return2 &node) {
+    void Linearizer::visit(Return2 &node) {
         std::vector<std::unique_ptr<Stmt>> final_stmts;
         std::vector<std::unique_ptr<Expr>> clean_exprs;
 
@@ -170,7 +171,7 @@ namespace eta::ir {
 
 
     //TODO: support different ops.
-    void Canonicalizer::visit(BinOp &node) {
+    void Linearizer::visit(BinOp &node) {
         if(is_commutative(node.left()) && is_commutative(node.right())){
             auto sub_left = lower_expr(node.left());
             auto sub_right = lower_expr(node.right());
@@ -198,9 +199,9 @@ namespace eta::ir {
     };
 
     //Not used:
-    void Canonicalizer::visit(Return &node) { throw std::runtime_error("Lowering Return unimplemented"); };
-    void Canonicalizer::visit(SCall &node) { throw std::runtime_error("Lowering SCall unimplemented"); };
-    void Canonicalizer::visit(FuncDecl &node) { throw std::runtime_error("Lowering FuncDecl unimplemented"); };
-    void Canonicalizer::visit(Data &node) { throw std::runtime_error("Lowering Data unimplemented"); };
-    void Canonicalizer::visit(CompUnit &node) { throw std::runtime_error("Lowering CompUnit unimplemented"); };
+    void Linearizer::visit(Return &node) { throw std::runtime_error("Lowering Return unimplemented"); };
+    void Linearizer::visit(SCall &node) { throw std::runtime_error("Lowering SCall unimplemented"); };
+    void Linearizer::visit(FuncDecl &node) { throw std::runtime_error("Lowering FuncDecl unimplemented"); };
+    void Linearizer::visit(Data &node) { throw std::runtime_error("Lowering Data unimplemented"); };
+    void Linearizer::visit(CompUnit &node) { throw std::runtime_error("Lowering CompUnit unimplemented"); };
 }
