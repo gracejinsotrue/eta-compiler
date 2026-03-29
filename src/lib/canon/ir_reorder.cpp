@@ -33,15 +33,19 @@ std::optional<std::string> IRReorderer::jump_target_label(Jump &jump) {
   return std::nullopt;
 }
 
+
+/**
+ * --Not used anymore because linearizer already does this--
+ * Normalization step: recursively flatten nested SSeq trees into one linear
+ * statement stream. This allows basic-block formation to reason over a single
+ * list without carrying tree-shape complexity.
+ */
 void IRReorderer::flatten_stmt(std::unique_ptr<Stmt> stmt,
                                std::vector<std::unique_ptr<Stmt>> &out) {
   if (!stmt) {
     return;
   }
 
-  // Normalization step: recursively flatten nested SSeq trees into one linear
-  // statement stream. This allows basic-block formation to reason over a single
-  // list without carrying tree-shape complexity.
   if (auto *seq = dynamic_cast<SSeq *>(stmt.get())) {
     for (auto &inner : seq->stmts()) {
       flatten_stmt(std::move(inner), out);
@@ -299,14 +303,20 @@ void IRReorderer::visit(FuncDecl &node) {
     return;
   }
 
-  std::vector<std::unique_ptr<Stmt>> linear_stmts;
-  flatten_stmt(std::move(body), linear_stmts);
-
-  if (linear_stmts.empty()) {
-    linear_stmts.push_back(std::make_unique<Return2>());
-    // node.body_ptr() = std::make_unique<SSeq>(std::vector<std::unique_ptr<Stmt>>{});
-    // return;
+  auto* seq = dynamic_cast<SSeq*>(body.get());
+  if(!seq){
+    throw std::runtime_error("Reorder failed as function body is not SSeq: " + node.name());
+    return;
   }
+
+  std::vector<std::unique_ptr<Stmt>> linear_stmts = std::move(seq->stmts()); // Destroys previous IR.
+  // flatten_stmt(std::move(body), linear_stmts);
+
+  // if (linear_stmts.empty()) {
+  //   linear_stmts.push_back(std::make_unique<Return2>());
+  //   // node.body_ptr() = std::make_unique<SSeq>(std::vector<std::unique_ptr<Stmt>>{});
+  //   // return;
+  // }
 
   collect_existing_labels(linear_stmts);
   auto blocks = build_blocks(std::move(linear_stmts));
