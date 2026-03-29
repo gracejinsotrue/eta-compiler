@@ -5,125 +5,10 @@
 #include "ast/visitor.hpp"
 #include "context.hpp"
 #include "ir.hpp"
-#include "visitor.hpp"
-#include <format>
 #include <optional>
 #include <unordered_set>
 
 namespace eta::ir {
-
-
-
-class TempGenerator {
-private:
-    int idx;
-
-public:
-    std::unique_ptr<eta::ir::Temp> make_temp(std::optional<size_t> at_idx = std::nullopt) {
-    if (at_idx.has_value()) {
-        return std::make_unique<eta::ir::Temp>(std::format("t{}", at_idx.value()));
-    }
-    return std::make_unique<eta::ir::Temp>(std::format("t{}", idx++));
-    }
-};
-
-/**
- * A class that mangles names and caches global names (glob var, functions).
- */
-class Mangler {
-  	std::unordered_map<std::string, std::string> mangled_names_;
-
-public:
-	Mangler() {}
-
-	/* Mangles name of global variable (e.g., a_b  -->  _Va__b) and returns it*/
-	std::string mangle_glob_var(std::string name){
-		std::ostringstream s;
-		s << "_V";
-		for (const auto &c : name) {
-			if (c == '_') {
-			s << "__";
-			} else {
-			s << c;
-			}
-		}
-		std::string r = s.str();
-		mangled_names_[name] = r;
-		return r;
-	}
-
-	/* Mangles id and returns it*/
-	std::string mangle_idname(std::string name) { return std::format("_{}", name); }
-
-	/* Mangles function name and returns it. */
-	std::string mangle_function(std::string original, Context& ctx){
-		if(mangled_names_.contains(original)) {
-			return mangled_names_[original];
-		} else {
-			auto* ptr = ctx.lookup(original);
-			if(!ptr) throw std::runtime_error("Context does not have type info for: " + original);
-			const Function& type_info = *static_cast<Function*> (ptr);
-			std::string mname = mangle_fname(original, type_info);
-			mangled_names_[original] = mname;
-			return mname;
-		}
-	}
-
-private:
-	std::string encode_id(const std::string& name) {
-		std::ostringstream out;
-		for (char c : name) {
-			if (c == '_') {
-				out << "__";
-			} else if (c == '\'') {
-				out << "$1";
-			} else {
-				out << c;
-			}
-		}
-		return out.str();
-	}
-
-	void encode_type(const IType& type, std::ostringstream& out) {
-		if (dynamic_cast<const Int*>(&type)) {
-			out << "i";
-		} else if (dynamic_cast<const Bool*>(&type)) {
-			out << "b";
-		} else if (const auto* arr = dynamic_cast<const Array*>(&type)) {
-			out << "a";
-			encode_type(*arr->element_type(), out);
-		} else if (const auto *t = dynamic_cast<const Tuple *>(&type)){
-			out << "t";
-			out << t->element_types()->size();
-			for (const auto &ele_t : *t->element_types()) {
-				encode_type(*ele_t.get(), out);
-			}
-		}
-	}
-
-	std::string mangle_fname(const std::string& name, const Function& sig) {
-		std::ostringstream out;
-		out << "_I" << encode_id(name) << "_";
-		
-		const auto& rets = *sig.return_type();
-		if (const auto* t = dynamic_cast<const Tuple*>(&rets)) { //returns
-			if (t->element_types()->empty()) {
-				out << "p";
-			} else {
-				encode_type(rets, out);
-			}
-		} else {
-			encode_type(rets, out);
-		}
-		
-		for (const auto& param : *sig.param_types()) { //params
-			encode_type(*param, out);
-		}
-
-		return out.str();
-	}
-};
-
 
 // FOR WHOEVER USES THIS CODE NEXT
 // ===============================
@@ -153,7 +38,6 @@ private:
 
   std::unordered_set<std::string> glob_names;
   std::vector<std::unique_ptr<Stmt>> stmts;
-  std::unordered_map<std::string, std::string> mangled_names_;
 
   size_t string_const_idx = 1;
   size_t label_idx = 0;

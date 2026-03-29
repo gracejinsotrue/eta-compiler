@@ -132,12 +132,6 @@ void IRTranslator::maybe_gen_seq_tempvar() {
     stmts.emplace_back(Node::take_as<SSeq>(result));
     result = make_tempvar(tempvar_idx - 1);
   }
-
-  // seq
-    // seq1 
-      // statements...
-    // seq2
-      
 }
 
 std::unique_ptr<SSeq> IRTranslator::transform_condition(ast::Expr &cond,
@@ -201,10 +195,10 @@ void IRTranslator::visit_call(ast::FunctionCall &node) {
   size_t num_retvals = ft->num_returns();
   stmts.emplace_back(std::make_unique<SCall>(
       num_retvals,
-      std::make_unique<Name>(mangler_.mangle_function( node.id().name(), *context)),
-      std::move(args)
-    )
-  );
+      std::make_unique<Name>(mangle_fname(
+          node.id(),
+          static_cast<Function *>(context->lookup(node.id().name())))),
+      std::move(args)));
   for (size_t i = 0; i < num_retvals; i++) {
     stmts.emplace_back(std::make_unique<Move>(
         make_tempvar(), std::make_unique<Temp>(std::format("_RV{}", i + 1))));
@@ -279,13 +273,10 @@ void IRTranslator::visit(ast::Id &node) {
 };
 
 void IRTranslator::visit(ast::BinaryExpr &node) {
-  // S[{1}] = s1; e1
-  node.left().accept(*this); // s1 code written
-  std::unique_ptr<Expr> le = resolve_expr(); // t1 <- e1  code written
-
-   // S[{2}] = s2; e2
-  node.right().accept(*this); // s2 code written
-  std::unique_ptr<Expr> re = resolve_expr(); // e2 <- code written
+  node.left().accept(*this);
+  std::unique_ptr<Expr> le = resolve_expr();
+  node.right().accept(*this);
+  std::unique_ptr<Expr> re = resolve_expr();
 
   switch (node.op()) {
   case ast::BinOp::PLUS: {
@@ -754,7 +745,7 @@ void IRTranslator::visit(ast::Decl &node) {
   } else {
     // Produce TEMP(_x) — needed when Decl is an Assignment LHS
     node.id().accept(*this);
-  }
+    }
 }
 
 void IRTranslator::generate_sized_array_alloc(
@@ -822,11 +813,11 @@ void IRTranslator::generate_sized_array_alloc(
 }
 
 void IRTranslator::visit(ast::FunctionDef &node) {
-  std::string fname = mangler_.mangle_function(node.id().name(), *context);
+  Function *ft = static_cast<Function *>(context->lookup(node.id().name()));
+  std::string fname = mangle_fname(node.id(), ft);
   node.body().accept(*this); // always a Block
 
   // generate preamble for arguments
-  int n = node.params().size();
   for (size_t i = 0; i < node.params().size(); i++) {
     stmts.emplace_back(std::make_unique<Move>(
         std::make_unique<Temp>(mangle_local_name(node.params()[i]->id().name())),
