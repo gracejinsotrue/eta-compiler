@@ -13,7 +13,7 @@ namespace eta::canon {
         new_root->data() = root.data(); //deep copy
 
         for (auto& [og_name, old_decl] : root.functions()){
-            std::vector<std::unique_ptr<Stmt>> lowered_stmts = lower_function(old_decl->body());
+            std::vector<std::unique_ptr<Stmt>> lowered_stmts = lower_function(*old_decl);
             auto sseq = std::make_unique<SSeq>(std::move(lowered_stmts));
             auto new_decl = std::make_unique<FuncDecl>(old_decl->name(), std::move(sseq));
             new_root->functions().emplace(og_name, std::move(new_decl));
@@ -198,10 +198,26 @@ namespace eta::canon {
         }
     };
 
+    void Linearizer::visit(FuncDecl &node) {
+        auto body = lower_stmt(node.body());
+        auto stmts = std::move(body.stmts);
+        bool needs_return = true;
+        if(!stmts.empty()){
+            Stmt* last = stmts.back().get();
+            if (dynamic_cast<Return2*>(last) || dynamic_cast<Jump*>(last) || dynamic_cast<CJump*>(last)) {
+                needs_return = false;
+            }
+        }
+        if (needs_return) {
+            stmts.push_back(return_({}));
+        }
+        result_ = Result(std::move(stmts), std::move(body.expr));
+    };
+
+
     //Not used:
     void Linearizer::visit(Return &node) { throw std::runtime_error("Lowering Return unimplemented"); };
     void Linearizer::visit(SCall &node) { throw std::runtime_error("Lowering SCall unimplemented"); };
-    void Linearizer::visit(FuncDecl &node) { throw std::runtime_error("Lowering FuncDecl unimplemented"); };
     void Linearizer::visit(Data &node) { throw std::runtime_error("Lowering Data unimplemented"); };
     void Linearizer::visit(CompUnit &node) { throw std::runtime_error("Lowering CompUnit unimplemented"); };
 }

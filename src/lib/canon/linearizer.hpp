@@ -102,8 +102,9 @@ private:
             dynamic_cast<const Temp*>(&e);
     };
 
-    std::vector<std::unique_ptr<Stmt>> lower_function(Stmt& function_body) {
-        function_body.accept(*this);
+    std::vector<std::unique_ptr<Stmt>> lower_function(FuncDecl& decl) {
+        decl.accept(*this);
+        if(result_.expr != nullptr) throw std::runtime_error("expr not null"); //this should not trigger if everything's done right.
         return std::move(result_.stmts);
     }
 };
