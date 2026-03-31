@@ -5,9 +5,18 @@
 #include <list>
 #include <algorithm>
 #include <memory>
+#include <unordered_map>
 
 /**
  * Graph abstract data type.
+ * 
+ * It is basically an adjacency list that looks like this:
+ *              bucket
+ * [preds] <-- [node1] --> [succs]
+ * [preds] <-- [node2] --> [succs]
+ * [preds] <-- [node3] --> [succs]
+ * 
+ * where adjacent nodes (pred and succ) are stored in each node.
  */
 namespace eta::graph {
 class Node;
@@ -25,7 +34,29 @@ public:
     Node* newNode();
     void add_edge(Node& from, Node& to);
     void remove_edge(Node& from, Node& to);
-    void print(std::ostream& out);
+
+    template<typename T>
+    void print(std::ostream& out, const std::unordered_map<Node*, T*>& map){
+        out << "digraph G {\n";
+        out << "    node [shape=box];\n\n";
+
+        for(const auto& node_ptr : nodes_){
+            Node* current = node_ptr.get();
+            out << "    node" << current->key_;
+            auto it = map.find(current);
+            if(it != map.end() && it->second != nullptr) {
+                out << " [label=\"Block " << current->key_ << "\\n"
+                    << it->second->to_string() << "\"]";
+            }
+            out << ";\n";
+            
+            for (Node* succ : current->succs_) { //edges
+                out << "    node" << current->key_ << " -> node" << succ->key_ << ";\n";
+            }
+        }
+        
+        out << "}\n";
+    }
 
 private:
     void check(Node& n);

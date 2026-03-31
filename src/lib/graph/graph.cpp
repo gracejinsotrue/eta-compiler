@@ -38,8 +38,4 @@ void Graph::remove_edge(Node& from, Node& to){
     from.succs_.remove(&to);
 }
 
-void Graph::print(std::ostream& out){
-    throw std::runtime_error("Printing graph unimplemented");
-}
-
 }
