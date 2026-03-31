@@ -15,6 +15,7 @@ namespace eta::graph {
  * a node in the flow graph. If instruction `m` can be
  * followed by instruction `n` (either by jump or fall-through),
  * then there will be an edge `(m,n)` in the graph.
+ * 
  */
 class FlowGraph : public Graph {
     virtual std::list<ir::Temp*> def(Node& n);
