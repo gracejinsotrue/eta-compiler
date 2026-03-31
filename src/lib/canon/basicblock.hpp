@@ -19,6 +19,7 @@ namespace eta::canon {
 struct BasicBlock {
     std::string label;
     std::vector<std::unique_ptr<ir::Stmt>> stmts;
+    std::string to_string();
 };
 
 

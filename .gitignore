@@ -20,6 +20,8 @@ lex.yy.cc
 *.typed
 *.ir
 *.s
+*.dot
+*.png
 
 
 etac

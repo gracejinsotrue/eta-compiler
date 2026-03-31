@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <memory>
 #include <unordered_map>
+#include <concepts>
+#include "node.hpp"
 
 /**
  * Graph abstract data type.
@@ -19,15 +21,20 @@
  * where adjacent nodes (pred and succ) are stored in each node.
  */
 namespace eta::graph {
+
+template <typename T>
+concept Printable = requires(T t) {
+    { t.to_string() } -> std::same_as<std::string>;
+};
+
 class Node;
 
 class Graph{
-friend class Node;
 public:
     int nodecount = 0;
     std::list<std::unique_ptr<Node>> nodes_;
 
-    Graph();
+    Graph() = default;
     const std::list<std::unique_ptr<Node>>& nodes() const { return nodes_; } //only for view
     
     /* Creates a new node and returns pointer for observation only. */
@@ -35,7 +42,10 @@ public:
     void add_edge(Node& from, Node& to);
     void remove_edge(Node& from, Node& to);
 
-    template<typename T>
+    /** 
+     * Prints this graph to an output stream.
+     */
+    template <Printable T>
     void print(std::ostream& out, const std::unordered_map<Node*, T*>& map){
         out << "digraph G {\n";
         out << "    node [shape=box];\n\n";
@@ -54,12 +64,13 @@ public:
                 out << "    node" << current->key_ << " -> node" << succ->key_ << ";\n";
             }
         }
-        
+
         out << "}\n";
     }
 
 private:
     void check(Node& n);
+
 };
 
 }

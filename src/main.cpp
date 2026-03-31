@@ -23,6 +23,8 @@
 #include "canon/linearizer.hpp"
 #include "canon/basicblock.hpp"
 #include "canon/trace.hpp"
+#include "graph/graph.hpp"
+#include "graph/node.hpp"
 
 namespace ExitCode {
 constexpr int Success = 0;
@@ -137,6 +139,31 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       }
 
       ir_out << lir->to_string() << std::endl;
+
+      /*
+      ------------------------------------------------
+      | Temporary Code: demonstrates graph printing. |
+      ------------------------------------------------
+      */
+      //Note: we generally don't want main() to loop over the CompUnit's subtrees.
+      //This is just an example.
+      std::ofstream temp_out;
+      temp_out.open("./graph_example.dot");
+      eta::graph::Graph graph;
+      std::unordered_map<eta::graph::Node*, eta::canon::BasicBlock*> map;
+      for(auto& [_, decl] : lir->functions()){
+        auto body = std::move(decl->body_ptr());
+        auto seq = dynamic_cast<eta::ir::SSeq*>(body.get());
+        std::vector<std::unique_ptr<eta::ir::Stmt>> linear_stmts = std::move(seq->stmts());
+        auto blocks = eta::canon::build_blocks(std::move(linear_stmts));
+        for(auto& block : blocks){
+          map[graph.newNode()] = &block;
+        }
+        graph.add_edge(*graph.nodes().front(), *graph.nodes().back());
+        graph.print(temp_out, map);
+        temp_out.close();
+        return;
+      }
     }
 
   } catch (const FileNotFoundError &e) {

@@ -11,7 +11,7 @@ static bool in_list(const Node& a, const std::list<Node*>& list){
 }
 
 Node* Graph::newNode(){
-    auto uniq = std::make_unique<Node>(this);
+    auto uniq = std::make_unique<Node>(*this);
     Node* raw = uniq.get();
     nodes_.push_back(std::move(uniq));
     return raw;

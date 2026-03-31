@@ -1,9 +1,19 @@
 #include "basicblock.hpp"
 #include "backend-utils/fresh_gen.hpp"
 #include "ir/ir.hpp"
+#include <sstream>
 
 namespace eta::canon {
 using namespace eta::ir;
+
+
+std::string BasicBlock::to_string(){
+  std::ostringstream out;
+  for(auto& stmt : stmts){
+    out << stmt->to_string() << "\n";
+  }
+  return out.str();
+}
 
 static bool is_block_terminator(Stmt &stmt) {
   return stmt.is<CJump>() || stmt.is<Jump>() || stmt.is<Return2>();
