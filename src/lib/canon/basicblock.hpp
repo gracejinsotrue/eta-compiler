@@ -1,0 +1,32 @@
+#ifndef __CANON_BB_
+#define __CANON_BB_
+
+#include <string>
+#include <vector>
+#include <memory>
+#include "ir/ir.hpp"
+
+namespace eta::canon {
+
+struct BasicBlock {
+    std::string label;
+    std::vector<std::unique_ptr<ir::Stmt>> stmts;
+};
+
+
+/**
+ * Convert a list of statements into a list of basic blocks.
+ * Important: the ownership of IR statements are transferred to the blocks.
+ */
+std::vector<BasicBlock> build_blocks(std::vector<std::unique_ptr<ir::Stmt>> stmts);
+
+
+/**
+ * Convert a list of blocks to statements.
+ * Important: the ownership of IR statements are transferred back to the caller.
+ */
+std::vector<std::unique_ptr<ir::Stmt>> block_to_stmt(std::vector<BasicBlock> blocks);
+
+}
+
+#endif
