@@ -15,11 +15,14 @@ class Graph;
  * to modify the container while iterating through it.
  */
 class Node {
+friend class Graph;
+
 private:
-    Graph* graph_;
     int key_;
 
 public:
+    Graph* graph_;
+
     std::list<Node*> succs_;
     std::list<Node*> preds_;
 
@@ -27,6 +30,8 @@ public:
 
     const std::list<Node*>& succ() const { return succs_; }
     const std::list<Node*>& pred() const { return preds_; }
+    
+    /* Returns a list of nodes adjacent to `this`.*/
     std::list<Node*> adj();
     int in_degree();
     int out_degree();
