@@ -21,7 +21,8 @@
 #include "ir/ir.hpp"
 #include "ir/translator2.hpp"
 #include "canon/linearizer.hpp"
-#include "canon/ir_reorder.hpp"
+#include "canon/basicblock.hpp"
+#include "canon/trace.hpp"
 
 namespace ExitCode {
 constexpr int Success = 0;
@@ -127,8 +128,8 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       eta::canon::Linearizer canon;
       auto lir = canon.linearize(*hir);
 
-      eta::canon::IRReorderer reorderer;
-      reorderer.reorder(*lir);
+      eta::canon::TraceScheduler scheduler;
+      scheduler.trace_schedule(*lir);
 
       if (!disable_opt) {
         eta::ir::ConstantFolder folder;

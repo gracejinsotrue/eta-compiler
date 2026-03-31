@@ -8,6 +8,14 @@
 
 namespace eta::canon {
 
+/** Internal unit for trace scheduling.
+ *
+ * Invariants after `build_blocks`:
+ *  - `label` is always non-empty.
+ *  - `stmts` begins with `(LABEL label)`.
+ *  - `stmts` ends in a control-transfer statement (CJUMP/JUMP/RETURN),
+ *    except after post-canonicalization where redundant JUMPs can be removed.
+ */
 struct BasicBlock {
     std::string label;
     std::vector<std::unique_ptr<ir::Stmt>> stmts;
