@@ -6,7 +6,7 @@
 namespace eta::graph {
 
 /* Helper function to check membership. Note O(n). */
-static bool in_list(const Node& a, const std::list<Node*>& list){
+static bool in_list(const Node& a, const std::vector<Node*>& list){
     return std::find(list.begin(), list.end(), &a) != list.end();
 }
 
@@ -34,8 +34,8 @@ void Graph::remove_edge(Node& from, Node& to){
     check(from); check(to);
     if(!in_list(from, to.preds_)) throw std::runtime_error("Graph.remove_edge tried removing nonexistent edge");
     if(!in_list(to, from.succs_)) throw std::runtime_error("Graph.remove_edge tried removing nonexistent edge");
-    to.preds_.remove(&from);
-    from.succs_.remove(&to);
+    std::erase(to.preds_, &from);
+    std::erase(from.succs_, &to);
 }
 
 }

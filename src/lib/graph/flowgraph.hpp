@@ -18,8 +18,8 @@ namespace eta::graph {
  * 
  */
 class FlowGraph : public Graph {
-    virtual std::list<ir::Temp*> def(Node& n);
-    virtual std::list<ir::Temp*> use(Node& n);
+    virtual std::vector<ir::Temp*> def(Node& n);
+    virtual std::vector<ir::Temp*> use(Node& n);
     virtual bool is_move(Node& n);
     void print(std::ostream& out);
 };
