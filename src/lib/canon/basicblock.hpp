@@ -7,7 +7,6 @@
 #include "ir/ir.hpp"
 
 namespace eta::canon {
-
 /** Internal unit for trace scheduling.
  *
  * Invariants after `build_blocks`:
@@ -20,26 +19,28 @@ class BasicBlock {
 public:
     std::string label;
     std::vector<std::unique_ptr<ir::Stmt>> stmts;
-    
+
     std::string to_string();
     bool has_terminator() const {
         return !stmts.empty() && ir::is_terminator(*stmts.back());
     }
 };
 
+using BlockList = std::vector<std::unique_ptr<BasicBlock>>;
+using StmList = std::vector<std::unique_ptr<ir::Stmt>>;
 
 /**
  * Convert a list of statements into a list of basic blocks.
  * Important: the ownership of IR statements are transferred to the blocks.
  */
-std::vector<BasicBlock> build_blocks(std::vector<std::unique_ptr<ir::Stmt>> stmts);
+BlockList build_blocks(StmList stmts);
 
 
 /**
  * Convert a list of blocks to statements.
  * Important: the ownership of IR statements are transferred back to the caller.
  */
-std::vector<std::unique_ptr<ir::Stmt>> block_to_stmt(std::vector<BasicBlock> blocks);
+StmList block_to_stmt(BlockList blocks);
 
 }
 
