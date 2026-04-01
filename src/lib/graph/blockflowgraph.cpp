@@ -9,9 +9,9 @@ using BlockList = std::vector<std::unique_ptr<BasicBlock>>;
 BlockFlowGraph::BlockFlowGraph(BlockList& blocks){
     for(auto& block_ptr : blocks){ //nodes
         auto node_ptr = newNode();
-        node_to_block[node_ptr] = block_ptr.get();
-        block_to_node[block_ptr.get()] = node_ptr;
-        label_to_node[block_ptr->label] = node_ptr;
+        node_to_block_[node_ptr] = block_ptr.get();
+        block_to_node_[block_ptr.get()] = node_ptr;
+        label_to_node_[block_ptr->label] = node_ptr;
 
         std::unordered_set<std::string> block_defs;
         std::unordered_set<std::string> block_uses;
@@ -34,13 +34,13 @@ BlockFlowGraph::BlockFlowGraph(BlockList& blocks){
             }
         }
 
-        defs[node_ptr] = std::move(block_defs);
-        uses[node_ptr] = std::move(block_uses);
+        defs_[node_ptr] = std::move(block_defs);
+        uses_[node_ptr] = std::move(block_uses);
 
     }
 
-    start = newNode();
-    add_edge(*start, *block_to_node[blocks.front().get()]);
+    start_ = newNode();
+    add_edge(*start_, *block_to_node_[blocks.front().get()]);
 
     for(auto it = blocks.begin(); it != blocks.end(); ++it){ //edges
         auto block_ptr = (*it).get();
@@ -52,16 +52,16 @@ BlockFlowGraph::BlockFlowGraph(BlockList& blocks){
                     auto dest_ptr = jump->label_dest_ptr().get();
                     if(auto name_ptr = dynamic_cast<ir::Name *>(dest_ptr)){
                         std::string target = name_ptr->name();
-                        add_edge(*block_to_node[block_ptr], *label_to_node[target]);
+                        add_edge(*block_to_node_[block_ptr], *label_to_node_[target]);
                     }
                 } else if (auto cjump = term->get_cjump()){
                     auto dest1 = cjump->label_t();
                     auto dest2 = cjump->label_f();
-                    add_edge(*block_to_node[block_ptr], *label_to_node[dest1]);
+                    add_edge(*block_to_node_[block_ptr], *label_to_node_[dest1]);
                     if(dest2.has_value()){
-                        add_edge(*block_to_node[block_ptr], *label_to_node[dest2.value()]);
+                        add_edge(*block_to_node_[block_ptr], *label_to_node_[dest2.value()]);
                     } else { //fall through
-                        add_edge(*block_to_node[block_ptr], *block_to_node[next]);
+                        add_edge(*block_to_node_[block_ptr], *block_to_node_[next]);
                     }
                 } else if (auto ret = term->get_return()){
                     //end
@@ -71,12 +71,12 @@ BlockFlowGraph::BlockFlowGraph(BlockList& blocks){
     };
 }
 
-std::unordered_set<std::string> BlockFlowGraph::def(Node& n){
-    return defs[&n];
+std::unordered_set<std::string>& BlockFlowGraph::def(Node& n){
+    return defs_[&n];
 }
 
-std::unordered_set<std::string> BlockFlowGraph::use(Node& n){
-    return uses[&n];
+std::unordered_set<std::string>& BlockFlowGraph::use(Node& n){
+    return uses_[&n];
 }
 
 void BlockFlowGraph::print(std::ostream& out) {
@@ -105,22 +105,22 @@ void BlockFlowGraph::print(std::ostream& out) {
 
     // Collect ALL nodes including start
     std::vector<Node*> all_nodes;
-    all_nodes.push_back(start);
-    for (auto const& [n_ptr, _] : node_to_block) {
-        if (n_ptr != start) all_nodes.push_back(n_ptr);
+    all_nodes.push_back(start_);
+    for (auto const& [n_ptr, _] : node_to_block_) {
+        if (n_ptr != start_) all_nodes.push_back(n_ptr);
     }
 
     // 1. Define Labels
     for (Node* n : all_nodes) {
         out << "    node" << n->key();
-        if (n == start) {
+        if (n == start_) {
             out << " [label=\"START\", shape=ellipse, color=blue]";
-        } else if (node_to_block.count(n)) {
+        } else if (node_to_block_.count(n)) {
             out << " [label=\"BLOCK " << n->key() << "\\l"
-                << "USE: " << join_set(uses[n]) << "\\l"
-                << "DEF: " << join_set(defs[n]) << "\\l"
+                << "USE: " << join_set(use(*n)) << "\\l"
+                << "DEF: " << join_set(def(*n)) << "\\l"
                 << "----------------\\l"
-                << escape(node_to_block[n]->to_string()) << "\"]";
+                << escape(node_to_block_[n]->to_string()) << "\"]";
         }
         out << ";\n";
     }

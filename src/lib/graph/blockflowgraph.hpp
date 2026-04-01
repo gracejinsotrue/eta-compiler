@@ -14,17 +14,17 @@ using BlockList = std::vector<std::unique_ptr<BasicBlock>>;
 
 class BlockFlowGraph: public graph::FlowGraph {
 private:
-    std::unordered_map<Node*, BasicBlock*> node_to_block;
-    std::unordered_map<BasicBlock*, Node*> block_to_node;
-    std::unordered_map<std::string, Node*> label_to_node;
-    std::unordered_map<Node*, std::unordered_set<std::string>> defs;
-    std::unordered_map<Node*, std::unordered_set<std::string>> uses;
-    Node* start;
+    std::unordered_map<Node*, BasicBlock*> node_to_block_;
+    std::unordered_map<BasicBlock*, Node*> block_to_node_;
+    std::unordered_map<std::string, Node*> label_to_node_;
+    std::unordered_map<Node*, std::unordered_set<std::string>> defs_;
+    std::unordered_map<Node*, std::unordered_set<std::string>> uses_;
+    Node* start_;
 
 public:
     BlockFlowGraph(BlockList& blocks);
-    std::unordered_set<std::string> def(Node& n) override;
-    std::unordered_set<std::string> use(Node& n) override;
+    std::unordered_set<std::string>& def(Node& n) override;
+    std::unordered_set<std::string>& use(Node& n) override;
     bool is_move(Node& n) override { throw std::runtime_error("Unimplemented"); };
     void print(std::ostream& out);
 };
