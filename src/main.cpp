@@ -145,6 +145,7 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
         auto blocks = eta::canon::build_blocks(std::move(linear_stmts));
         eta::ssa::BlockFlowGraph graph(blocks);
         graph.print(temp_out);
+        decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(std::move(blocks)));
         break;
       }
       temp_out.close();
