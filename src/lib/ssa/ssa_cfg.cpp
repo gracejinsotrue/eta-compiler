@@ -14,7 +14,7 @@ BlockFlowGraph::BlockFlowGraph(BlockList& blocks){
     }
 
     start = newNode();
-    add_edge(*block_to_node[blocks.front().get()], *start);
+    add_edge(*start, *block_to_node[blocks.front().get()]);
 
     for(auto it = blocks.begin(); it != blocks.end(); ++it){
         auto block_ptr = (*it).get();

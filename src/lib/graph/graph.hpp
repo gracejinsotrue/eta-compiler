@@ -57,6 +57,8 @@ public:
             if(it != map.end() && it->second != nullptr) {
                 out << " [label=\"Block " << current->key_ << "\\n"
                     << it->second->to_string() << "\"]";
+            } else {
+                out << " [label=\"Start" << "\\n\"]";
             }
             out << ";\n";
             
