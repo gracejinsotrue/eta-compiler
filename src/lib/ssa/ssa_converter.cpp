@@ -47,6 +47,7 @@ Ordering compute_ordering(graph::BlockFlowGraph& g) {
 
 
 //Cooper-harvey-kennedy "The Engineered Algorithm"
+//https://www.cs.tufts.edu/~nr/cs257/archive/keith-cooper/dom14.pdf
 std::unordered_map<Node*, Node*> idom(graph::BlockFlowGraph& g){
     Ordering rpo = compute_ordering(g);
     std::unordered_map<Node*, Node*> doms;
