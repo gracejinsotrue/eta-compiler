@@ -6,7 +6,8 @@ namespace eta::ssa {
 using NodeSet = std::unordered_set<Node*>;
 
 
-Ordering compute_ordering(graph::BlockFlowGraph& g) {
+
+DominatorTree::Ordering DominatorTree::compute_ordering(graph::BlockFlowGraph& g) {
     Ordering result;
     std::unordered_set<Node*> visited;
     
@@ -48,7 +49,7 @@ Ordering compute_ordering(graph::BlockFlowGraph& g) {
 
 //Cooper-harvey-kennedy "The Engineered Algorithm"
 //https://www.cs.tufts.edu/~nr/cs257/archive/keith-cooper/dom14.pdf
-std::unordered_map<Node*, Node*> idom(graph::BlockFlowGraph& g){
+std::unordered_map<Node*, Node*> DominatorTree::idom(graph::BlockFlowGraph& g){
     Ordering rpo = compute_ordering(g);
     std::unordered_map<Node*, Node*> doms;
 
@@ -106,21 +107,32 @@ std::unordered_map<Node*, Node*> idom(graph::BlockFlowGraph& g){
 };
 
 
-void export_dominator_tree(const std::unordered_map<Node*, Node*>& doms, const std::string& filename){
-    std::ofstream out(filename);
+DominatorTree::DominatorTree(graph::BlockFlowGraph& g) : graph_(&g) {
+    start_ = g.start();
+    doms_ = std::move(idom(g));
+};
+
+
+void DominatorTree::print(std::ofstream& out) {
+    if (!out.is_open()) return;
+
     out << "digraph DominatorTree {\n";
-    
-    for (const auto& [node, idom] : doms) {
-        // The start node is usually its own idom, we don't need a self-loop
+    out << "    node [shape=box]; // Optional: makes blocks look more like blocks\n";
+
+    // 1. Explicitly style the start node so it's labeled "START"
+    if (start_ != nullptr) {
+        out << "    \"" << start_->to_string() << "\" [label=\"START\", shape=circle, color=blue, style=bold];\n";
+    }
+
+    // 2. Print the edges
+    for (const auto& [node, idom] : doms_) {
+        // Skip self-loops at the root
         if (node != idom && idom != nullptr) {
-            // Draw an edge from the Immediate Dominator to the Node
-            // e.g., "Block1" -> "Block2";
             out << "    \"" << idom->to_string() << "\" -> \"" << node->to_string() << "\";\n";
         }
     }
-    
+
     out << "}\n";
     out.close();
 }
-
 }

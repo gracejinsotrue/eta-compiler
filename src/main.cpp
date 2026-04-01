@@ -137,21 +137,26 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       */
       //Note: we generally don't want main() to loop over the CompUnit's subtrees.
       //This is just an example.
-      std::ofstream temp_out;
-      temp_out.open("./block-graph.dot");
       for(auto& [_, decl] : lir->functions()){
+        std::ofstream graph_out;
+        std::ofstream dom_out;
+        graph_out.open("./block-graph.dot");
+        dom_out.open("./dom-tree.dot");
+
         auto body = std::move(decl->body_ptr());
         auto seq = dynamic_cast<eta::ir::SSeq*>(body.get());
         std::vector<std::unique_ptr<eta::ir::Stmt>> linear_stmts = std::move(seq->stmts());
         auto blocks = eta::canon::build_blocks(std::move(linear_stmts));
+
         eta::graph::BlockFlowGraph graph(blocks);
-        graph.print(temp_out);
-        auto map = eta::ssa::idom(graph);
-        eta::ssa::export_dominator_tree(map, "dom-tree.dot");
+        graph.print(graph_out);
+
+        auto dom_tree = eta::ssa::DominatorTree(graph);
+        dom_tree.print(dom_out);
+
         decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(std::move(blocks)));
         break;
       }
-      temp_out.close();
 
       eta::canon::TraceScheduler scheduler;
       scheduler.trace_schedule(*lir);
