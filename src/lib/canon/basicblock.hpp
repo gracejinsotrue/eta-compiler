@@ -16,10 +16,15 @@ namespace eta::canon {
  *  - `stmts` ends in a control-transfer statement (CJUMP/JUMP/RETURN),
  *    except after post-canonicalization where redundant JUMPs can be removed.
  */
-struct BasicBlock {
+class BasicBlock {
+public:
     std::string label;
     std::vector<std::unique_ptr<ir::Stmt>> stmts;
+    
     std::string to_string();
+    bool has_terminator() const {
+        return !stmts.empty() && ir::is_terminator(*stmts.back());
+    }
 };
 
 

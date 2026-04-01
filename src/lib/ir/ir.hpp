@@ -469,6 +469,11 @@ public:
   WITH_ACCEPT_IR()
 };
 
+
+bool is_terminator(Stmt &stmt) {
+  return stmt.is<CJump>() || stmt.is<Jump>() || stmt.is<Return2>();
+};
+
 } // namespace eta::ir
 
 #endif
