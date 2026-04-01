@@ -32,10 +32,10 @@ class Node;
 class Graph{
 public:
     int nodecount = 0;
-    std::list<std::unique_ptr<Node>> nodes_;
+    std::vector<std::unique_ptr<Node>> nodes_;
 
     Graph() = default;
-    const std::list<std::unique_ptr<Node>>& nodes() const { return nodes_; } //only for view
+    const std::vector<std::unique_ptr<Node>>& nodes() const { return nodes_; } //only for view
     
     /* Creates a new node and returns pointer for observation only. */
     Node* newNode();

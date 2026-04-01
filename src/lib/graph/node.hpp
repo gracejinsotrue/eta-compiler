@@ -1,7 +1,7 @@
 #ifndef __G_NODE_
 #define __G_NODE_
 
-#include <list>
+#include <vector>
 #include <string>
 
 namespace eta::graph {
@@ -10,9 +10,6 @@ class Graph;
 /**
  * An abstract node in a graph.
  * Actual content of this node is stored and kept by a Hashtable from Node to T*.
- * 
- * The reason for using list instead of vector is that we might need
- * to modify the container while iterating through it.
  */
 class Node {
 friend class Graph;
@@ -23,16 +20,16 @@ private:
 public:
     Graph* graph_;
 
-    std::list<Node*> succs_;
-    std::list<Node*> preds_;
+    std::vector<Node*> succs_;
+    std::vector<Node*> preds_;
 
     Node(Graph& g);
 
-    const std::list<Node*>& succ() const { return succs_; }
-    const std::list<Node*>& pred() const { return preds_; }
+    const std::vector<Node*>& succ() const { return succs_; }
+    const std::vector<Node*>& pred() const { return preds_; }
     
     /* Returns a list of nodes adjacent to `this`.*/
-    std::list<Node*> adj();
+    std::vector<Node*> adj();
     int in_degree();
     int out_degree();
     int degree();

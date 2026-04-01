@@ -4,7 +4,7 @@
 namespace eta::graph {
 
 /* Helper function to check membership. Note O(n). */
-static bool in_list(const Node& a, const std::list<Node*>& list){
+static bool in_list(const Node& a, const std::vector<Node*>& list){
     return std::find(list.begin(), list.end(), &a) != list.end();
 }
 
@@ -12,8 +12,8 @@ Node::Node(Graph& g) : graph_(&g) {
     key_ = g.nodecount++;
 };
 
-std::list<Node*> Node::adj(){
-    std::list<Node*> result = succs_; 
+std::vector<Node*> Node::adj(){
+    std::vector<Node*> result = succs_; 
     result.insert(result.end(), preds_.begin(), preds_.end());
     return result;
 }
