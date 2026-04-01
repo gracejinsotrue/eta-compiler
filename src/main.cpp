@@ -145,9 +145,9 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
         auto blocks = eta::canon::build_blocks(std::move(linear_stmts));
         eta::ssa::BlockFlowGraph graph(blocks);
         graph.print(temp_out);
-        temp_out.close();
-        return;
+        break;
       }
+      temp_out.close();
 
       eta::canon::TraceScheduler scheduler;
       scheduler.trace_schedule(*lir);

@@ -37,7 +37,7 @@ BlockList TraceScheduler::trace(BlockList blocks){
     //  2) true edge of CJUMP
     //  3) target of JUMP
     //  4) lexical successor
-    if (auto *cjump = dynamic_cast<CJump *>(&terminator)) {
+    if (auto *cjump = terminator.get_cjump()) {
       auto false_label = cjump->label_f();
       if (false_label.has_value()) {
         auto it = label_to_index.find(false_label.value());
@@ -50,7 +50,7 @@ BlockList TraceScheduler::trace(BlockList blocks){
       if (it != label_to_index.end() && !placed[it->second]) {
         return it->second;
       }
-    } else if (auto *jump = dynamic_cast<Jump *>(&terminator)) {
+    } else if (auto *jump = terminator.get_jump()) {
       auto target = jump_target_label(*jump);
       if (target.has_value()) {
         auto it = label_to_index.find(target.value());
@@ -102,7 +102,7 @@ void TraceScheduler::repair_jumps(BlockList& blocks){
 
     auto &terminator_ptr = blocks[i]->stmts.back();
 
-    if (auto *cjump = dynamic_cast<CJump *>(terminator_ptr.get())) {
+    if (auto *cjump = terminator_ptr->get_cjump()) {
       // We only need canonicalization when CJUMP has both true and false labels.
       auto false_label = cjump->label_f();
       if (!false_label.has_value()) {
@@ -132,7 +132,7 @@ void TraceScheduler::repair_jumps(BlockList& blocks){
       continue;
     }
 
-    if (auto *jump = dynamic_cast<Jump *>(terminator_ptr.get())) {
+    if (auto *jump = terminator_ptr->get_jump()) {
       // Remove jumps that simply target the next label; fall-through is enough.
       auto target = jump_target_label(*jump);
       if (target.has_value() && target.value() == next_label) {
