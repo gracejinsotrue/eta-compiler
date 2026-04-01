@@ -23,7 +23,7 @@
 #include "canon/linearizer.hpp"
 #include "canon/basicblock.hpp"
 #include "canon/trace.hpp"
-#include "ssa/ssa_cfg.hpp"
+#include "graph/blockflowgraph.hpp"
 
 namespace ExitCode {
 constexpr int Success = 0;
@@ -143,7 +143,7 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
         auto seq = dynamic_cast<eta::ir::SSeq*>(body.get());
         std::vector<std::unique_ptr<eta::ir::Stmt>> linear_stmts = std::move(seq->stmts());
         auto blocks = eta::canon::build_blocks(std::move(linear_stmts));
-        eta::ssa::BlockFlowGraph graph(blocks);
+        eta::graph::BlockFlowGraph graph(blocks);
         graph.print(temp_out);
         decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(std::move(blocks)));
         break;

@@ -25,6 +25,7 @@ public:
 
     const std::vector<Node*>& succ() const { return succs_; }
     const std::vector<Node*>& pred() const { return preds_; }
+    int key() { return key_; }
     
     /* Returns a list of nodes adjacent to `this`.*/
     std::vector<Node*> adj();

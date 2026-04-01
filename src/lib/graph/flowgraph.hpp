@@ -3,7 +3,7 @@
 
 #include "graph.hpp"
 #include "ir/ir.hpp"
-#include <list>
+#include <unordered_set>
 #include <iostream>
 
 namespace eta::graph {
@@ -18,8 +18,8 @@ namespace eta::graph {
  * 
  */
 class FlowGraph : public Graph {
-    virtual std::vector<ir::Temp*> def(Node& n) = 0;
-    virtual std::vector<ir::Temp*> use(Node& n) = 0;
+    virtual std::unordered_set<std::string> def(Node& n) = 0;
+    virtual std::unordered_set<std::string> use(Node& n) = 0;
     virtual bool is_move(Node& n) = 0;
     void print(std::ostream& out);
 };

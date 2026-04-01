@@ -4,8 +4,10 @@
 #include "canon/basicblock.hpp"
 #include "ir/ir.hpp"
 #include <exception>
+#include <unordered_map>
+#include <unordered_set>
 
-namespace eta::ssa{
+namespace eta::graph{
 using eta::graph::Node;
 using eta::canon::BasicBlock;
 using BlockList = std::vector<std::unique_ptr<BasicBlock>>;
@@ -15,12 +17,14 @@ private:
     std::unordered_map<Node*, BasicBlock*> node_to_block;
     std::unordered_map<BasicBlock*, Node*> block_to_node;
     std::unordered_map<std::string, Node*> label_to_node;
+    std::unordered_map<Node*, std::unordered_set<std::string>> defs;
+    std::unordered_map<Node*, std::unordered_set<std::string>> uses;
     Node* start;
 
 public:
     BlockFlowGraph(BlockList& blocks);
-    std::vector<ir::Temp*> def(Node& n) override { throw std::runtime_error("Unimplemented"); };
-    std::vector<ir::Temp*> use(Node& n) override { throw std::runtime_error("Unimplemented"); };
+    std::unordered_set<std::string> def(Node& n) override;
+    std::unordered_set<std::string> use(Node& n) override;
     bool is_move(Node& n) override { throw std::runtime_error("Unimplemented"); };
     void print(std::ostream& out);
 };
