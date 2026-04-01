@@ -63,7 +63,13 @@ public:
 class Expr : public Node {};
 
 // Base class for all IR statements (nodes executed for side effects).
-class Stmt : public Node {};
+class Stmt : public Node {
+public:
+  virtual bool is_terminator() { return false; }
+  virtual Jump* get_jump() { return nullptr; }
+  virtual CJump* get_cjump() { return nullptr; }
+  virtual Return2* get_return() { return nullptr; }
+};
 
 // Expressions
 
@@ -324,6 +330,8 @@ public:
   std::unique_ptr<Expr> &test_ptr() { return test_; } // okay so we need reference to this information
   std::string label_t() { return label_t_; }
   std::optional<std::string> &label_f() { return label_f_; }
+  bool is_terminator() override { return true; }
+  CJump* get_cjump() override { return this; }
   std::string to_string(size_t depth = 0) override;
   static std::unique_ptr<CJump> make(decltype(test_) test, std::string label_t,
                                      decltype(label_f_) label_f) {
@@ -342,6 +350,8 @@ public:
   Jump(std::unique_ptr<Expr> label_dest) : label_dest_(std::move(label_dest)) {}
   Expr &label_dest() { return *label_dest_; }
   std::unique_ptr<Expr> &label_dest_ptr() { return label_dest_; }
+  bool is_terminator() override { return true; }
+  Jump* get_jump() override { return this; }
   std::string to_string(size_t depth = 0) override;
   static std::unique_ptr<Jump> make(decltype(label_dest_) label_dest) {
     return std::make_unique<Jump>(std::move(label_dest));
@@ -363,7 +373,9 @@ public:
   Return2() {};
   Return2(std::vector<std::unique_ptr<Expr>> exprs) : exprs_(std::move(exprs)) {};
   std::string to_string(size_t depth = 0) override;
-   std::vector<std::unique_ptr<Expr>>& exprs() { return exprs_; };
+  std::vector<std::unique_ptr<Expr>>& exprs() { return exprs_; };
+  bool is_terminator() override { return true; };
+  Return2* get_return() override { return this; }
   WITH_ACCEPT_IR()
 };
 
@@ -467,11 +479,6 @@ public:
   decltype(constants_) &constants() { return constants_; }
   std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
-};
-
-
-inline bool is_terminator(Stmt &stmt) {
-  return stmt.is<CJump>() || stmt.is<Jump>() || stmt.is<Return2>();
 };
 
 } // namespace eta::ir

@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <variant>
 #include "ir/ir.hpp"
 
 namespace eta::canon {
@@ -22,7 +23,14 @@ public:
 
     std::string to_string();
     bool has_terminator() const {
-        return !stmts.empty() && ir::is_terminator(*stmts.back());
+        return !stmts.empty() && stmts.back()->is_terminator();
+    }
+
+    ir::Stmt* get_terminator() const {
+        if(has_terminator()){
+            return stmts.back().get();
+        }
+        return nullptr;
     }
 };
 
