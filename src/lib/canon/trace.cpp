@@ -2,6 +2,8 @@
 
 namespace eta::canon {
 
+using BlockList = std::vector<std::unique_ptr<BasicBlock>>;
+
 std::optional<std::string> TraceScheduler::jump_target_label(Jump &jump) {
   // In our lowered IR, jump destinations should be symbolic labels (NAME).
   // We keep this helper defensive so unexpected destinations do not crash.
@@ -11,7 +13,7 @@ std::optional<std::string> TraceScheduler::jump_target_label(Jump &jump) {
   return std::nullopt;
 }
 
-std::vector<BasicBlock> TraceScheduler::trace(std::vector<BasicBlock> blocks){
+BlockList TraceScheduler::trace(BlockList blocks){
   if (blocks.empty()) {
     return {};
   }
@@ -20,15 +22,15 @@ std::vector<BasicBlock> TraceScheduler::trace(std::vector<BasicBlock> blocks){
   std::unordered_map<std::string, size_t> label_to_index;
   label_to_index.reserve(blocks.size());
   for (size_t i = 0; i < blocks.size(); ++i) {
-    label_to_index.emplace(blocks[i].label, i);
+    label_to_index.emplace(blocks[i]->label, i);
   }
 
   std::vector<bool> placed(blocks.size(), false);
-  std::vector<BasicBlock> ordered;
+  BlockList ordered;
   ordered.reserve(blocks.size());
 
   auto next_successor = [&](size_t idx) -> std::optional<size_t> {
-    auto &terminator = *blocks[idx].stmts.back();
+    auto &terminator = *blocks[idx]->stmts.back();
 
     // Trace preference:
     //  1) false edge of CJUMP
@@ -87,18 +89,18 @@ std::vector<BasicBlock> TraceScheduler::trace(std::vector<BasicBlock> blocks){
   return ordered;
 }
 
-void TraceScheduler::repair_jumps(std::vector<BasicBlock>& blocks){
+void TraceScheduler::repair_jumps(BlockList& blocks){
   for (size_t i = 0; i < blocks.size(); ++i) {
-    if (blocks[i].stmts.empty()) {
+    if (blocks[i]->stmts.empty()) {
       continue;
     }
 
     std::string next_label = "";
     if (i + 1 < blocks.size()) {
-      next_label = blocks[i + 1].label;
+      next_label = blocks[i + 1]->label;
     }
 
-    auto &terminator_ptr = blocks[i].stmts.back();
+    auto &terminator_ptr = blocks[i]->stmts.back();
 
     if (auto *cjump = dynamic_cast<CJump *>(terminator_ptr.get())) {
       // We only need canonicalization when CJUMP has both true and false labels.
@@ -125,7 +127,7 @@ void TraceScheduler::repair_jumps(std::vector<BasicBlock>& blocks){
         // one explicit CJUMP target, then emits a JUMP for the other edge.
         terminator_ptr = CJump::make(std::move(cjump->test_ptr()), true_label,
                                      std::nullopt);
-        blocks[i].stmts.push_back(Jump::make(Name::make(false_label.value())));
+        blocks[i]->stmts.push_back(Jump::make(Name::make(false_label.value())));
       }
       continue;
     }
@@ -134,7 +136,7 @@ void TraceScheduler::repair_jumps(std::vector<BasicBlock>& blocks){
       // Remove jumps that simply target the next label; fall-through is enough.
       auto target = jump_target_label(*jump);
       if (target.has_value() && target.value() == next_label) {
-        blocks[i].stmts.pop_back();
+        blocks[i]->stmts.pop_back();
       }
     }
   }

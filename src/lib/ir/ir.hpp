@@ -470,7 +470,7 @@ public:
 };
 
 
-bool is_terminator(Stmt &stmt) {
+inline bool is_terminator(Stmt &stmt) {
   return stmt.is<CJump>() || stmt.is<Jump>() || stmt.is<Return2>();
 };
 

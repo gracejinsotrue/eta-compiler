@@ -16,11 +16,12 @@ using namespace eta::ir;
  * nodes and leaves data/constants untouched.
  */
 class TraceScheduler {
+using BlockList = std::vector<std::unique_ptr<BasicBlock>>;
 private:
   //helper
   std::optional<std::string> jump_target_label(Jump &jump);
-  std::vector<BasicBlock> trace(std::vector<BasicBlock> blocks);
-  void repair_jumps(std::vector<BasicBlock>& blocks);
+  BlockList trace(BlockList blocks);
+  void repair_jumps(BlockList& blocks);
 
 public:
   void trace_schedule(CompUnit& unit); 
