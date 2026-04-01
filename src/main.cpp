@@ -24,6 +24,7 @@
 #include "canon/basicblock.hpp"
 #include "canon/trace.hpp"
 #include "graph/blockflowgraph.hpp"
+#include "ssa/ssa_converter.hpp"
 
 namespace ExitCode {
 constexpr int Success = 0;
@@ -137,7 +138,7 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       //Note: we generally don't want main() to loop over the CompUnit's subtrees.
       //This is just an example.
       std::ofstream temp_out;
-      temp_out.open("./graph_example2.dot");
+      temp_out.open("./block-graph.dot");
       for(auto& [_, decl] : lir->functions()){
         auto body = std::move(decl->body_ptr());
         auto seq = dynamic_cast<eta::ir::SSeq*>(body.get());
@@ -145,6 +146,8 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
         auto blocks = eta::canon::build_blocks(std::move(linear_stmts));
         eta::graph::BlockFlowGraph graph(blocks);
         graph.print(temp_out);
+        auto map = eta::ssa::idom(graph);
+        eta::ssa::export_dominator_tree(map, "dom-tree.dot");
         decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(std::move(blocks)));
         break;
       }

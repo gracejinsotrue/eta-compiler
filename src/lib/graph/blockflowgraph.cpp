@@ -63,7 +63,7 @@ BlockFlowGraph::BlockFlowGraph(BlockList& blocks){
                     } else { //fall through
                         add_edge(*block_to_node_[block_ptr], *block_to_node_[next]);
                     }
-                } else if (auto ret = term->get_return()){
+                } else if (auto _ = term->get_return()){
                     //end
                 }
             }
