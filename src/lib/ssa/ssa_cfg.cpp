@@ -16,7 +16,7 @@ BlockFlowGraph::BlockFlowGraph(BlockList& blocks){
     start = newNode();
     add_edge(*start, *block_to_node[blocks.front().get()]);
 
-    for(auto it = blocks.begin(); it != blocks.end(); ++it){
+    for(auto it = blocks.begin(); it != blocks.end(); ++it){ //edges
         auto block_ptr = (*it).get();
         if(std::next(it) != blocks.end()){
             auto next = (*std::next(it)).get();
@@ -48,6 +48,5 @@ BlockFlowGraph::BlockFlowGraph(BlockList& blocks){
 void BlockFlowGraph::print(std::ostream& out){
     Graph::print(out, node_to_block);
 }
-
 
 }

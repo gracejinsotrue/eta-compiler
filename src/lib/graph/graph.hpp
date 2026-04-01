@@ -27,13 +27,14 @@ concept Printable = requires(T t) {
     { t.to_string() } -> std::same_as<std::string>;
 };
 
-class Node;
 
 class Graph{
-public:
+friend class Node;
+private:
     int nodecount = 0;
     std::vector<std::unique_ptr<Node>> nodes_;
 
+public:
     Graph() = default;
     const std::vector<std::unique_ptr<Node>>& nodes() const { return nodes_; } //only for view
     

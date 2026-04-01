@@ -16,13 +16,11 @@ friend class Graph;
 
 private:
     int key_;
-
-public:
     Graph* graph_;
-
     std::vector<Node*> succs_;
     std::vector<Node*> preds_;
 
+public:
     Node(Graph& g);
 
     const std::vector<Node*>& succ() const { return succs_; }
