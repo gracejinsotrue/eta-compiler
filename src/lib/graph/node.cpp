@@ -9,7 +9,7 @@ static bool in_list(const Node& a, const std::vector<Node*>& list){
 }
 
 Node::Node(Graph& g) : graph_(&g) {
-    key_ = g.nodecount++;
+    key_ = ++g.nodecount;
 };
 
 std::vector<Node*> Node::adj(){
