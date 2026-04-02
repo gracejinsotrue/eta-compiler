@@ -8,6 +8,14 @@
 #include "ir/ir.hpp"
 
 namespace eta::canon {
+
+/* Represents phi function inside basic blocks 
+ * Note: you need to sort variables before using.
+*/
+struct PhiNode{
+    std::vector<std::string> variables;
+};
+
 /** Internal unit for trace scheduling.
  *
  * Invariants after `build_blocks`:
@@ -20,6 +28,8 @@ class BasicBlock {
 public:
     std::string label;
     std::vector<std::unique_ptr<ir::Stmt>> stmts;
+
+    std::vector<PhiNode> phi_nodes;
 
     std::string to_string();
     bool has_terminator() const {
