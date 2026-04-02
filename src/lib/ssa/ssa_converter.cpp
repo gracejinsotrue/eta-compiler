@@ -181,11 +181,11 @@ void DominatorTree::print_frontiers(std::ofstream& out){
         << "| Dominance Frontier (DF)" << std::endl;
     out << std::string(20, '-') << "|" << std::string(30, '-') << std::endl;
 
-    for (const auto& [node, frontier_set] : df_) {
+    for (const auto& node: sorted) {
         // Format the set: { n1 n2 n3 }
         std::stringstream ss;
         ss << "{ ";
-        for (Node* f : frontier_set) {
+        for (Node* f : df_[node]) {
             ss << f->to_string() << " ";
         }
         ss << "}";
