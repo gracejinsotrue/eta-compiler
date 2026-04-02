@@ -3,6 +3,7 @@
 #include <iostream>
 #include <iomanip>
 #include <sstream>
+#include <deque>
 
 namespace eta::ssa {
 
@@ -196,4 +197,47 @@ void DominatorTree::print_frontiers(std::ofstream& out){
             << "| " << ss.str() << std::endl;
     }
 }
+
+
+std::unordered_map<std::string, NodeSet> compute_defsites(graph::BlockFlowGraph& g){
+    std::unordered_map<std::string, NodeSet> result;
+    for(auto& node_ptr : g.nodes()){
+        Node* n = node_ptr.get();
+
+        for(const std::string& var : g.def(*n)){
+            result[var].insert(n);
+        }
+    }
+
+    return result;
+}
+
+//note: A_orig[n] in textbook is same as g.def(n) in my implemenetation.
+void insert_phi_functions(graph::BlockFlowGraph& graph, DominatorTree& dom){
+    //A_phi[a] = set of nodes that must have phi-functions for variable a.
+    std::unordered_map<std::string, NodeSet> A_phi;
+    std::unordered_map<std::string, NodeSet> defsites = compute_defsites(graph);
+
+    for(auto& [var, site] : defsites){
+        std::deque<Node*> worklist(site.begin(), site.end());
+        while(!worklist.empty()){
+            Node* n = worklist.front();
+            worklist.pop_front();
+            for(auto y : dom.get_frontiers()[n]){
+                if(A_phi[var].contains(y)){
+                    //insert a <- phi(a,a,...,a,a) at the top of block Y.
+                    //where there are as many a as Y's predecessors.
+                    auto block = graph.get_block(*y);
+                    std::vector<std::string> vars{y->pred().size(), var};
+                    block->phi_nodes.emplace_back(canon::PhiNode(std::move(vars)));
+                    A_phi[var].insert(y);
+                }
+                if(!graph.def(*y).contains(var)){
+                    worklist.push_back(y);
+                }
+            }
+        }
+    }
+}
+
 }

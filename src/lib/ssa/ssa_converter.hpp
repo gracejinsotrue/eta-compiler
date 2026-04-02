@@ -12,9 +12,9 @@
 
 namespace eta::ssa {
 using namespace eta::graph;
+using NodeSet = std::unordered_set<Node*>;
 
 class DominatorTree {
-using NodeSet = std::unordered_set<Node*>;
 private:
     /* a reverse post ordering of nodes in a graph. */
     struct Ordering {
@@ -31,6 +31,7 @@ private:
 
 public:
     DominatorTree(graph::BlockFlowGraph& g);
+    std::unordered_map<Node*, NodeSet>& get_frontiers(){ return df_; }
     void print_tree(std::ofstream& out);
     void print_frontiers(std::ofstream& out);
 
@@ -46,7 +47,10 @@ private:
 
 };
 
+/* Returns a set of nodes where each variable is defined. I.e., var -> nodes */
+std::unordered_map<std::string, NodeSet> compute_defsites(graph::BlockFlowGraph& g);
 
+void insert_phi_functions(graph::BlockFlowGraph& graph, DominatorTree& dom);
 }
 
 #endif
