@@ -8,11 +8,13 @@ private:
     std::string original_;
     std::string replacement_;
     bool in_def_;
+    bool rename_defs_;
 
 public:
-    void rename(std::string original, std::string replacement, ir::Stmt& stmt){
+    void rename(std::string original, std::string replacement, ir::Stmt& stmt, bool rename_def){
         original_ = original;
         replacement_ = replacement;
+        rename_defs_ = rename_def;
         stmt.accept(*this);
     }
 

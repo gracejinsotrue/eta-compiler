@@ -143,10 +143,10 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
         std::ofstream frontier_out;
         std::ofstream phi_out;
         std::ofstream unphi_out;
-        start_out.open("./ssa-test/start-graph.dot");
-        dom_out.open("./ssa-test/dom-tree.dot");
+        start_out.open("./ssa-test/start.dot");
+        dom_out.open("./ssa-test/dom.dot");
         frontier_out.open("./ssa-test/df.frontier");
-        phi_out.open("./ssa-test/after-graph.dot");
+        phi_out.open("./ssa-test/phi.dot");
         unphi_out.open("./ssa-test/unphi.dot");
 
         auto body = std::move(decl->body_ptr());
