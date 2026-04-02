@@ -1,0 +1,42 @@
+#pragma once
+#include "ir/ir.hpp"
+
+namespace eta::ssa {
+/* RenameVisitor visits a statement and renames its use of variables. */
+class RenameVisitor : public ir::Visitor {
+private:
+    std::string original_;
+    std::string replacement_;
+    bool in_def_;
+
+public:
+    void rename(std::string original, std::string replacement, ir::Stmt& stmt){
+        original_ = original;
+        replacement_ = replacement;
+        stmt.accept(*this);
+    }
+
+    void visit(ir::Temp &node) override;
+    void visit(ir::Mem &node) override;
+    void visit(ir::BinOp &node) override;
+
+    void visit(ir::SCall &node) override;
+    void visit(ir::Move &node) override;
+    void visit(ir::CJump &node) override;
+    void visit(ir::Return2 &node) override;
+
+    //shouldn't be used
+    void visit(ir::Const &node) override {};
+    void visit(ir::Name &node) override {};
+    void visit(ir::ESeq &node) override {};
+    void visit(ir::ECall &node) override {};
+    void visit(ir::Jump &node) override {};
+    void visit(ir::Label &node) override {};
+    void visit(ir::Return &node) override {};
+    void visit(ir::SSeq &node) override {};
+    void visit(ir::ExpStmt &node) override {};
+    void visit(ir::FuncDecl &node) override {}
+    void visit(ir::Data &node) override {}
+    void visit(ir::CompUnit &node) override {}
+};
+}
