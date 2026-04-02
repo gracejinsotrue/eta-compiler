@@ -9,6 +9,7 @@ namespace eta::ssa{
 
 SSATransformer::SSATransformer(graph::BlockFlowGraph& g) : graph_(&g) {};
 
+//TODO: maybe improve this somehow.
 std::unordered_map<std::string, NodeSet> SSATransformer::compute_defsites(graph::BlockFlowGraph& g){
     std::unordered_map<std::string, NodeSet> result;
     for(auto& node_ptr : g.nodes()){
@@ -64,7 +65,7 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
         stack[var].push(0);
     }
 
-    //need std::function so we can recurse. 
+    //need std::function so we can recurse.
     std::function<void(Node*)> rename = [&](Node* n) -> void{
         //save a copy of defs in this block for the last for loop.
         std::vector<std::string> local_defs;
@@ -140,7 +141,6 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
     rename(dom.get_start());
 }
 
-
 void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
     int i = 0;
     std::vector<std::pair<Node*, Node*>> critical_edges;
@@ -167,7 +167,7 @@ void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
         z_block->label = z_label;
         
         // The new block just jumps to the original destination
-        // split: z->v
+        // "split: z->v"
         z_block->stmts.push_back(std::make_unique<ir::Label>(z_label));
         z_block->stmts.push_back(ir::Jump::make((ir::Name::make(v_label))));
 
@@ -189,7 +189,8 @@ void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
             } else if (auto* jump = term->get_jump()){
                 jump->set_dest(ir::Name::make(z_label));
             }
-        }else {
+        } else {
+            // probably not required for post-block SSA.
             // The block had NO terminator at all (pure fall-through).
             // We must append an explicit JUMP to the split block.
             graph.get_block(*u)->stmts.push_back(
@@ -201,14 +202,14 @@ void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
 
 void SSATransformer::transform(){
     split_edges(*graph_);
-    graph_->update_def_use();
+    graph_->update_def_use(); //update cuz new blocks were added
     dom_ = DominatorTree(*graph_);
     insert_phi_functions(*graph_, dom_);
     rename_variables(*graph_, dom_);
-    graph_->update_def_use();
+    graph_->update_def_use(); //update cuz names changed.
 }
 
-
+//For each node, insert a specific move statement to its predecessors.
 void SSATransformer::un_phi(){
     for(auto& node : graph_->nodes()){
         auto& phi_nodes = graph_->get_block(*node)->phi_nodes;
