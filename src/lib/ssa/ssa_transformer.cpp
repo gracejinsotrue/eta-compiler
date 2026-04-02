@@ -1,19 +1,13 @@
-#include "ssa_converter.hpp"
+#include "ssa_transformer.hpp"
 #include "graph/def_use_visitor.hpp"
-#include "renamer.hpp"
-#include <fstream>
-#include <iostream>
-#include <iomanip>
-#include <sstream>
 #include <deque>
 #include <stack>
+#include <unordered_set>
 #include <functional>
 
-namespace eta::ssa {
+namespace eta::ssa{
 
-using NodeSet = std::unordered_set<Node*>;
-
-std::unordered_map<std::string, NodeSet> compute_defsites(graph::BlockFlowGraph& g){
+std::unordered_map<std::string, NodeSet> SSATransformer::compute_defsites(graph::BlockFlowGraph& g){
     std::unordered_map<std::string, NodeSet> result;
     for(auto& node_ptr : g.nodes()){
         Node* n = node_ptr.get();
@@ -28,7 +22,7 @@ std::unordered_map<std::string, NodeSet> compute_defsites(graph::BlockFlowGraph&
 
 //See Algorithm 19.6 in Appel.
 //note: A_orig[n] in textbook is same as g.def(n) in my implemenetation.
-static void insert_phi_functions(graph::BlockFlowGraph& graph, DominatorTree& dom){
+void SSATransformer::insert_phi_functions(graph::BlockFlowGraph& graph, DominatorTree& dom){
     //A_phi[a] = set of nodes that must have phi-functions for variable a.
     std::unordered_map<std::string, NodeSet> A_phi;
     std::unordered_map<std::string, NodeSet> defsites = compute_defsites(graph);
@@ -57,8 +51,9 @@ static void insert_phi_functions(graph::BlockFlowGraph& graph, DominatorTree& do
     }
 }
 
+
 //See Algorithm 19.7 in Appel.
-static void rename_variables(graph::BlockFlowGraph& graph, DominatorTree& dom){
+void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTree& dom){
     std::unordered_map<std::string, NodeSet> defsites = compute_defsites(graph); //contains all variables
     std::unordered_map<std::string, int> count;
     std::unordered_map<std::string, std::stack<int>> stack;
@@ -141,11 +136,58 @@ static void rename_variables(graph::BlockFlowGraph& graph, DominatorTree& dom){
     rename(dom.get_start());
 }
 
-void convert_to_ssa(graph::BlockFlowGraph& graph, DominatorTree& dom){
-    insert_phi_functions(graph, dom);
-    rename_variables(graph, dom);
-    graph.update_def_use();
-};
 
+void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
+    int i = 0;
+    std::vector<std::pair<Node*, Node*>> critical_edges;
 
+    // 1. Identify critical edges: u has >1 succ AND v has >1 pred
+    for (auto& node_ptr : graph.nodes()) {
+        Node* u = node_ptr.get();
+        if (u->succ().size() > 1) {
+            for (Node* v : u->succ()) {
+                if (v->pred().size() > 1) {
+                    critical_edges.push_back({u, v});
+                }
+            }
+        }
+    }
+
+    // 2. Split them
+    for (auto& [u, v] : critical_edges) {
+        std::string new_label = "split" + std::to_string(i);
+        auto new_block = std::make_unique<BasicBlock>();
+        new_block->label = new_label;
+        
+        // The new block just jumps to the original destination
+        new_block->stmts.push_back(ir::Jump::make((ir::Name::make(graph.get_block(*v)->label))));
+
+        Node* z = graph.new_node(std::move(new_block));
+
+        // Re-route the graph edges
+        graph.remove_edge(*u, *v);
+        graph.add_edge(*u, *z);
+        graph.add_edge(*z, *v);
+    }
+}
+
+void SSATransformer::transform(){
+    split_edges(*graph_);
+    dom_ = DominatorTree(*graph_);
+    insert_phi_functions(*graph_, dom_);
+    rename_variables(*graph_, dom_);
+    graph_->update_def_use();
+}
+
+void SSATransformer::print_graph(std::ofstream& out){
+    graph_->print(out);
+}
+
+void SSATransformer::print_dom(std::ofstream& out){
+    dom_.print_tree(out);
+}
+
+void SSATransformer::print_frontier(std::ofstream& out){
+    dom_.print_frontiers(out);
+}
 }

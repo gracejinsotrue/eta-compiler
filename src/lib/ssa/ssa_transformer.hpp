@@ -1,0 +1,39 @@
+#pragma once
+
+#include "graph/blockflowgraph.hpp"
+#include "dom_tree.hpp"
+#include "renamer.hpp"
+#include <fstream>
+
+namespace eta::ssa{
+using BlockList = std::vector<std::unique_ptr<BasicBlock>>;
+
+class SSATransformer {
+private:
+    graph::BlockFlowGraph* graph_;
+    DominatorTree dom_;
+    
+public:
+    SSATransformer(graph::BlockFlowGraph& graph);
+    /* Transforms IR to SSA */
+    void transform();
+
+    /* Transforms SSA to IR */
+    void revert();
+
+    void print_graph(std::ofstream& out);
+    void print_dom(std::ofstream& out);
+    void print_frontier(std::ofstream& out);
+
+//helpers
+private:
+    /* Returns a set of nodes where each variable is defined. I.e., var -> nodes */
+    std::unordered_map<std::string, NodeSet> compute_defsites(graph::BlockFlowGraph& g);
+
+    void insert_phi_functions(graph::BlockFlowGraph& graph, DominatorTree& dom);
+
+    void rename_variables(graph::BlockFlowGraph& graph, DominatorTree& dom);
+
+    void split_edges(graph::BlockFlowGraph& graph);
+};
+}
