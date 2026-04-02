@@ -6,12 +6,18 @@ using eta::graph::Node;
 using eta::canon::BasicBlock;
 using BlockList = std::vector<std::unique_ptr<BasicBlock>>;
 
-BlockFlowGraph::BlockFlowGraph(BlockList& blocks){
-    for(auto& block_ptr : blocks){ //nodes
-        auto node_ptr = newNode();
-        node_to_block_[node_ptr] = block_ptr.get();
-        block_to_node_[block_ptr.get()] = node_ptr;
-        label_to_node_[block_ptr->label] = node_ptr;
+Node* BlockFlowGraph::new_node(std::unique_ptr<BasicBlock> block){
+    auto node_ptr = newNode();
+    node_to_block_[node_ptr] = block.get();
+    block_to_node_[block.get()] = node_ptr;
+    label_to_node_[block->label] = node_ptr;
+    blocks_.push_back(std::move(block));
+    return node_ptr;
+}
+
+BlockFlowGraph::BlockFlowGraph(BlockList lst){
+    for(auto& block_ptr : lst){ //nodes
+        auto node_ptr = new_node(std::move(block_ptr));
 
         std::unordered_set<std::string> block_defs;
         std::unordered_set<std::string> block_uses;
@@ -39,11 +45,11 @@ BlockFlowGraph::BlockFlowGraph(BlockList& blocks){
 
     }
 
-    start_ = block_to_node_[blocks.front().get()];
+    start_ = block_to_node_[blocks_.front().get()];
 
-    for(auto it = blocks.begin(); it != blocks.end(); ++it){ //edges
+    for(auto it = blocks_.begin(); it != blocks_.end(); ++it){ //edges
         auto block_ptr = (*it).get();
-        if(std::next(it) != blocks.end()){
+        if(std::next(it) != blocks_.end()){
             auto next = (*std::next(it)).get();
             if(block_ptr->has_terminator()){
                 auto term = block_ptr->get_terminator();
@@ -131,28 +137,23 @@ void BlockFlowGraph::print(std::ostream& out) {
         return res;
     };
 
-    std::vector<Node*> all_nodes;
-    for (auto const& [n_ptr, _] : node_to_block_) {
-        all_nodes.push_back(n_ptr);
-    }
-
     // 1. Define Labels
-    for (Node* n : all_nodes) {
-        out << "    node" << n->key();
-        if (node_to_block_.count(n)) {
-            out << " [label=\"BLOCK " << n->key() << "\\l"
-                << "USE: " << join_set(use(*n)) << "\\l"
-                << "DEF: " << join_set(def(*n)) << "\\l"
+    for (auto& [node_ptr, block_ptr] : node_to_block_) {
+        out << "    node" << node_ptr->key();
+        if (node_to_block_.count(node_ptr)) {
+            out << " [label=\"BLOCK " << node_ptr->key() << "\\l"
+                << "USE: " << join_set(use(*node_ptr)) << "\\l"
+                << "DEF: " << join_set(def(*node_ptr)) << "\\l"
                 << "----------------\\l"
-                << escape(node_to_block_[n]->to_string()) << "\"]";
+                << escape(block_ptr->to_string()) << "\"]";
         }
         out << ";\n";
     }
 
     // 2. Define Edges (Separate loop ensures all connections appear)
-    for (Node* n : all_nodes) {
-        for (Node* succ : n->succ()) {
-            out << "    node" << n->key() << " -> node" << succ->key() << ";\n";
+    for (auto& [node_ptr, _]  : node_to_block_) {
+        for (Node* succ : node_ptr->succ()) {
+            out << "    node" << node_ptr->key() << " -> node" << succ->key() << ";\n";
         }
     }
 
