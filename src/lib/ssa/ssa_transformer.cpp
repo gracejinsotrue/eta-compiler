@@ -162,6 +162,7 @@ void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
     for (auto& [u, v] : critical_edges) {
         std::string v_label = graph.get_block(*v)->label;
         std::string z_label = "split" + std::to_string(i);
+        i = i + 1;
         auto z_block = std::make_unique<BasicBlock>();
         z_block->label = z_label;
         
@@ -182,18 +183,25 @@ void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
             if(auto cjump = term->get_cjump()){
                 if(cjump->label_t() == v_label){
                     cjump->change_label_t(z_label);
-                } else if (cjump->label_f().has_value() && cjump->label_f().value() == v_label){
+                } else {
                     cjump->change_label_f(z_label);
                 }
             } else if (auto* jump = term->get_jump()){
                 jump->set_dest(ir::Name::make(z_label));
             }
+        }else {
+            // The block had NO terminator at all (pure fall-through).
+            // We must append an explicit JUMP to the split block.
+            graph.get_block(*u)->stmts.push_back(
+                ir::Jump::make(ir::Name::make(z_label))
+            );
         }
     }
 }
 
 void SSATransformer::transform(){
     split_edges(*graph_);
+    graph_->update_def_use();
     dom_ = DominatorTree(*graph_);
     insert_phi_functions(*graph_, dom_);
     rename_variables(*graph_, dom_);
@@ -219,6 +227,7 @@ void SSATransformer::un_phi(){
             }
         }
     }
+    graph_->update_def_use();
 }
 
 void SSATransformer::print_graph(std::ofstream& out){
