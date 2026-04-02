@@ -1,9 +1,12 @@
 #include "ssa_converter.hpp"
+#include "graph/def_use_visitor.hpp"
 #include <fstream>
 #include <iostream>
 #include <iomanip>
 #include <sstream>
 #include <deque>
+#include <stack>
+#include <functional>
 
 namespace eta::ssa {
 
@@ -212,6 +215,7 @@ std::unordered_map<std::string, NodeSet> compute_defsites(graph::BlockFlowGraph&
     return result;
 }
 
+//See Algorithm 19.6 in Appel.
 //note: A_orig[n] in textbook is same as g.def(n) in my implemenetation.
 void insert_phi_functions(graph::BlockFlowGraph& graph, DominatorTree& dom){
     //A_phi[a] = set of nodes that must have phi-functions for variable a.
@@ -224,12 +228,12 @@ void insert_phi_functions(graph::BlockFlowGraph& graph, DominatorTree& dom){
             Node* n = worklist.front();
             worklist.pop_front();
             for(auto y : dom.get_frontiers()[n]){
-                if(A_phi[var].contains(y)){
+                if(!A_phi[var].contains(y)){
                     //insert a <- phi(a,a,...,a,a) at the top of block Y.
                     //where there are as many a as Y's predecessors.
                     auto block = graph.get_block(*y);
                     std::vector<std::string> vars{y->pred().size(), var};
-                    block->phi_nodes.emplace_back(canon::PhiNode(std::move(vars)));
+                    block->phi_nodes.emplace_back(canon::PhiNode(var, std::move(vars)));
                     A_phi[var].insert(y);
                 }
                 if(!graph.def(*y).contains(var)){
@@ -239,5 +243,122 @@ void insert_phi_functions(graph::BlockFlowGraph& graph, DominatorTree& dom){
         }
     }
 }
+
+//See Algorithm 19.7 in Appel.
+void rename_variables(graph::BlockFlowGraph& graph, DominatorTree& dom){
+    std::unordered_map<std::string, NodeSet> defsites = compute_defsites(graph); //contains all variables
+    std::unordered_map<std::string, int> count;
+    std::unordered_map<std::string, std::stack<int>> stack;
+
+    for(auto& [var, _] : defsites){
+        stack[var].push(0);
+    }
+
+    //need std::function so we can recurse. 
+    std::function<void(Node*)> rename = [&](Node* n) -> void{
+        //save a copy of defs in this block for the last for loop.
+        std::vector<std::string> local_defs;
+
+
+        //for each statement that is not phi function in node n:
+        for(auto& stmt : graph.get_block(*n)->stmts){
+            ir::Stmt* stmt_ptr = stmt.get();
+            graph::DefUseVisitor collector;
+            RenameVisitor renamer;
+            auto [def, use] = collector.get_def_use(*stmt_ptr);
+
+            for(std::string x : use){
+                if(stack.count(x) > 0 && !stack[x].empty()){
+                    int i = stack[x].top();
+                    renamer.rename(x, x + "_" + std::to_string(i), *stmt_ptr);
+                }
+            }
+
+            for(std::string a : def){
+                local_defs.push_back(a);
+
+                count[a]++;
+                int i = count[a];
+                stack[a].push(i);
+                renamer.rename(a, a + "_" + std::to_string(i), *stmt_ptr);
+            }
+        }
+
+        for (Node* Y : n->succ()) {
+            //"Suppose n is the jth predecessor of Y": perhaps improve this.
+            size_t j = 0;
+            const auto& preds = Y->pred();
+            for (; j < preds.size(); ++j) {
+                if (preds[j] == n) {
+                    break;
+                }
+            }
+
+            assert(j < preds.size() && "CFG structural error: n is not a predecessor of Y");
+
+            auto block_Y = graph.get_block(*Y);
+            for(auto& phi : block_Y->phi_nodes){
+                std::string a = phi.variables[j];
+                if (stack.count(a) > 0 && !stack[a].empty()) {
+                    int i = stack[a].top();
+                    phi.variables.at(j) = a + "_" + std::to_string(i);
+                }
+            }
+        }
+
+        for(auto child : dom.succ(*n)){
+            rename(child);
+        }
+
+        for(const std::string& a : local_defs){
+            stack[a].pop();
+        }
+    };
+}
+
+void RenameVisitor::visit(ir::Temp &node) { if(node.name() == original_) node.change_name(replacement_); };
+void RenameVisitor::visit(ir::Mem& node){
+    node.expr().accept(*this);
+}
+
+void RenameVisitor::visit(ir::BinOp& node){
+    node.left().accept(*this);
+    node.right().accept(*this);
+}
+
+void RenameVisitor::visit(ir::Move& node){
+    if (auto* temp = dynamic_cast<ir::Temp*>(node.dest_ptr().get())) {
+            in_def_ = true;
+            temp->accept(*this);
+    } else {
+        // If it's a Mem, the interior is a USE, even though it's on the LHS
+        in_def_ = false;
+        node.dest().accept(*this);
+    }
+
+    // Handle Source (always a use)
+    in_def_ = false;
+    node.source().accept(*this);
+}
+
+void RenameVisitor::visit(ir::CJump& node){
+    in_def_ = false;
+    node.test().accept(*this);
+}
+
+void RenameVisitor::visit(ir::Return2& node){
+    in_def_ = false;
+    for(auto& e : node.exprs()){
+        e->accept(*this);
+    }
+}
+
+void RenameVisitor::visit(ir::SCall& node){
+    in_def_ = false;
+    for(auto& e : node.args()){
+        e->accept(*this);
+    }
+}
+
 
 }

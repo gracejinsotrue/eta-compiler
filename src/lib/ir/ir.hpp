@@ -96,6 +96,7 @@ private:
 public:
   Temp(std::string name) : name_(name) {};
   std::string &name() { return name_; }
+  void change_name(std::string to) { name_ = to; }
   std::string to_string(size_t depth = 0) override;
   static std::unique_ptr<Temp> make(std::string name) {
     return std::make_unique<Temp>(name);

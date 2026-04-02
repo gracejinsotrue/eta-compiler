@@ -10,11 +10,15 @@
 namespace eta::canon {
 
 /* Represents phi function inside basic blocks 
- * Note: you need to sort variables before using.
+ * "dest <- phi(x1, x2, ..., xk)"
 */
-struct PhiNode{
-    std::vector<std::string> variables;
-};
+struct PhiNode {
+        std::string dest;
+        std::vector<std::string> variables;
+        
+        PhiNode(std::string d, std::vector<std::string> v) 
+            : dest(std::move(d)), variables(std::move(v)) {}
+    };
 
 /** Internal unit for trace scheduling.
  *
