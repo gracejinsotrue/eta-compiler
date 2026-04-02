@@ -14,6 +14,7 @@ namespace eta::ssa {
 using namespace eta::graph;
 
 class DominatorTree {
+using NodeSet = std::unordered_set<Node*>;
 private:
     /* a reverse post ordering of nodes in a graph. */
     struct Ordering {
@@ -22,25 +23,29 @@ private:
     };
 
     graph::BlockFlowGraph* graph_;
-    std::unordered_map<Node*, Node*> doms_;
+    std::unordered_map<Node*, Node*> idom_;
+    std::unordered_map<Node*, NodeSet> inverse_idom_;
+    std::unordered_map<Node*, NodeSet> df_;
     Node* start_;
 
 
 public:
     DominatorTree(graph::BlockFlowGraph& g);
-    void print(std::ofstream& out);
-
+    void print_tree(std::ofstream& out);
+    void print_frontiers(std::ofstream& out);
 
 private:
     /* Computes revers post ordering of nodes in a graph */
     Ordering compute_ordering(graph::BlockFlowGraph& g);
 
-    /* Calculates the immediate dominators of all nodes in `g`. */
+    /* Calculates the immediate dominators of all nodes in `g` */
     std::unordered_map<Node*, Node*> idom(graph::BlockFlowGraph& g);
+
+    /* Iterated dominance frontier */
+    void compute_df(Node& n);
+
 };
 
-
-// std::unordered_map<Node*, Node*> iterated_dominance_frontier(std::unordered_map<Node*, Node*> dom_tree);
 
 }
 

@@ -140,8 +140,10 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       for(auto& [_, decl] : lir->functions()){
         std::ofstream graph_out;
         std::ofstream dom_out;
+        std::ofstream front_out;
         graph_out.open("./block-graph.dot");
         dom_out.open("./dom-tree.dot");
+        front_out.open("./df.txt");
 
         auto body = std::move(decl->body_ptr());
         auto seq = dynamic_cast<eta::ir::SSeq*>(body.get());
@@ -152,7 +154,8 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
         graph.print(graph_out);
 
         auto dom_tree = eta::ssa::DominatorTree(graph);
-        dom_tree.print(dom_out);
+        dom_tree.print_tree(dom_out);
+        dom_tree.print_frontiers(front_out);
 
         decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(std::move(blocks)));
         break;

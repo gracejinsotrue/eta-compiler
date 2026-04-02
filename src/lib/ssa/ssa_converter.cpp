@@ -1,5 +1,8 @@
 #include "ssa_converter.hpp"
 #include <fstream>
+#include <iostream>
+#include <iomanip>
+#include <sstream>
 
 namespace eta::ssa {
 
@@ -109,11 +112,40 @@ std::unordered_map<Node*, Node*> DominatorTree::idom(graph::BlockFlowGraph& g){
 
 DominatorTree::DominatorTree(graph::BlockFlowGraph& g) : graph_(&g) {
     start_ = g.start();
-    doms_ = std::move(idom(g));
+    idom_ = std::move(idom(g));
+    std::unordered_map<Node*, NodeSet> inverse;
+    for(auto& [child, parent] : idom_){
+        if (child != parent && parent != nullptr) {
+            inverse[parent].insert(child);
+        }
+    }
+    inverse_idom_ = std::move(inverse);
+
+    compute_df(*start_);
 };
 
+//See Appel page 440.
+void DominatorTree::compute_df(Node& n){
+    std::unordered_set<Node *> S;
+    for(auto succ : n.succ()){
+        if(idom_[succ] != &n){
+            S.insert(succ);
+        }
+    }
 
-void DominatorTree::print(std::ofstream& out) {
+    for(auto c : inverse_idom_[&n]){
+        compute_df(*c);
+        for(auto w : df_[c]){
+            if(idom_[w] != &n){
+                S.insert(w);
+            }
+        }
+    }
+
+    df_[&n] = std::move(S);
+}
+
+void DominatorTree::print_tree(std::ofstream& out) {
     if (!out.is_open()) return;
 
     out << "digraph DominatorTree {\n";
@@ -125,7 +157,7 @@ void DominatorTree::print(std::ofstream& out) {
     }
 
     // 2. Print the edges
-    for (const auto& [node, idom] : doms_) {
+    for (const auto& [node, idom] : idom_) {
         // Skip self-loops at the root
         if (node != idom && idom != nullptr) {
             out << "    \"" << idom->to_string() << "\" -> \"" << node->to_string() << "\";\n";
@@ -134,5 +166,34 @@ void DominatorTree::print(std::ofstream& out) {
 
     out << "}\n";
     out.close();
+}
+
+void DominatorTree::print_frontiers(std::ofstream& out){
+    std::vector<Node*> sorted;
+    for(auto const& [node, _] : df_){
+        sorted.push_back(node);
+    }
+
+    std::sort(sorted.begin(), sorted.end(), 
+        [](Node* a, Node* b) { return a->key() < b->key();});
+
+    // Table Header
+    out << std::left << std::setw(20) << "Node" 
+        << "| Dominance Frontier (DF)" << std::endl;
+    out << std::string(20, '-') << "|" << std::string(30, '-') << std::endl;
+
+    for (const auto& [node, frontier_set] : df_) {
+        // Format the set: { n1 n2 n3 }
+        std::stringstream ss;
+        ss << "{ ";
+        for (Node* f : frontier_set) {
+            ss << f->to_string() << " ";
+        }
+        ss << "}";
+
+        // Print the row
+        out << std::left << std::setw(20) << node->to_string() 
+            << "| " << ss.str() << std::endl;
+    }
 }
 }
