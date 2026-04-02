@@ -138,14 +138,16 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       //Note: we generally don't want main() to loop over the CompUnit's subtrees.
       //This is just an example.
       for(auto& [_, decl] : lir->functions()){
-        std::ofstream graph_out;
+        std::ofstream start_out;
         std::ofstream dom_out;
-        std::ofstream front_out;
-        std::ofstream rename_out;
-        graph_out.open("./ssa-test/start-graph.dot");
+        std::ofstream frontier_out;
+        std::ofstream phi_out;
+        std::ofstream unphi_out;
+        start_out.open("./ssa-test/start-graph.dot");
         dom_out.open("./ssa-test/dom-tree.dot");
-        front_out.open("./ssa-test/df.frontier");
-        rename_out.open("./ssa-test/after-graph.dot");
+        frontier_out.open("./ssa-test/df.frontier");
+        phi_out.open("./ssa-test/after-graph.dot");
+        unphi_out.open("./ssa-test/unphi.dot");
 
         auto body = std::move(decl->body_ptr());
         auto seq = dynamic_cast<eta::ir::SSeq*>(body.get());
@@ -154,11 +156,13 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
 
         eta::graph::BlockFlowGraph graph(std::move(blocks));
         eta::ssa::SSATransformer ssa(graph);
-        ssa.print_graph(graph_out);
+        ssa.print_graph(start_out);
         ssa.transform();
         ssa.print_dom(dom_out);
-        ssa.print_frontier(front_out);
-        ssa.print_graph(rename_out);
+        ssa.print_frontier(frontier_out);
+        ssa.print_graph(phi_out);
+        ssa.un_phi();
+        ssa.print_graph(unphi_out);
 
         decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(graph.return_blocks()));
         break;

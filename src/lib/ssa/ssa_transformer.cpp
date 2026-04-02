@@ -122,6 +122,8 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
                 if (stack.count(a) > 0 && !stack[a].empty()) {
                     int i = stack[a].top();
                     phi.variables.at(j) = a + "_" + std::to_string(i);
+                    //important: note that this implies phi.variables[j] associates with preds[j].
+                    //important for unphi-ing after ssa.
                 }
             }
         }
@@ -196,6 +198,27 @@ void SSATransformer::transform(){
     insert_phi_functions(*graph_, dom_);
     rename_variables(*graph_, dom_);
     graph_->update_def_use();
+}
+
+
+void SSATransformer::un_phi(){
+    for(auto& node : graph_->nodes()){
+        auto& phi_nodes = graph_->get_block(*node)->phi_nodes;
+        auto& preds = node->pred();
+        for(canon::PhiNode& phi : phi_nodes){
+            for(size_t i = 0; i < preds.size(); i++){
+                //insert move(dest <- operand[i])
+                BasicBlock* pblock = graph_->get_block(*preds[i]);
+                auto ir_move = ir::Move::make(ir::Temp::make(phi.dest), ir::Temp::make(phi.variables[i]));
+                if(pblock->has_terminator()){ //insert at before jumping
+                    auto it = std::prev(pblock->stmts.end());
+                    pblock->stmts.insert(it, std::move(ir_move));
+                } else { //insert at the end
+                    pblock->stmts.push_back(std::move(ir_move));
+                }
+            }
+        }
+    }
 }
 
 void SSATransformer::print_graph(std::ofstream& out){

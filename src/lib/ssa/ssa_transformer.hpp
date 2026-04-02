@@ -18,8 +18,8 @@ public:
     /* Transforms IR to SSA */
     void transform();
 
-    /* Transforms SSA to IR */
-    void revert();
+    /* "Implement" phi functions as IR statements */
+    void un_phi();
 
     void print_graph(std::ofstream& out);
     void print_dom(std::ofstream& out);
