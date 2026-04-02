@@ -52,9 +52,7 @@ private:
 /* Returns a set of nodes where each variable is defined. I.e., var -> nodes */
 std::unordered_map<std::string, NodeSet> compute_defsites(graph::BlockFlowGraph& g);
 
-void insert_phi_functions(graph::BlockFlowGraph& graph, DominatorTree& dom);
-
-void rename_variables(graph::BlockFlowGraph& graph, DominatorTree& dom);
+void convert_to_ssa(graph::BlockFlowGraph& graph, DominatorTree& dom);
 
 
 /* RenameVisitor visits a statement and renames its use of variables. */

@@ -217,7 +217,7 @@ std::unordered_map<std::string, NodeSet> compute_defsites(graph::BlockFlowGraph&
 
 //See Algorithm 19.6 in Appel.
 //note: A_orig[n] in textbook is same as g.def(n) in my implemenetation.
-void insert_phi_functions(graph::BlockFlowGraph& graph, DominatorTree& dom){
+static void insert_phi_functions(graph::BlockFlowGraph& graph, DominatorTree& dom){
     //A_phi[a] = set of nodes that must have phi-functions for variable a.
     std::unordered_map<std::string, NodeSet> A_phi;
     std::unordered_map<std::string, NodeSet> defsites = compute_defsites(graph);
@@ -247,7 +247,7 @@ void insert_phi_functions(graph::BlockFlowGraph& graph, DominatorTree& dom){
 }
 
 //See Algorithm 19.7 in Appel.
-void rename_variables(graph::BlockFlowGraph& graph, DominatorTree& dom){
+static void rename_variables(graph::BlockFlowGraph& graph, DominatorTree& dom){
     std::unordered_map<std::string, NodeSet> defsites = compute_defsites(graph); //contains all variables
     std::unordered_map<std::string, int> count;
     std::unordered_map<std::string, std::stack<int>> stack;
@@ -329,6 +329,13 @@ void rename_variables(graph::BlockFlowGraph& graph, DominatorTree& dom){
 
     rename(dom.get_entry()->succ().front());
 }
+
+void convert_to_ssa(graph::BlockFlowGraph& graph, DominatorTree& dom){
+    insert_phi_functions(graph, dom);
+    rename_variables(graph, dom);
+    graph.update_def_use();
+};
+
 
 void RenameVisitor::visit(ir::Temp &node) { if(node.name() == original_) node.change_name(replacement_); };
 void RenameVisitor::visit(ir::Mem& node){

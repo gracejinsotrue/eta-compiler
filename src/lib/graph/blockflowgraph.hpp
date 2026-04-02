@@ -32,6 +32,7 @@ public:
     bool is_move(Node& n) override { throw std::runtime_error("Unimplemented"); };
     Node* start() const { return start_; }
     BasicBlock* get_block(Node& n) { return node_to_block_[&n]; }
+    void update_def_use();
     void print(std::ostream& out);
 };
 

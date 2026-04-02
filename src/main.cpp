@@ -158,8 +158,7 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
         auto dom_tree = eta::ssa::DominatorTree(graph);
         dom_tree.print_tree(dom_out);
         dom_tree.print_frontiers(front_out);
-        eta::ssa::insert_phi_functions(graph, dom_tree);
-        eta::ssa::rename_variables(graph, dom_tree);
+        eta::ssa::convert_to_ssa(graph, dom_tree);
         graph.print(rename_out);
 
         decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(std::move(blocks)));
