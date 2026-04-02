@@ -35,6 +35,7 @@ public:
     Node* new_node(std::unique_ptr<BasicBlock> block);
     Node* get_start() const { return start_; }
     BasicBlock* get_block(Node& n) { return node_to_block_[&n]; }
+    BlockList return_blocks() { return std::move(blocks_); }
     void update_def_use();
     void print(std::ostream& out);
 };
