@@ -24,7 +24,7 @@
 #include "canon/basicblock.hpp"
 #include "canon/trace.hpp"
 #include "graph/blockflowgraph.hpp"
-#include "ssa/ssa_converter.hpp"
+#include "ssa/ssa_transformer.hpp"
 
 namespace ExitCode {
 constexpr int Success = 0;
@@ -137,27 +137,32 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       */
       //Note: we generally don't want main() to loop over the CompUnit's subtrees.
       //This is just an example.
-      // for(auto& [_, decl] : lir->functions()){
-      //   std::ofstream graph_out;
-      //   std::ofstream dom_out;
-      //   std::ofstream front_out;
-      //   std::ofstream rename_out;
-      //   graph_out.open("./block-graph.dot");
-      //   dom_out.open("./dom-tree.dot");
-      //   front_out.open("./df.frontier");
-      //   rename_out.open("./rename.dot");
+      for(auto& [_, decl] : lir->functions()){
+        std::ofstream graph_out;
+        std::ofstream dom_out;
+        std::ofstream front_out;
+        std::ofstream rename_out;
+        graph_out.open("./ssa-test/start-graph.dot");
+        dom_out.open("./ssa-test/dom-tree.dot");
+        front_out.open("./ssa-test/df.frontier");
+        rename_out.open("./ssa-test/after-graph.dot");
 
-      //   auto body = std::move(decl->body_ptr());
-      //   auto seq = dynamic_cast<eta::ir::SSeq*>(body.get());
-      //   std::vector<std::unique_ptr<eta::ir::Stmt>> linear_stmts = std::move(seq->stmts());
-      //   auto blocks = eta::canon::build_blocks(std::move(linear_stmts));
+        auto body = std::move(decl->body_ptr());
+        auto seq = dynamic_cast<eta::ir::SSeq*>(body.get());
+        std::vector<std::unique_ptr<eta::ir::Stmt>> linear_stmts = std::move(seq->stmts());
+        auto blocks = eta::canon::build_blocks(std::move(linear_stmts));
 
-      //   eta::graph::BlockFlowGraph graph(blocks);
-      //   graph.print(graph_out);
+        eta::graph::BlockFlowGraph graph(std::move(blocks));
+        eta::ssa::SSATransformer ssa(graph);
+        ssa.print_graph(graph_out);
+        ssa.transform();
+        ssa.print_dom(dom_out);
+        ssa.print_frontier(front_out);
+        ssa.print_graph(rename_out);
 
-      //   decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(std::move(blocks)));
-      //   break;
-      // }
+        decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(graph.return_blocks()));
+        break;
+      }
 
       eta::canon::TraceScheduler scheduler;
       scheduler.trace_schedule(*lir);
