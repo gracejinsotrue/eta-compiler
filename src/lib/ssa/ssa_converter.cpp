@@ -234,10 +234,12 @@ void insert_phi_functions(graph::BlockFlowGraph& graph, DominatorTree& dom){
                     auto block = graph.get_block(*y);
                     std::vector<std::string> vars{y->pred().size(), var};
                     block->phi_nodes.emplace_back(canon::PhiNode(var, std::move(vars)));
+
                     A_phi[var].insert(y);
-                }
-                if(!graph.def(*y).contains(var)){
-                    worklist.push_back(y);
+
+                    if(!graph.def(*y).contains(var)){
+                        worklist.push_back(y);
+                    }
                 }
             }
         }
@@ -259,6 +261,15 @@ void rename_variables(graph::BlockFlowGraph& graph, DominatorTree& dom){
         //save a copy of defs in this block for the last for loop.
         std::vector<std::string> local_defs;
 
+        //additional for loop because we keep phi nodes in a separate vector in basic block.
+        for(auto& phi : graph.get_block(*n)->phi_nodes){
+            std::string a = phi.dest;
+            local_defs.push_back(a);
+            count[a]++;
+            int i = count[a];
+            stack[a].push(i);
+            phi.dest = a + "_" + std::to_string(i);
+        }
 
         //for each statement that is not phi function in node n:
         for(auto& stmt : graph.get_block(*n)->stmts){
@@ -315,7 +326,7 @@ void rename_variables(graph::BlockFlowGraph& graph, DominatorTree& dom){
         }
     };
 
-    rename(dom.get_entry());
+    rename(dom.get_entry()->succ().front());
 }
 
 void RenameVisitor::visit(ir::Temp &node) { if(node.name() == original_) node.change_name(replacement_); };

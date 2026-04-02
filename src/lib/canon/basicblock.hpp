@@ -13,12 +13,22 @@ namespace eta::canon {
  * "dest <- phi(x1, x2, ..., xk)"
 */
 struct PhiNode {
-        std::string dest;
-        std::vector<std::string> variables;
-        
-        PhiNode(std::string d, std::vector<std::string> v) 
-            : dest(std::move(d)), variables(std::move(v)) {}
-    };
+    std::string dest;
+    std::vector<std::string> variables;
+    
+    PhiNode(std::string d, std::vector<std::string> v) 
+        : dest(std::move(d)), variables(std::move(v)) {}
+
+    std::string to_string(){
+        std::ostringstream oss;
+        oss << dest << " <- " << "𝛟(";
+        for(std::string var : variables){
+            oss << " " << var;
+        }
+        oss << ")";
+        return oss.str();
+    }
+};
 
 /** Internal unit for trace scheduling.
  *

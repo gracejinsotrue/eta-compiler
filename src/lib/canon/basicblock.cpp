@@ -10,6 +10,9 @@ using StmList = std::vector<std::unique_ptr<ir::Stmt>>;
 
 std::string BasicBlock::to_string(){
   std::ostringstream out;
+  for(auto& phi : phi_nodes){
+    out << phi.to_string() << "\n";
+  }
   for(auto& stmt : stmts){
     out << stmt->to_string() << "\n";
   }
