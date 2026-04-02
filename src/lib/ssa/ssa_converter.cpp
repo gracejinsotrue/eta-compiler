@@ -297,6 +297,7 @@ void rename_variables(graph::BlockFlowGraph& graph, DominatorTree& dom){
 
         for (Node* Y : n->succ()) {
             //"Suppose n is the jth predecessor of Y": perhaps improve this.
+            // Might be a source of bug later??
             size_t j = 0;
             const auto& preds = Y->pred();
             for (; j < preds.size(); ++j) {
