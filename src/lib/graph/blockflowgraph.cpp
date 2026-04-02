@@ -17,13 +17,14 @@ Node* BlockFlowGraph::new_node(std::unique_ptr<BasicBlock> block){
 
 BlockFlowGraph::BlockFlowGraph(BlockList lst){
     for(auto& block_ptr : lst){ //nodes
+        BasicBlock* raw_block_ptr = block_ptr.get();
         auto node_ptr = new_node(std::move(block_ptr));
 
         std::unordered_set<std::string> block_defs;
         std::unordered_set<std::string> block_uses;
 
         //USE[block] = set of variables used before defined in this block.
-        for (auto& stmt : block_ptr->stmts) {
+        for (auto& stmt : raw_block_ptr->stmts) {
             graph::DefUseVisitor visitor;
             auto [stmt_defs, stmt_uses] = visitor.get_def_use(*stmt);
 
@@ -57,16 +58,17 @@ BlockFlowGraph::BlockFlowGraph(BlockList lst){
                     auto dest_ptr = jump->label_dest_ptr().get();
                     if(auto name_ptr = dynamic_cast<ir::Name *>(dest_ptr)){
                         std::string target = name_ptr->name();
-                        add_edge(*block_to_node_[block_ptr], *label_to_node_[target]);
+                        add_edge(*block_to_node_[block_ptr], *label_to_node_.at(target));
                     }
                 } else if (auto cjump = term->get_cjump()){
                     auto dest1 = cjump->label_t();
                     auto dest2 = cjump->label_f();
-                    add_edge(*block_to_node_[block_ptr], *label_to_node_[dest1]);
+                    add_edge(*block_to_node_[block_ptr], *label_to_node_.at(dest1));
                     if(dest2.has_value()){
-                        add_edge(*block_to_node_[block_ptr], *label_to_node_[dest2.value()]);
+                        add_edge(*block_to_node_[block_ptr], *label_to_node_.at(dest2.value()));
                     } else { //fall through
-                        add_edge(*block_to_node_[block_ptr], *block_to_node_[next]);
+                        add_edge(*block_to_node_[block_ptr], *block_to_node_.at(next));
+                        //might be problem if last block ends with cjump, which is not possible?
                     }
                 } else if (auto _ = term->get_return()){
                     //end
