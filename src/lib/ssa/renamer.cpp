@@ -2,7 +2,11 @@
 
 namespace eta::ssa{
 
-void RenameVisitor::visit(ir::Temp &node) { if(node.name() == original_) node.change_name(replacement_); };
+void RenameVisitor::visit(ir::Temp &node) { 
+    if(node.name() == original_ && in_def_ == rename_defs_) {
+        node.change_name(replacement_); 
+    }
+};
 void RenameVisitor::visit(ir::Mem& node){
     node.expr().accept(*this);
 }

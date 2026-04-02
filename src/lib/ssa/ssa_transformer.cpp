@@ -89,7 +89,7 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
             for(std::string x : use){
                 if(stack.count(x) > 0 && !stack[x].empty()){
                     int i = stack[x].top();
-                    renamer.rename(x, x + "_" + std::to_string(i), *stmt_ptr);
+                    renamer.rename(x, x + "_" + std::to_string(i), *stmt_ptr, false);
                 }
             }
 
@@ -99,7 +99,7 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
                 count[a]++;
                 int i = count[a];
                 stack[a].push(i);
-                renamer.rename(a, a + "_" + std::to_string(i), *stmt_ptr);
+                renamer.rename(a, a + "_" + std::to_string(i), *stmt_ptr, true);
             }
         }
 
