@@ -22,6 +22,7 @@ lex.yy.cc
 *.s
 *.dot
 *.png
+*.frontier
 
 
 etac

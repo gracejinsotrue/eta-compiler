@@ -143,7 +143,7 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
         std::ofstream front_out;
         graph_out.open("./block-graph.dot");
         dom_out.open("./dom-tree.dot");
-        front_out.open("./df.txt");
+        front_out.open("./df.frontier");
 
         auto body = std::move(decl->body_ptr());
         auto seq = dynamic_cast<eta::ir::SSeq*>(body.get());
