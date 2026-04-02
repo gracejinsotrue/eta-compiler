@@ -331,6 +331,9 @@ public:
   std::unique_ptr<Expr> &test_ptr() { return test_; } // okay so we need reference to this information
   std::string label_t() { return label_t_; }
   std::optional<std::string> &label_f() { return label_f_; }
+  void change_label_t(std::string new_label) { label_t_ = new_label; }
+  void change_label_f(std::string new_label) { label_f_.emplace(new_label); }
+
   bool is_terminator() override { return true; }
   CJump* get_cjump() override { return this; }
   std::string to_string(size_t depth = 0) override;
@@ -351,6 +354,7 @@ public:
   Jump(std::unique_ptr<Expr> label_dest) : label_dest_(std::move(label_dest)) {}
   Expr &label_dest() { return *label_dest_; }
   std::unique_ptr<Expr> &label_dest_ptr() { return label_dest_; }
+  void set_dest(std::unique_ptr<Expr> dest) { label_dest_ = std::move(dest); }
   bool is_terminator() override { return true; }
   Jump* get_jump() override { return this; }
   std::string to_string(size_t depth = 0) override;
