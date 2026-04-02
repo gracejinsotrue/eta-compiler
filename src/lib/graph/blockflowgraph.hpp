@@ -1,7 +1,6 @@
 #ifndef __G_BFG__
 #define __G_BFG__
 
-
 #include "graph/graph.hpp"
 #include "graph/node.hpp"
 #include "graph/flowgraph.hpp"
@@ -16,6 +15,11 @@ using eta::graph::Node;
 using eta::canon::BasicBlock;
 using BlockList = std::vector<std::unique_ptr<BasicBlock>>;
 
+/**
+ * `BlockFlowGraph` is a control flow graph where each node is a Basic Block.
+ * The relationship between a node and a basic block is kept as a
+ * hashtable.
+ */
 class BlockFlowGraph: public graph::FlowGraph {
 private:
     BlockList blocks_;
@@ -30,13 +34,25 @@ public:
     BlockFlowGraph(BlockList blocks); //takes ownership
     std::unordered_set<std::string>& def(Node& n) override;
     std::unordered_set<std::string>& use(Node& n) override;
+
+    /* `is_move` is not implemented because each node is a block. */
     bool is_move(Node& n) override { throw std::runtime_error("Unimplemented"); };
 
+    /* Registers a new node to this graph and returns its address. */
     Node* new_node(std::unique_ptr<BasicBlock> block);
+
+    /* Returns the address of the node that represents the entry of this control flow graph. */
     Node* get_start() const { return start_; }
+
+    /* Returns the address of the block representing a node. */
     BasicBlock* get_block(Node& n) { return node_to_block_[&n]; }
+
+    /* Transfers the ownership of the blocks to the caller. */
     BlockList return_blocks() { return std::move(blocks_); }
+
+    /* Updates the def and use sets for each block. */
     void update_def_use();
+    
     void print(std::ostream& out);
 };
 

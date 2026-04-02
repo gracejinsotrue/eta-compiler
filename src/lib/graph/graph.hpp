@@ -9,8 +9,19 @@
 #include <concepts>
 #include "node.hpp"
 
+namespace eta::graph {
+
+template <typename T>
+concept Printable = requires(T t) {
+    { t.to_string() } -> std::same_as<std::string>;
+};
+
+
 /**
  * Graph abstract data type.
+ * Nodes do not carry the data themselves. The relationship
+ * between a node and its representation must be kept
+ * seperately.
  * 
  * It is basically an adjacency list that looks like this:
  *              bucket
@@ -20,14 +31,6 @@
  * 
  * where adjacent nodes (pred and succ) are stored in each node.
  */
-namespace eta::graph {
-
-template <typename T>
-concept Printable = requires(T t) {
-    { t.to_string() } -> std::same_as<std::string>;
-};
-
-
 class Graph{
 friend class Node;
 private:
@@ -72,6 +75,7 @@ public:
     }
 
 private:
+    /* Checks if a node belongs to this graph.*/
     void check(Node& n);
 
 };

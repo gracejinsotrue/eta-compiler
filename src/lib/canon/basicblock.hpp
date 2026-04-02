@@ -11,6 +11,7 @@ namespace eta::canon {
 
 /* Represents phi function inside basic blocks 
  * "dest <- phi(x1, x2, ..., xk)"
+ * Used for re-naming variables during SSA conversion.
 */
 struct PhiNode {
     std::string dest;
@@ -30,8 +31,7 @@ struct PhiNode {
     }
 };
 
-/** Internal unit for trace scheduling.
- *
+/** 
  * Invariants after `build_blocks`:
  *  - `label` is always non-empty.
  *  - `stmts` begins with `(LABEL label)`.
@@ -71,6 +71,13 @@ BlockList build_blocks(StmList stmts);
 /**
  * Convert a list of blocks to statements.
  * Important: the ownership of IR statements are transferred back to the caller.
+ * Important2: this transforms blocks into statements assuming all blocks are
+ * placed in the correct order. In otherwords, it interprets next-index block
+ * as the fall through in absence of explicit control transfer.
+ * Therefore, either ensure that every block has explicit control transfer, or
+ * do not use this.
+ * 
+ * TODO: find ways to translate blocks to statement using the control flow graph instead.
  */
 StmList block_to_stmt(BlockList blocks);
 

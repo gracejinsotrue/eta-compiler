@@ -32,6 +32,7 @@ void Graph::add_edge(Node& from, Node& to){
 
 void Graph::remove_edge(Node& from, Node& to){
     check(from); check(to);
+    //TODO: in_list takes O(n), so perhaps there is a faster way to check membership, or use different data structure.
     if(!in_list(from, to.preds_)) throw std::runtime_error("Graph.remove_edge tried removing nonexistent edge");
     if(!in_list(to, from.succs_)) throw std::runtime_error("Graph.remove_edge tried removing nonexistent edge");
     std::erase(to.preds_, &from);
