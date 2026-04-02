@@ -2,6 +2,7 @@
 #include "backend-utils/fresh_gen.hpp"
 #include "ir/ir.hpp"
 #include <sstream>
+#include <ranges>
 
 namespace eta::canon {
 using namespace eta::ir;
@@ -10,10 +11,11 @@ using StmList = std::vector<std::unique_ptr<ir::Stmt>>;
 
 std::string BasicBlock::to_string(){
   std::ostringstream out;
+  out << stmts.at(0)->to_string() << "\n";
   for(auto& phi : phi_nodes){
     out << phi.to_string() << "\n";
   }
-  for(auto& stmt : stmts){
+  for (auto& stmt : std::views::drop(stmts, 1)) {
     out << stmt->to_string() << "\n";
   }
   return out.str();
