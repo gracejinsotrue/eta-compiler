@@ -29,6 +29,7 @@ private:
     Node* start_;
 
 public:
+    DominatorTree() = default;
     DominatorTree(graph::BlockFlowGraph& g);
     std::unordered_map<Node*, NodeSet>& get_frontiers(){ return df_; }
     NodeSet& succ(Node& n) { return inverse_idom_[&n]; }
