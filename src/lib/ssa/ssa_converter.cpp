@@ -38,7 +38,7 @@ DominatorTree::Ordering DominatorTree::compute_ordering(graph::BlockFlowGraph& g
     };
 
     // Start the DFS from the entry point of your graph
-    dfs(dfs, g.start());
+    dfs(dfs, g.get_start());
 
     // 3. Assign Postorder IDs 
     // The first node added has ID 0, the next has ID 1, etc.
@@ -78,12 +78,12 @@ std::unordered_map<Node*, Node*> DominatorTree::idom(graph::BlockFlowGraph& g){
 
 
 
-    doms[g.start()] = g.start();
+    doms[g.get_start()] = g.get_start();
     bool changed = true;
     while(changed){
         changed = false;
         for(auto& curr : rpo.rpo_nodes){
-            if(curr == g.start()) continue; //skip start node
+            if(curr == g.get_start()) continue; //skip start node
             Node* new_idom = nullptr;
             Node* first_processed_pred = nullptr;
             //new_idom = first processed predecessor of curr.
@@ -115,7 +115,7 @@ std::unordered_map<Node*, Node*> DominatorTree::idom(graph::BlockFlowGraph& g){
 
 
 DominatorTree::DominatorTree(graph::BlockFlowGraph& g) : graph_(&g) {
-    start_ = g.start();
+    start_ = g.get_start();
     idom_ = std::move(idom(g));
     std::unordered_map<Node*, NodeSet> inverse;
     for(auto& [child, parent] : idom_){
@@ -154,11 +154,6 @@ void DominatorTree::print_tree(std::ofstream& out) {
 
     out << "digraph DominatorTree {\n";
     out << "    node [shape=box]; // Optional: makes blocks look more like blocks\n";
-
-    // 1. Explicitly style the start node so it's labeled "START"
-    if (start_ != nullptr) {
-        out << "    \"" << start_->to_string() << "\" [label=\"START\", shape=circle, color=blue, style=bold];\n";
-    }
 
     // 2. Print the edges
     for (const auto& [node, idom] : idom_) {
@@ -327,7 +322,7 @@ static void rename_variables(graph::BlockFlowGraph& graph, DominatorTree& dom){
         }
     };
 
-    rename(dom.get_entry()->succ().front());
+    rename(dom.get_start());
 }
 
 void convert_to_ssa(graph::BlockFlowGraph& graph, DominatorTree& dom){

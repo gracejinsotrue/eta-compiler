@@ -30,7 +30,7 @@ public:
     std::unordered_set<std::string>& def(Node& n) override;
     std::unordered_set<std::string>& use(Node& n) override;
     bool is_move(Node& n) override { throw std::runtime_error("Unimplemented"); };
-    Node* start() const { return start_; }
+    Node* get_start() const { return start_; }
     BasicBlock* get_block(Node& n) { return node_to_block_[&n]; }
     void update_def_use();
     void print(std::ostream& out);

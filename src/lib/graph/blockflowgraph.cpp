@@ -39,8 +39,7 @@ BlockFlowGraph::BlockFlowGraph(BlockList& blocks){
 
     }
 
-    start_ = newNode();
-    add_edge(*start_, *block_to_node_[blocks.front().get()]);
+    start_ = block_to_node_[blocks.front().get()];
 
     for(auto it = blocks.begin(); it != blocks.end(); ++it){ //edges
         auto block_ptr = (*it).get();
@@ -132,19 +131,15 @@ void BlockFlowGraph::print(std::ostream& out) {
         return res;
     };
 
-    // Collect ALL nodes including start
     std::vector<Node*> all_nodes;
-    all_nodes.push_back(start_);
     for (auto const& [n_ptr, _] : node_to_block_) {
-        if (n_ptr != start_) all_nodes.push_back(n_ptr);
+        all_nodes.push_back(n_ptr);
     }
 
     // 1. Define Labels
     for (Node* n : all_nodes) {
         out << "    node" << n->key();
-        if (n == start_) {
-            out << " [label=\"START\", shape=ellipse, color=blue]";
-        } else if (node_to_block_.count(n)) {
+        if (node_to_block_.count(n)) {
             out << " [label=\"BLOCK " << n->key() << "\\l"
                 << "USE: " << join_set(use(*n)) << "\\l"
                 << "DEF: " << join_set(def(*n)) << "\\l"

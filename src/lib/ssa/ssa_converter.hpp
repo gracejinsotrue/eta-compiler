@@ -33,7 +33,7 @@ public:
     DominatorTree(graph::BlockFlowGraph& g);
     std::unordered_map<Node*, NodeSet>& get_frontiers(){ return df_; }
     NodeSet& succ(Node& n) { return inverse_idom_[&n]; }
-    Node* get_entry() { return start_; }
+    Node* get_start() { return start_; }
     void print_tree(std::ofstream& out);
     void print_frontiers(std::ofstream& out);
 
@@ -46,7 +46,6 @@ private:
 
     /* Iterated dominance frontier */
     void compute_df(Node& n);
-
 };
 
 /* Returns a set of nodes where each variable is defined. I.e., var -> nodes */
