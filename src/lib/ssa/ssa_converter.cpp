@@ -314,6 +314,8 @@ void rename_variables(graph::BlockFlowGraph& graph, DominatorTree& dom){
             stack[a].pop();
         }
     };
+
+    rename(dom.get_entry());
 }
 
 void RenameVisitor::visit(ir::Temp &node) { if(node.name() == original_) node.change_name(replacement_); };
