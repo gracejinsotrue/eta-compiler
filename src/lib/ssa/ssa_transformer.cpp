@@ -7,6 +7,8 @@
 
 namespace eta::ssa{
 
+SSATransformer::SSATransformer(graph::BlockFlowGraph& g) : graph_(&g) {};
+
 std::unordered_map<std::string, NodeSet> SSATransformer::compute_defsites(graph::BlockFlowGraph& g){
     std::unordered_map<std::string, NodeSet> result;
     for(auto& node_ptr : g.nodes()){
@@ -154,20 +156,37 @@ void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
     }
 
     // 2. Split them
+    // u->v becomes u -> z -> v
     for (auto& [u, v] : critical_edges) {
-        std::string new_label = "split" + std::to_string(i);
-        auto new_block = std::make_unique<BasicBlock>();
-        new_block->label = new_label;
+        std::string v_label = graph.get_block(*v)->label;
+        std::string z_label = "split" + std::to_string(i);
+        auto z_block = std::make_unique<BasicBlock>();
+        z_block->label = z_label;
         
         // The new block just jumps to the original destination
-        new_block->stmts.push_back(ir::Jump::make((ir::Name::make(graph.get_block(*v)->label))));
+        // split: z->v
+        z_block->stmts.push_back(std::make_unique<ir::Label>(z_label));
+        z_block->stmts.push_back(ir::Jump::make((ir::Name::make(v_label))));
 
-        Node* z = graph.new_node(std::move(new_block));
+        Node* z = graph.new_node(std::move(z_block));
 
-        // Re-route the graph edges
         graph.remove_edge(*u, *v);
         graph.add_edge(*u, *z);
         graph.add_edge(*z, *v);
+
+        // Change cjump labels.
+        // at u: cjump(e, t, f) becomes cjump(e, split, f) or cjump(e, t, split).
+        if(auto* term = graph.get_block(*u)->get_terminator()){
+            if(auto cjump = term->get_cjump()){
+                if(cjump->label_t() == v_label){
+                    cjump->change_label_t(z_label);
+                } else if (cjump->label_f().has_value() && cjump->label_f().value() == v_label){
+                    cjump->change_label_f(z_label);
+                }
+            } else if (auto* jump = term->get_jump()){
+                jump->set_dest(ir::Name::make(z_label));
+            }
+        }
     }
 }
 
