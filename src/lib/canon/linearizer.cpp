@@ -216,6 +216,7 @@ namespace eta::canon {
 
 
     //Not used:
+    void Linearizer::visit(Phi &node) { throw std::runtime_error("Lowering Phi unimplemented"); }
     void Linearizer::visit(Return &node) { throw std::runtime_error("Lowering Return unimplemented"); };
     void Linearizer::visit(SCall &node) { throw std::runtime_error("Lowering SCall unimplemented"); };
     void Linearizer::visit(Data &node) { throw std::runtime_error("Lowering Data unimplemented"); };

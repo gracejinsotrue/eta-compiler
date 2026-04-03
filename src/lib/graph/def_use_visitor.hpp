@@ -24,6 +24,7 @@ public:
     void visit(ir::Move &node) override;
     void visit(ir::CJump &node) override;
     void visit(ir::Return2 &node) override;
+    void visit(ir::Phi &node) override {}; //TODO
 
     //shouldn't be used
     void visit(ir::Const &node) override {};
@@ -34,6 +35,7 @@ public:
     void visit(ir::Label &node) override {};
     void visit(ir::Return &node) override {};
     void visit(ir::SSeq &node) override {};
+
     void visit(ir::ExpStmt &node) override {};
     void visit(ir::FuncDecl &node) override {}
     void visit(ir::Data &node) override {}

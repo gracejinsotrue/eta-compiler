@@ -52,6 +52,7 @@ public:
     void visit(Return &node) override;
     void visit(Return2 &node) override;
     void visit(SSeq &node) override;
+    void visit(Phi &node) override;
     void visit(SCall &node) override;
     void visit(FuncDecl &node) override;
     void visit(Data &node) override;

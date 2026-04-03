@@ -19,6 +19,7 @@ class Return;
 class Return2;
 class SSeq;
 class SCall;
+class Phi;
 class FuncDecl;
 class Data;
 class CompUnit;
@@ -44,6 +45,7 @@ public:
   virtual void visit(Return2 &node) = 0;
   virtual void visit(SSeq &node) = 0;
   virtual void visit(SCall &node) = 0;
+  virtual void visit(Phi &node) = 0;
   virtual void visit(FuncDecl &node) = 0;
   virtual void visit(Data &node) = 0;
   virtual void visit(CompUnit &node) = 0;

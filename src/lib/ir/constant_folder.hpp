@@ -41,6 +41,7 @@ public:
   void visit(Return2 &node) override; // no op
   void visit(SSeq &node) override;
   void visit(SCall &node) override;
+  void visit(Phi &node) override {};
 
   // top level nodes
   void visit(FuncDecl &node) override;

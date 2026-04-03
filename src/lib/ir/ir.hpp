@@ -437,7 +437,7 @@ public:
   Phi* get_phi() { return this; }
   std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR();
-}
+};
 
 // Top Level Nodes
 
