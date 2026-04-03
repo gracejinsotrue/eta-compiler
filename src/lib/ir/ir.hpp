@@ -65,10 +65,14 @@ class Expr : public Node {};
 // Base class for all IR statements (nodes executed for side effects).
 class Stmt : public Node {
 public:
-  virtual bool is_terminator() { return false; }
+  virtual bool is_terminator() const { return false; }
+  virtual bool is_phi() const { return false; }
+  virtual bool is_label() const { return false; }
   virtual Jump* get_jump() { return nullptr; }
   virtual CJump* get_cjump() { return nullptr; }
   virtual Return2* get_return() { return nullptr; }
+  virtual Label* get_label() { return nullptr; }
+  virtual Phi* get_phi() { return nullptr; }
 };
 
 // Expressions
@@ -311,6 +315,8 @@ private:
 public:
   Label(std::string name) : name_(name) {};
   std::string name() { return name_; }
+  bool is_label() const { return true; }
+  Label* get_label() { return this; }
   std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
@@ -334,7 +340,7 @@ public:
   void change_label_t(std::string new_label) { label_t_ = new_label; }
   void change_label_f(std::string new_label) { label_f_.emplace(new_label); }
 
-  bool is_terminator() override { return true; }
+  bool is_terminator() const override { return true; }
   CJump* get_cjump() override { return this; }
   std::string to_string(size_t depth = 0) override;
   static std::unique_ptr<CJump> make(decltype(test_) test, std::string label_t,
@@ -355,7 +361,7 @@ public:
   Expr &label_dest() { return *label_dest_; }
   std::unique_ptr<Expr> &label_dest_ptr() { return label_dest_; }
   void set_dest(std::unique_ptr<Expr> dest) { label_dest_ = std::move(dest); }
-  bool is_terminator() override { return true; }
+  bool is_terminator() const override { return true; }
   Jump* get_jump() override { return this; }
   std::string to_string(size_t depth = 0) override;
   static std::unique_ptr<Jump> make(decltype(label_dest_) label_dest) {
@@ -379,7 +385,7 @@ public:
   Return2(std::vector<std::unique_ptr<Expr>> exprs) : exprs_(std::move(exprs)) {};
   std::string to_string(size_t depth = 0) override;
   std::vector<std::unique_ptr<Expr>>& exprs() { return exprs_; };
-  bool is_terminator() override { return true; };
+  bool is_terminator() const override { return true; };
   Return2* get_return() override { return this; }
   WITH_ACCEPT_IR()
 };
@@ -420,6 +426,18 @@ public:
   }
   WITH_ACCEPT_IR()
 };
+
+
+class Phi : public Stmt {
+public:
+  std::string dest_;
+  std::vector<std::string> vars_;
+  Phi(std::string d, std::vector<std::string> v) : dest_(d), vars_(std::move(v)) {}
+  bool is_phi() const {return true;}
+  Phi* get_phi() { return this; }
+  std::string to_string(size_t depth = 0) override;
+  WITH_ACCEPT_IR();
+}
 
 // Top Level Nodes
 
