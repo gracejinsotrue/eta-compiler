@@ -4,8 +4,9 @@
 #include <sstream>
 #include <cassert>
 
-#ifndef NDEBUG //if no-debug is not defined => debug is on.
-  #define BLOCK_CHECK(b) (b)->check()
+#define _unused(x) ((void)(x))
+#ifndef NDEBUG
+  #define BLOCK_CHECK(b) (b)->check()                        
 #else
   #define BLOCK_CHECK(b) ((void)0)
 #endif
@@ -14,17 +15,17 @@ namespace eta::canon {
 using namespace eta::ir;
 
 void BasicBlock::check() {
-    std::cout << "::: Checking Block Invariant :::" << std::endl;
     assert(!label.empty() && "Invariant: Block label string cannot be empty.");
     assert(!stmts.empty() && "Invariant: Block must contain at least a label and a terminator.");
 
     auto it = stmts.begin();
 
     auto* first = it->get();
-    auto* leading_label = dynamic_cast<eta::ir::Label*>(first);
+    auto* leading_label = first->get_label();
     assert(leading_label && "Invariant: Block must start with a Label statement.");
     assert(leading_label->name() == label && "Invariant: Leading Label IR must match Block's label member.");
-    
+    _unused(leading_label); // this prevents release build yelling about unused variable.
+
     it++;
 
     // consume all phi statements (0 or more)
@@ -132,6 +133,7 @@ BlockList build_blocks(StmList stmts){
 
   for(auto& b : blocks){
     BLOCK_CHECK(b);
+    _unused(b);
   }
 
   return blocks;
