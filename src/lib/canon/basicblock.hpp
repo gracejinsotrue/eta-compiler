@@ -10,28 +10,6 @@
 
 namespace eta::canon {
 
-/* Represents phi function inside basic blocks 
- * "dest <- phi(x1, x2, ..., xk)"
- * Used for re-naming variables during SSA conversion.
-*/
-struct PhiNode {
-    std::string dest;
-    std::vector<std::string> variables;
-    
-    PhiNode(std::string d, std::vector<std::string> v) 
-        : dest(std::move(d)), variables(std::move(v)) {}
-
-    std::string to_string(){
-        std::ostringstream oss;
-        oss << dest << " <- " << "𝛟(";
-        for(std::string var : variables){
-            oss << " " << var;
-        }
-        oss << ")";
-        return oss.str();
-    }
-};
-
 /** 
  * Invariants after `build_blocks`:
  *  - `label` is always non-empty.
@@ -45,8 +23,7 @@ class BasicBlock {
 public:
     std::string label;
     std::list<std::unique_ptr<ir::Stmt>> stmts;
-    std::list<PhiNode> phi_nodes;
-
+    
     std::string to_string();
     bool has_terminator() const {
         return !stmts.empty() && stmts.back()->is_terminator();
