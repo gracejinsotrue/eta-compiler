@@ -156,4 +156,8 @@ std::string ExpStmt::to_string(size_t depth) {
            expr_->to_string(depth + 1) + "\n" + 
            std::string(depth * 2, ' ') + ")";
 }
+
+std::string Phi::to_string(size_t depth){
+  return ADD_DEPTH(std::format("({} ← 𝜙({}))", dest_, join(vars_, ", ")));
+}
 } // namespace eta::ir

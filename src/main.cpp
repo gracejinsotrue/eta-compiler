@@ -160,12 +160,12 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
         auto blocks = eta::canon::build_blocks(std::move(lst));
 
         eta::graph::BlockFlowGraph graph(std::move(blocks));
-        // eta::ssa::SSATransformer ssa(graph);
-        // ssa.print_graph(start_out);
-        // ssa.transform();
-        // ssa.print_dom(dom_out);
-        // ssa.print_frontier(frontier_out);
-        // ssa.print_graph(phi_out);
+        eta::ssa::SSATransformer ssa(graph);
+        ssa.print_graph(start_out);
+        ssa.transform();
+        ssa.print_dom(dom_out);
+        ssa.print_frontier(frontier_out);
+        ssa.print_graph(phi_out);
         // ssa.un_phi();
         // ssa.print_graph(unphi_out);
 

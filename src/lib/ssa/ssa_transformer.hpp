@@ -6,7 +6,7 @@
 #include <fstream>
 
 namespace eta::ssa{
-using BlockList = std::vector<std::unique_ptr<BasicBlock>>;
+using BlockList = std::list<std::unique_ptr<BasicBlock>>;
 
 class SSATransformer {
 private:

@@ -5,7 +5,14 @@
 #include <unordered_set>
 #include <functional>
 
+#ifndef NDEBUG
+#define BLOCK_CHECK(b) (b)->check();                                           
+#else
+  #define BLOCK_CHECK(b) ((void)0)
+#endif
+
 namespace eta::ssa{
+using StmList = std::list<std::unique_ptr<ir::Stmt>>;
 
 SSATransformer::SSATransformer(graph::BlockFlowGraph& g) : graph_(&g) {};
 
@@ -14,7 +21,6 @@ std::unordered_map<std::string, NodeSet> SSATransformer::compute_defsites(graph:
     std::unordered_map<std::string, NodeSet> result;
     for(auto& node_ptr : g.nodes()){
         Node* n = node_ptr.get();
-
         for(const std::string& var : g.def(*n)){
             result[var].insert(n);
         }
@@ -40,8 +46,11 @@ void SSATransformer::insert_phi_functions(graph::BlockFlowGraph& graph, Dominato
                     //insert a <- phi(a,a,...,a,a) at the top of block Y.
                     //where there are as many a as Y's predecessors.
                     auto block = graph.get_block(*y);
-                    std::vector<std::string> vars{y->pred().size(), var};
-                    block->phi_nodes.emplace_back(canon::PhiNode(var, std::move(vars)));
+                    std::vector<std::string> vars(y->pred().size(), var);
+                    auto it = std::next(block->stmts.begin());
+                    block->stmts.insert(it, std::make_unique<ir::Phi>(var, std::move(vars)));
+
+                    BLOCK_CHECK(block);
 
                     A_phi[var].insert(y);
 
@@ -54,14 +63,29 @@ void SSATransformer::insert_phi_functions(graph::BlockFlowGraph& graph, Dominato
     }
 }
 
+static std::unordered_set<std::string> get_all_variables(graph::BlockFlowGraph& graph){
+    std::unordered_set<std::string> all_vars;
+    for(auto& node : graph.nodes()){
+        BasicBlock* block = graph.get_block(*node.get());
+        StmList& stms = block->stmts;
+        for(auto& stm : stms){
+            graph::DefUseVisitor collector;
+            auto [def, use] = collector.get_def_use(*stm);
+            all_vars.merge(std::move(def));
+            all_vars.merge(std::move(use));
+        }
+    }
+    return all_vars;
+}
+
 
 //See Algorithm 19.7 in Appel.
 void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTree& dom){
-    std::unordered_map<std::string, NodeSet> defsites = compute_defsites(graph); //contains all variables
+    std::unordered_set<std::string> all_variables = get_all_variables(graph); //contains all variables
     std::unordered_map<std::string, int> count;
     std::unordered_map<std::string, std::stack<int>> stack;
 
-    for(auto& [var, _] : defsites){
+    for(auto& var : all_variables){
         stack[var].push(0);
     }
 
@@ -71,14 +95,14 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
         std::vector<std::string> local_defs;
 
         //additional for loop because we keep phi nodes in a separate vector in basic block.
-        for(auto& phi : graph.get_block(*n)->phi_nodes){
-            std::string a = phi.dest;
-            local_defs.push_back(a);
-            count[a]++;
-            int i = count[a];
-            stack[a].push(i);
-            phi.dest = a + "_" + std::to_string(i);
-        }
+        // for(auto& phi : graph.get_block(*n)->phi_nodes){
+        //     std::string a = phi.dest;
+        //     local_defs.push_back(a);
+        //     count[a]++;
+        //     int i = count[a];
+        //     stack[a].push(i);
+        //     phi.dest = a + "_" + std::to_string(i);
+        // }
 
         //for each statement that is not phi function in node n:
         for(auto& stmt : graph.get_block(*n)->stmts){
@@ -87,14 +111,16 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
             ssa::RenameVisitor renamer;
             auto [def, use] = collector.get_def_use(*stmt_ptr);
 
-            for(std::string x : use){
-                if(stack.count(x) > 0 && !stack[x].empty()){
-                    int i = stack[x].top();
-                    renamer.rename(x, x + "_" + std::to_string(i), *stmt_ptr, false);
+            if(!stmt_ptr->is_phi()){
+                for(std::string x : use){
+                    if(stack.count(x) > 0 && !stack[x].empty()){
+                        int i = stack[x].top();
+                        renamer.rename(x, x + "_" + std::to_string(i), *stmt_ptr, false);
+                    }
                 }
             }
 
-            for(std::string a : def){
+            for(std::string a : def){ //note that phi defines, but not uses, technically.
                 local_defs.push_back(a);
 
                 count[a]++;
@@ -190,7 +216,7 @@ void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
                 jump->set_dest(ir::Name::make(z_label));
             }
         } else {
-            // probably not required for post-block SSA.
+            // probably not required for pre-block SSA.
             // The block had NO terminator at all (pure fall-through).
             // We must append an explicit JUMP to the split block.
             graph.get_block(*u)->stmts.push_back(
