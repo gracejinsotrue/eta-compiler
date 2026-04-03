@@ -4,7 +4,7 @@
 namespace eta::graph {
 using eta::graph::Node;
 using eta::canon::BasicBlock;
-using BlockList = std::vector<std::unique_ptr<BasicBlock>>;
+using BlockList = std::list<std::unique_ptr<BasicBlock>>;
 
 Node* BlockFlowGraph::new_node(std::unique_ptr<BasicBlock> block){
     auto node_ptr = newNode();

@@ -9,11 +9,12 @@
 #include <exception>
 #include <unordered_map>
 #include <unordered_set>
+#include <list>
 
 namespace eta::graph{
 using eta::graph::Node;
 using eta::canon::BasicBlock;
-using BlockList = std::vector<std::unique_ptr<BasicBlock>>;
+using BlockList = std::list<std::unique_ptr<BasicBlock>>;
 
 /**
  * `BlockFlowGraph` is a control flow graph where each node is a Basic Block.
