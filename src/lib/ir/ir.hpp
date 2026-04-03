@@ -459,7 +459,7 @@ class Phi : public Stmt {
 public:
   std::string dest_;
   std::vector<std::unique_ptr<Expr>> vars_;
-  Phi(std::string d, std::vector<std::string> v) : dest_(d), vars_(std::move(v)) {}
+  Phi(std::string d, std::vector<std::unique_ptr<Expr>> v) : dest_(d), vars_(std::move(v)) {}
   bool is_phi() const {return true;}
   Phi* get_phi() { return this; }
   void set_oper(std::unique_ptr<Expr> val, size_t idx) { vars_[idx] = std::move(val); }
