@@ -2,24 +2,69 @@
 #include "backend-utils/fresh_gen.hpp"
 #include "ir/ir.hpp"
 #include <sstream>
-#include <ranges>
+#include <cassert>
+
+#ifndef NDEBUG //if no-debug is not defined => debug is on.
+  #define BLOCK_CHECK(b) (b)->check()
+#else
+  #define BLOCK_CHECK(b) ((void)0)
+#endif
 
 namespace eta::canon {
 using namespace eta::ir;
-using BlockList = std::vector<std::unique_ptr<BasicBlock>>;
-using StmList = std::vector<std::unique_ptr<ir::Stmt>>;
+
+void BasicBlock::check() {
+    std::cout << "::: Checking Block Invariant :::" << std::endl;
+    assert(!label.empty() && "Invariant: Block label string cannot be empty.");
+    assert(!stmts.empty() && "Invariant: Block must contain at least a label and a terminator.");
+
+    auto it = stmts.begin();
+
+    auto* first = it->get();
+    auto* leading_label = dynamic_cast<eta::ir::Label*>(first);
+    assert(leading_label && "Invariant: Block must start with a Label statement.");
+    assert(leading_label->name() == label && "Invariant: Leading Label IR must match Block's label member.");
+    
+    it++;
+
+    // consume all phi statements (0 or more)
+    while (it != stmts.end() && it->get()->is_phi()) {
+        it++;
+    }
+
+    // consume all "normal" statements (0 or more)
+    // normal = Not a Label, Not a Phi, and Not a Terminator.
+    while (it != stmts.end()) {
+        auto* s = it->get();
+        
+        if (s->is_terminator()) {
+            break;
+        }
+
+        assert(s->get_label() == nullptr && 
+               "Invariant: Internal Label found. Labels must only appear at the start.");
+        assert(!s->is_phi() && 
+               "Invariant: Phi found after normal statements. Phis must precede all normal code.");
+        it++;
+    }
+
+    // the final statement must be the Terminator
+    assert(it != stmts.end() && "Invariant: Block is missing a terminator.");
+    assert(it->get()->is_terminator() && "Invariant: Expected a terminator at the end of the block.");
+    
+    // Ensure there is NOTHING after the terminator
+    it++;
+    assert(it == stmts.end() && "Invariant: Statements found after the terminator.");
+}
+
 
 std::string BasicBlock::to_string(){
   std::ostringstream out;
-  out << stmts.at(0)->to_string() << "\n";
-  for(auto& phi : phi_nodes){
-    out << phi.to_string() << "\n";
-  }
-  for (auto& stmt : std::views::drop(stmts, 1)) {
+  for (auto& stmt : stmts) {
     out << stmt->to_string() << "\n";
   }
   return out.str();
-}
+};
 
 
 BlockList build_blocks(StmList stmts){
@@ -83,6 +128,10 @@ BlockList build_blocks(StmList stmts){
       current->stmts.push_back(std::make_unique<Return2>());
     }
     close_current_block();
+  }
+
+  for(auto& b : blocks){
+    BLOCK_CHECK(b);
   }
 
   return blocks;

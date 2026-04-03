@@ -5,6 +5,7 @@
 #include <vector>
 #include <memory>
 #include <variant>
+#include <list>
 #include "ir/ir.hpp"
 
 namespace eta::canon {
@@ -37,13 +38,14 @@ struct PhiNode {
  *  - `stmts` begins with `(LABEL label)`.
  *  - `stmts` ends in a control-transfer statement (CJUMP/JUMP/RETURN),
  *    except after post-canonicalization where redundant JUMPs can be removed.
+ *  - Any phi statements come between label and other statements:
+ *    [Label, Phi, Others, Terminator]
  */
 class BasicBlock {
 public:
     std::string label;
-    std::vector<std::unique_ptr<ir::Stmt>> stmts;
-
-    std::vector<PhiNode> phi_nodes;
+    std::list<std::unique_ptr<ir::Stmt>> stmts;
+    std::list<PhiNode> phi_nodes;
 
     std::string to_string();
     bool has_terminator() const {
@@ -56,10 +58,14 @@ public:
         }
         return nullptr;
     }
+
+    /* Check basic block invariant */
+    void check();
 };
 
-using BlockList = std::vector<std::unique_ptr<BasicBlock>>;
-using StmList = std::vector<std::unique_ptr<ir::Stmt>>;
+
+using BlockList = std::list<std::unique_ptr<BasicBlock>>;
+using StmList = std::list<std::unique_ptr<ir::Stmt>>;
 
 /**
  * Convert a list of statements into a list of basic blocks.
