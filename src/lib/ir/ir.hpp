@@ -61,7 +61,13 @@ public:
 };
 
 // Base class for all IR expressions (nodes that produce a value).
-class Expr : public Node {};
+class Expr : public Node {
+public:
+  virtual bool is_const() const {return false;}
+  virtual bool is_temp() const {return false; }
+  virtual Const* get_const() { return nullptr; }
+  virtual Temp* get_temp() {return nullptr;}
+};
 
 // Base class for all IR statements (nodes executed for side effects).
 class Stmt : public Node {
@@ -69,11 +75,13 @@ public:
   virtual bool is_terminator() const { return false; }
   virtual bool is_phi() const { return false; }
   virtual bool is_label() const { return false; }
+  virtual bool is_move() const {return false;}
   virtual Jump* get_jump() { return nullptr; }
   virtual CJump* get_cjump() { return nullptr; }
   virtual Return2* get_return() { return nullptr; }
   virtual Label* get_label() { return nullptr; }
   virtual Phi* get_phi() { return nullptr; }
+  virtual Move* get_move() { return nullptr; }
 };
 
 // Expressions
@@ -87,6 +95,8 @@ public:
   Const(uint64_t value) : value_(value) {};
   uint64_t value() { return value_; }
   std::string to_string(size_t depth = 0) override;
+  bool is_const() const override {return true;}
+  Const* get_const() override { return this;}
   static std::unique_ptr<Const> make(uint64_t value) {
     return std::make_unique<Const>(value);
   }
@@ -102,6 +112,8 @@ public:
   Temp(std::string name) : name_(name) {};
   std::string &name() { return name_; }
   void change_name(std::string to) { name_ = to; }
+  bool is_temp() const override {return true; }
+  Temp* get_temp() override { return this; }
   std::string to_string(size_t depth = 0) override;
   static std::unique_ptr<Temp> make(std::string name) {
     return std::make_unique<Temp>(name);
@@ -120,6 +132,7 @@ public:
   // expr ptr returns reference so folding can swap the node out if needed
   std::unique_ptr<Expr> &expr_ptr() { return expr_; }
   std::string to_string(size_t depth = 0) override;
+  void change_address(std::unique_ptr<Expr> e) { expr_ = std::move(e); }
   static std::unique_ptr<Mem> make(decltype(expr_) expr) {
     return std::make_unique<Mem>(std::move(expr));
   }
@@ -231,6 +244,10 @@ public:
 
   std::unique_ptr<Expr> &left_ptr() { return left_; }
   std::unique_ptr<Expr> &right_ptr() { return right_; }
+
+  void set_left(std::unique_ptr<Expr> l){ left_ = std::move(l); }
+  void set_right(std::unique_ptr<Expr> r){ right_ = std::move(r); }
+
   std::string to_string(size_t depth) override;
   static std::unique_ptr<BinOp> make(OpType op_type, decltype(left_) left,
                                      decltype(right_) right) {
@@ -300,6 +317,10 @@ public:
   std::unique_ptr<Expr> &dest_ptr() { return dest_; }
   std::unique_ptr<Expr> &source_ptr() { return source_; }
 
+  bool is_move() const override { return true; }
+  Move* get_move() override { return this; }
+  void change_source(std::unique_ptr<Expr> src) { source_ = std::move(src); }
+
   std::string to_string(size_t depth = 0) override;
   static std::unique_ptr<Move> make(decltype(dest_) dest,
                                     decltype(source_) source) {
@@ -338,6 +359,7 @@ public:
   std::unique_ptr<Expr> &test_ptr() { return test_; } // okay so we need reference to this information
   std::string label_t() { return label_t_; }
   std::optional<std::string> &label_f() { return label_f_; }
+  void change_test(std::unique_ptr<Expr> e) { test_ = std::move(e); }
   void change_label_t(std::string new_label) { label_t_ = new_label; }
   void change_label_f(std::string new_label) { label_f_.emplace(new_label); }
 
@@ -388,6 +410,7 @@ public:
   std::vector<std::unique_ptr<Expr>>& exprs() { return exprs_; };
   bool is_terminator() const override { return true; };
   Return2* get_return() override { return this; }
+  void set_value(std::unique_ptr<Expr> e, size_t i) {exprs_[i] = std::move(e); }
   WITH_ACCEPT_IR()
 };
 
@@ -435,10 +458,11 @@ public:
 class Phi : public Stmt {
 public:
   std::string dest_;
-  std::vector<std::string> vars_;
+  std::vector<std::unique_ptr<Expr>> vars_;
   Phi(std::string d, std::vector<std::string> v) : dest_(d), vars_(std::move(v)) {}
   bool is_phi() const {return true;}
   Phi* get_phi() { return this; }
+  void set_oper(std::unique_ptr<Expr> val, size_t idx) { vars_[idx] = std::move(val); }
   std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR();
 };
