@@ -94,16 +94,6 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
         //save a copy of defs in this block for the last for loop.
         std::vector<std::string> local_defs;
 
-        //additional for loop because we keep phi nodes in a separate vector in basic block.
-        // for(auto& phi : graph.get_block(*n)->phi_nodes){
-        //     std::string a = phi.dest;
-        //     local_defs.push_back(a);
-        //     count[a]++;
-        //     int i = count[a];
-        //     stack[a].push(i);
-        //     phi.dest = a + "_" + std::to_string(i);
-        // }
-
         //for each statement that is not phi function in node n:
         for(auto& stmt : graph.get_block(*n)->stmts){
             ir::Stmt* stmt_ptr = stmt.get();
@@ -144,11 +134,14 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
             assert(j < preds.size() && "CFG structural error: n is not a predecessor of Y");
 
             auto block_Y = graph.get_block(*Y);
-            for(auto& phi : block_Y->phi_nodes){
-                std::string a = phi.variables[j];
+            for(auto& stmt : block_Y->stmts){
+                if(stmt->is_label()) continue;
+                if(!stmt->is_phi()) break;
+                ir::Phi* phi = stmt->get_phi();
+                std::string a = phi->vars_[j];
                 if (stack.count(a) > 0 && !stack[a].empty()) {
                     int i = stack[a].top();
-                    phi.variables.at(j) = a + "_" + std::to_string(i);
+                    phi->vars_.at(j) = a + "_" + std::to_string(i);
                     //important: note that this implies phi.variables[j] associates with preds[j].
                     //important for unphi-ing after ssa.
                 }
@@ -232,28 +225,46 @@ void SSATransformer::transform(){
     dom_ = DominatorTree(*graph_);
     insert_phi_functions(*graph_, dom_);
     rename_variables(*graph_, dom_);
+    //TODO: how should phi node contribute to def/use?
     graph_->update_def_use(); //update cuz names changed.
 }
 
-//For each node, insert a specific move statement to its predecessors.
 void SSATransformer::un_phi(){
+    // for each node, and for each phi in it,
+    // insert move instruction to its predecessor based on index.
+    // Then, delete phi from block in the end.
     for(auto& node : graph_->nodes()){
-        auto& phi_nodes = graph_->get_block(*node)->phi_nodes;
-        auto& preds = node->pred();
-        for(canon::PhiNode& phi : phi_nodes){
+        BasicBlock* block = graph_->get_block(*node);
+        BLOCK_CHECK(block);
+        for(auto& stm : block->stmts){
+            if(!stm->is_phi()) continue;
+            ir::Phi* phi = stm->get_phi();
+            auto& preds = node->pred();
             for(size_t i = 0; i < preds.size(); i++){
-                //insert move(dest <- operand[i])
-                BasicBlock* pblock = graph_->get_block(*preds[i]);
-                auto ir_move = ir::Move::make(ir::Temp::make(phi.dest), ir::Temp::make(phi.variables[i]));
-                if(pblock->has_terminator()){ //insert at before jumping
-                    auto it = std::prev(pblock->stmts.end());
-                    pblock->stmts.insert(it, std::move(ir_move));
-                } else { //insert at the end
-                    pblock->stmts.push_back(std::move(ir_move));
+                BasicBlock* pred_block = graph_->get_block(*preds[i]);
+                auto ir_move = ir::Move::make(ir::Temp::make(phi->dest_), ir::Temp::make(phi->vars_[i]));
+                if(pred_block->has_terminator()){
+                    auto it = std::prev(pred_block->stmts.end());
+                    pred_block->stmts.insert(it, std::move(ir_move));
+                } else {
+                    pred_block->stmts.push_back(std::move(ir_move));
                 }
             }
         }
     }
+
+    for(auto& node : graph_->nodes()){
+        BasicBlock* block = graph_->get_block(*node);
+        auto it = block->stmts.begin();
+        while (it != block->stmts.end()) {
+            if ((*it)->is_phi()) {
+                it = block->stmts.erase(it); 
+            } else {
+                ++it;
+            }
+        }
+    }
+
     graph_->update_def_use();
 }
 

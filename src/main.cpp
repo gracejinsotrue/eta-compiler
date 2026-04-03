@@ -161,12 +161,12 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
 
         eta::graph::BlockFlowGraph graph(std::move(blocks));
         eta::ssa::SSATransformer ssa(graph);
-        ssa.print_graph(start_out);
+        // ssa.print_graph(start_out);
         ssa.transform();
-        ssa.print_dom(dom_out);
-        ssa.print_frontier(frontier_out);
-        ssa.print_graph(phi_out);
-        // ssa.un_phi();
+        // ssa.print_dom(dom_out);
+        // ssa.print_frontier(frontier_out);
+        // ssa.print_graph(phi_out);
+        ssa.un_phi();
         // ssa.print_graph(unphi_out);
 
         decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(graph.return_blocks()));
@@ -243,6 +243,9 @@ std::ofstream create_ofstream(const std::filesystem::path& base, const std::file
  */
 int main(int argc, char **argv) {
 
+  // run_java_interpreter(ETA_JAVA_INTERPRETER, "./temp/out/gcd.ir");
+  // return 0;
+  
   // CLI11 requires long options to use --; rewrite -sourcepath to
   // --sourcepath so spec's single-dash form works
   for (int i = 1; i < argc; ++i) {
