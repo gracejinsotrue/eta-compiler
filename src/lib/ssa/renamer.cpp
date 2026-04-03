@@ -50,4 +50,9 @@ void RenameVisitor::visit(ir::SCall& node){
     }
 }
 
+//Change dest if renaming def. Don't change the operands, as they are manually set and have special meaning.
+void RenameVisitor::visit(ir::Phi& node){
+    if(rename_defs_ && original_ == node.dest_) node.dest_ = replacement_;
+}
+
 }

@@ -52,6 +52,13 @@ void DefUseVisitor::visit(ir::SCall& node){
     }
 }
 
+void DefUseVisitor::visit(ir::Phi& node){
+    defs_.insert(node.dest_);
+    for(std::string var : node.vars_){
+        uses_.insert(var);
+    }
+}
+
 std::pair<std::unordered_set<std::string>, std::unordered_set<std::string>> DefUseVisitor::get_def_use(ir::Stmt& node){
     node.accept(*this);
     return {std::move(defs_), std::move(uses_)};
