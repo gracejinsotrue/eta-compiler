@@ -56,8 +56,10 @@ void DefUseVisitor::visit(ir::SCall& node){
 
 void DefUseVisitor::visit(ir::Phi& node){
     defs_.insert(node.dest_);
-    for(std::string var : node.vars_){
-        uses_.insert(var);
+    for(auto& var : node.vars_){
+        if(auto* tmp = var->get_temp()){
+            uses_.insert(tmp->name());
+        }
     }
 }
 
