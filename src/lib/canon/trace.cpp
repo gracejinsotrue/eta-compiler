@@ -1,8 +1,9 @@
 #include "trace.hpp"
+#include <list>
 
 namespace eta::canon {
 
-using BlockList = std::vector<std::unique_ptr<BasicBlock>>;
+using BlockList = std::list<std::unique_ptr<BasicBlock>>;
 
 std::optional<std::string> TraceScheduler::jump_target_label(Jump &jump) {
   // In our lowered IR, jump destinations should be symbolic labels (NAME).
@@ -13,134 +14,126 @@ std::optional<std::string> TraceScheduler::jump_target_label(Jump &jump) {
   return std::nullopt;
 }
 
-BlockList TraceScheduler::trace(BlockList blocks){
-  if (blocks.empty()) {
-    return {};
-  }
+BlockList TraceScheduler::trace(BlockList blocks) {
+    if (blocks.empty()) return {};
 
-  // Build a quick index for label -> block lookups when following CFG edges.
-  std::unordered_map<std::string, size_t> label_to_index;
-  label_to_index.reserve(blocks.size());
-  for (size_t i = 0; i < blocks.size(); ++i) {
-    label_to_index.emplace(blocks[i]->label, i);
-  }
+    BlockList ordered;
+    // Map of Label -> Iterator in the 'blocks' list
+    std::unordered_map<std::string, BlockList::iterator> label_to_it;
 
-  std::vector<bool> placed(blocks.size(), false);
-  BlockList ordered;
-  ordered.reserve(blocks.size());
+    // 1. Initialize the map with all available blocks
+    for (auto it = blocks.begin(); it != blocks.end(); ++it) {
+        label_to_it[(*it)->label] = it;
+    }
 
-  auto next_successor = [&](size_t idx) -> std::optional<size_t> {
-    auto &terminator = *blocks[idx]->stmts.back();
+    // 2. Greedy Trace Construction
+    while (!blocks.empty()) {
+        // Start a new trace with the first available block in the original list
+        auto current_it = blocks.begin();
+        std::string current_label = (*current_it)->label;
+        
+        // Move to ordered list and remove from lookup map
+        ordered.splice(ordered.end(), blocks, current_it);
+        label_to_it.erase(current_label);
 
-    // Trace preference:
-    //  1) false edge of CJUMP
-    //  2) true edge of CJUMP
-    //  3) target of JUMP
-    //  4) lexical successor
-    if (auto *cjump = terminator.get_cjump()) {
-      auto false_label = cjump->label_f();
-      if (false_label.has_value()) {
-        auto it = label_to_index.find(false_label.value());
-        if (it != label_to_index.end() && !placed[it->second]) {
-          return it->second;
+        // Follow the trace
+        while (true) {
+            BasicBlock* last_placed = ordered.back().get();
+            auto& terminator = *last_placed->stmts.back();
+            std::optional<std::string> next_target = std::nullopt;
+
+            // Determine preference (CJUMP False -> CJUMP True -> JUMP)
+            if (auto* cjump = terminator.get_cjump()) {
+                if (auto f = cjump->label_f(); f && label_to_it.count(*f)) {
+                    next_target = *f;
+                } else if (label_to_it.count(cjump->label_t())) {
+                    next_target = cjump->label_t();
+                }
+            } else if (auto* jump = terminator.get_jump()) {
+                if (auto t = jump_target_label(*jump); t && label_to_it.count(*t)) {
+                    next_target = *t;
+                }
+            }
+
+            // Fall-through (Lexical Successor) logic: 
+            // In a std::list, if the next block in 'blocks' is the original 
+            // successor, it's already at blocks.begin().
+            if (!next_target && !blocks.empty()) {
+                // You can optionally check if the new blocks.begin() was the 
+                // original lexical successor, but greedily taking blocks.begin() 
+                // is often the intended behavior for "unconditional" fall-through.
+                break; // Or: continue with next_target = blocks.begin()->label
+            }
+
+            if (next_target) {
+                auto it = label_to_it[*next_target];
+                ordered.splice(ordered.end(), blocks, it);
+                label_to_it.erase(*next_target);
+            } else {
+                break; // End of this trace
+            }
         }
-      }
-
-      auto it = label_to_index.find(cjump->label_t());
-      if (it != label_to_index.end() && !placed[it->second]) {
-        return it->second;
-      }
-    } else if (auto *jump = terminator.get_jump()) {
-      auto target = jump_target_label(*jump);
-      if (target.has_value()) {
-        auto it = label_to_index.find(target.value());
-        if (it != label_to_index.end() && !placed[it->second]) {
-          return it->second;
-        }
-      }
     }
 
-    if (idx + 1 < blocks.size() && !placed[idx + 1]) {
-      return idx + 1;
-    }
-
-    return std::nullopt;
-  };
-
-  // Build traces greedily from each unplaced block.
-  for (size_t start = 0; start < blocks.size(); ++start) {
-    if (placed[start]) {
-      continue;
-    }
-
-    size_t current = start;
-    while (!placed[current]) {
-      auto successor = next_successor(current);
-      placed[current] = true;
-      ordered.push_back(std::move(blocks[current]));
-
-      if (!successor.has_value() || placed[successor.value()]) {
-        break;
-      }
-      current = successor.value();
-    }
-  }
-
-  return ordered;
+    return ordered;
 }
 
-void TraceScheduler::repair_jumps(BlockList& blocks){
-  for (size_t i = 0; i < blocks.size(); ++i) {
-    if (blocks[i]->stmts.empty()) {
-      continue;
+void TraceScheduler::repair_jumps(BlockList& blocks) {
+    for (auto it = blocks.begin(); it != blocks.end(); ++it) {
+        auto& current_block = *it;
+        if (current_block->stmts.empty()) {
+            continue;
+        }
+
+        // 1. Get the label of the next block (if any) for fall-through checks
+        std::string next_label = "";
+        auto next_it = std::next(it);
+        if (next_it != blocks.end()) {
+            next_label = (*next_it)->label;
+        }
+
+        auto &terminator_ptr = current_block->stmts.back();
+
+        // 2. Handle CJUMP repair
+        if (auto *cjump = terminator_ptr->get_cjump()) {
+            auto false_label = cjump->label_f();
+            if (!false_label.has_value()) {
+                continue; // Already canonicalized or handled
+            }
+
+            auto true_label = cjump->label_t();
+
+            if (false_label.value() == next_label) {
+                // Case: CJUMP(cond, T, F), Label F  =>  CJUMP(cond, T, null)
+                terminator_ptr = CJump::make(std::move(cjump->test_ptr()), true_label, 
+                                             std::nullopt);
+            } 
+            else if (true_label == next_label) {
+                // Case: CJUMP(cond, T, F), Label T  =>  CJUMP(!cond, F, null)
+                auto negated = BinOp::make(OpType::XOR, std::move(cjump->test_ptr()), 
+                                           Const::make(1));
+                terminator_ptr = CJump::make(std::move(negated), false_label.value(), 
+                                             std::nullopt);
+            } 
+            else {
+                // Case: CJUMP(cond, T, F), Label X  =>  CJUMP(cond, T, null), JUMP(F)
+                terminator_ptr = CJump::make(std::move(cjump->test_ptr()), true_label, 
+                                             std::nullopt);
+                current_block->stmts.push_back(Jump::make(Name::make(false_label.value())));
+            }
+            continue;
+        }
+
+        // 3. Handle JUMP repair
+        if (auto *jump = terminator_ptr->get_jump()) {
+            auto target = jump_target_label(*jump);
+            // If the jump targets the very next block, it's a redundant fall-through
+            if (target.has_value() && target.value() == next_label) {
+                current_block->stmts.pop_back();
+            }
+        }
     }
-
-    std::string next_label = "";
-    if (i + 1 < blocks.size()) {
-      next_label = blocks[i + 1]->label;
-    }
-
-    auto &terminator_ptr = blocks[i]->stmts.back();
-
-    if (auto *cjump = terminator_ptr->get_cjump()) {
-      // We only need canonicalization when CJUMP has both true and false labels.
-      auto false_label = cjump->label_f();
-      if (!false_label.has_value()) {
-        continue;
-      }
-
-      auto true_label = cjump->label_t();
-
-      if (false_label.value() == next_label) {
-        // False branch falls through naturally; omit explicit false label.
-        terminator_ptr = CJump::make(std::move(cjump->test_ptr()), true_label,
-                                     std::nullopt);
-      } else if (true_label == next_label) {
-        // True branch falls through. Convert to "if !cond goto false".
-        // We preserve the requested XOR-based negation strategy.
-        auto negated = BinOp::make(OpType::XOR, std::move(cjump->test_ptr()),
-                                   Const::make(1));
-        terminator_ptr = CJump::make(std::move(negated), false_label.value(),
-                                     std::nullopt);
-      } else {
-        // Neither target is the immediate fall-through. Canonical form keeps
-        // one explicit CJUMP target, then emits a JUMP for the other edge.
-        terminator_ptr = CJump::make(std::move(cjump->test_ptr()), true_label,
-                                     std::nullopt);
-        blocks[i]->stmts.push_back(Jump::make(Name::make(false_label.value())));
-      }
-      continue;
-    }
-
-    if (auto *jump = terminator_ptr->get_jump()) {
-      // Remove jumps that simply target the next label; fall-through is enough.
-      auto target = jump_target_label(*jump);
-      if (target.has_value() && target.value() == next_label) {
-        blocks[i]->stmts.pop_back();
-      }
-    }
-  }
-};
+}
 
 
 void TraceScheduler::trace_schedule(CompUnit& unit){
@@ -154,10 +147,18 @@ void TraceScheduler::trace_schedule(CompUnit& unit){
       if(!seq){
         throw std::runtime_error("Reorder failed as function body is not SSeq: " + func->name());
       }
-      std::vector<std::unique_ptr<eta::ir::Stmt>> linear_stmts = std::move(seq->stmts()); //transfer owner
-      auto blocks = eta::canon::build_blocks(std::move(linear_stmts)); //transfer owner
-      auto traced = trace(std::move(blocks)); //transfer owner
+      std::vector<std::unique_ptr<eta::ir::Stmt>> stm_vec = std::move(seq->stmts());
+
+      std::list<std::unique_ptr<eta::ir::Stmt>> stm_lst(
+          std::make_move_iterator(stm_vec.begin()),
+          std::make_move_iterator(stm_vec.end())
+      );
+
+      auto block_lst = eta::canon::build_blocks(std::move(stm_lst)); //transfer owner
+
+      auto traced = trace(std::move(block_lst)); //transfer owner
       repair_jumps(traced);
+      
       func->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(std::move(traced)));
     }
   }

@@ -16,7 +16,7 @@ using namespace eta::ir;
  * nodes and leaves data/constants untouched.
  */
 class TraceScheduler {
-using BlockList = std::vector<std::unique_ptr<BasicBlock>>;
+using BlockList = std::list<std::unique_ptr<BasicBlock>>;
 private:
   //helper
   std::optional<std::string> jump_target_label(Jump &jump);

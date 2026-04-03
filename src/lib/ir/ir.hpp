@@ -21,6 +21,7 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#include <list>
 
 namespace eta::ir {
 
@@ -397,6 +398,9 @@ private:
 
 public:
   SSeq(std::vector<std::unique_ptr<Stmt>> stmts) : stmts_(std::move(stmts)) {};
+  SSeq(std::list<std::unique_ptr<Stmt>> stmts) 
+    : stmts_(std::make_move_iterator(stmts.begin()), 
+             std::make_move_iterator(stmts.end())) {};
   std::vector<std::unique_ptr<Stmt>> &stmts() { return stmts_; }
   std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
