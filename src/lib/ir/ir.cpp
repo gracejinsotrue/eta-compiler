@@ -163,7 +163,22 @@ std::string Phi::to_string(size_t depth){
 }
 
 
-void Stmt::detach(){
-  parent_block_->erase(block_pos_);
+void Stmt::detach() {
+  // if (!parent_block_) return;
+  // auto* parent = parent_block_;
+  // auto it = block_pos_;
+  // parent_block_ = nullptr;
+  // parent->erase(it);
+}
+
+void Stmt::replace(std::unique_ptr<Stmt> new_stmt){
+  // if(!parent_block_) { 
+  //   throw std::runtime_error("Attempting to replace a statement that has no parent.
+  //     Are you calling this function on a dangling pointer? "); 
+  //   }
+
+  // *block_pos_ = std::move(new_stmt);
+  // (*block_pos_)->set_parent(*parent_block_);
+  // (*block_pos_)->set_pos(block_pos_);
 }
 } // namespace eta::ir

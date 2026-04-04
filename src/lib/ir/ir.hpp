@@ -81,12 +81,23 @@ private:
   canon::BasicBlock* parent_block_;
   std::list<std::unique_ptr<Stmt>>::iterator block_pos_;
 
+  /* delete itself from the program O(1).
+   * This was implemented to support fast deletion, but it
+   * might be REALLY bad for dangling pointer problem.
+   * TODO: temporarily moved to priavate.
+  */
+  void detach();
+  void replace(std::unique_ptr<Stmt> new_stmt);
+
+
 public:
-  bool has_parent() { return parent_block_ != nullptr; }
+  std::unordered_map<std::string, std::list<ir::Stmt*>::iterator> use_map_;
+  std::unordered_map<std::string, std::list<ir::Stmt*>::iterator> def_map_;
+
+  canon::BasicBlock& parent() { if(!parent_block_) throw std::runtime_error("This stmt has no parent"); return *parent_block_; }
   void set_parent(canon::BasicBlock& block) { parent_block_ = &block; }
   void set_pos(std::list<std::unique_ptr<Stmt>>::iterator it) { block_pos_ = it; }
-  //delete itself from the program O(1).
-  void detach();
+  std::list<std::unique_ptr<Stmt>>::iterator get_pos() {return block_pos_; }
 
   virtual bool is_terminator() const { return false; }
   virtual bool is_phi() const { return false; }
