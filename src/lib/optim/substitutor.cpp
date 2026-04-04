@@ -58,7 +58,7 @@ void Substitutor::visit(Phi &node) {
 
 void Substitutor::visit(Return2 &node){
     auto& exprs = node.exprs();
-    for(size_t i = 0; i < node.exprs().size(); i++){
+    for(size_t i = 0; i < exprs.size(); i++){
         ir::Expr* e = exprs[i].get();
         if (auto* tmp = e->get_temp()) {
             if (tmp->name() == target_) node.set_value(ir::Const::make(constant_), i);
@@ -70,9 +70,21 @@ void Substitutor::visit(Return2 &node){
 
 void Substitutor::visit(CJump &node){
     if(auto* tmp = node.test().get_temp()){
-        node.change_test(ir::Const::make(constant_));
+        if (tmp->name() == target_) node.change_test(ir::Const::make(constant_));
+    } else {
+        node.test().accept(*this);
     }
-    node.test().accept(*this);
+}
+
+void Substitutor::visit(SCall &node){
+    auto& args = node.args();
+    for(size_t i = 0; i < args.size(); i++){
+        if(auto* tmp = args[i]->get_temp()){
+            if (tmp->name() == target_) node.set_arg(ir::Const::make(constant_), i);
+        } else {
+            args[i]->accept(*this);
+        }
+    }
 }
 
 // void visit(Const &node) override {};

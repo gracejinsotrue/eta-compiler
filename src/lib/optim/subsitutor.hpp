@@ -22,6 +22,7 @@ public:
     void visit(BinOp &node) override;
     void visit(Phi &node) override;
     void visit(Return2 &node) override;
+    void visit(SCall &node) override;
 
     void visit(Const &node) override {};
     void visit(Temp &node) override {};
@@ -33,7 +34,6 @@ public:
     void visit(Label &node) override {};
     void visit(Return &node) override {};
     void visit(SSeq &node) override {};
-    void visit(SCall &node) override {};
     void visit(FuncDecl &node) override {};
     void visit(Data &node) override {};
     void visit(CompUnit &node) override {};
