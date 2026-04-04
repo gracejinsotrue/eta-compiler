@@ -76,34 +76,54 @@ BlockFlowGraph::BlockFlowGraph(BlockList lst){
             }
         }
     };
+};
+
+using StmList = std::list<ir::Stmt*>;
+
+StmList& BlockFlowGraph::usesite(std::string v){
+    return usesite_[v];
+}
+
+StmList& BlockFlowGraph::defsite(std::string v){
+    return defsite_[v];
 }
 
 void BlockFlowGraph::update_def_use(){
+    usesite_.clear();
+    defsite_.clear();
+    defs_.clear();
+    uses_.clear();
+
     for(auto& [node_ptr, block_ptr] : node_to_block_){ //nodes
         std::unordered_set<std::string> block_defs;
         std::unordered_set<std::string> block_uses;
 
         //USE[block] = set of variables used before defined in this block.
         for (auto& stmt : block_ptr->stmts()) {
-            graph::DefUseVisitor visitor;
-            auto [stmt_defs, stmt_uses] = visitor.get_def_use(*stmt);
+            graph::DefUseVisitor collector;
+            auto [stmt_defs, stmt_uses] = collector.get_def_use(*stmt);
 
             // 1. Add stmt uses to block uses ONLY IF they weren't already defined in this block
             for (const auto& u : stmt_uses) {
                 if (block_defs.find(u) == block_defs.end()) {
                     block_uses.insert(u);
                 }
+                usesite_[u].push_back(stmt.get());
+                auto it = std::prev(usesite_[u].end());
+                stmt->use_map_[u] = it;
             }
 
             // 2. All stmt defs are block defs
             for (const auto& d : stmt_defs) {
                 block_defs.insert(d);
+                defsite_[d].push_back(stmt.get());
+                auto it = std::prev(defsite_[d].end());
+                stmt->def_map_[d] = it;
             }
         }
 
         defs_[node_ptr] = std::move(block_defs);
         uses_[node_ptr] = std::move(block_uses);
-
     }
 }
 

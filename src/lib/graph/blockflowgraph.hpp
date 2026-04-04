@@ -15,6 +15,7 @@ namespace eta::graph{
 using eta::graph::Node;
 using eta::canon::BasicBlock;
 using BlockList = std::list<std::unique_ptr<BasicBlock>>;
+using StmList = std::list<ir::Stmt*>;
 
 /**
  * `BlockFlowGraph` is a control flow graph where each node is a Basic Block.
@@ -29,12 +30,16 @@ private:
     std::unordered_map<std::string, Node*> label_to_node_;
     std::unordered_map<Node*, std::unordered_set<std::string>> defs_;
     std::unordered_map<Node*, std::unordered_set<std::string>> uses_;
+    std::unordered_map<std::string, StmList> usesite_;
+    std::unordered_map<std::string, StmList> defsite_;
     Node* start_;
 
 public:
     BlockFlowGraph(BlockList blocks); //takes ownership
     std::unordered_set<std::string>& def(Node& n) override;
     std::unordered_set<std::string>& use(Node& n) override;
+    StmList& defsite(std::string v);
+    StmList& usesite(std::string v);
 
     /* `is_move` is not implemented because each node is a block. */
     bool is_move(Node& n) override { throw std::runtime_error("Unimplemented"); };

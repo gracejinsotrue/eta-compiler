@@ -33,21 +33,6 @@ static std::unordered_set<std::string> get_all_variables(BlockList& blocks){
     return all_vars;
 }
 
-static std::pair<std::unordered_map<std::string, StmList>,
-    std::unordered_map<std::string, StmList>> get_sites(BlockList& blocks){
-
-    std::unordered_map<std::string, StmList> usesite;
-    std::unordered_map<std::string, StmList> defsite;
-    for(auto& bb : blocks){
-        for(auto& stm : bb->stmts()){
-            graph::DefUseVisitor collector;
-            auto [defs , uses] = collector.get_def_use(*stm);
-            for(auto& u : uses) usesite[u].push_back(stm.get());
-            for(auto& d : defs) defsite[d].push_back(stm.get());
-        }
-    }
-    return {defsite, usesite};
-}
 
 /* This is a simple heuristic. */
 //TODO: perhaps mem in source is not pure, but we need visitor for that.
@@ -77,36 +62,35 @@ void dead_code_elimination(graph::BlockFlowGraph& graph){
         std::make_move_iterator(all.end())
     );
 
-
-    auto [def, use] = get_sites(blocks);
-    //it took so many hours to just realize that get_sites returns [use, def]
-    //instead of [def, use] sigh..
-
     graph::DefUseVisitor collector;
+    std::unordered_set<ir::Stmt *> dead_set;
 
     while(!W.empty()){
         std::string v = W.front();
         W.pop_front();
-        if(use[v].empty()){
-            // std::cout << "use " << v << " emtpy" << std::endl;
-            if (def[v].empty()) continue;
-            ir::Stmt* def_stmt = def[v].front();
-            if (def[v].size() != 1) {
-                throw std::runtime_error( "Multiple def sites for " + v);
-            }
+        if(graph.usesite(v).empty()){
+            if(graph.defsite(v).empty()) continue;
+            ir::Stmt* def_stmt = graph.defsite(v).front();
             if(is_pure(*def_stmt)){
                 auto [_, uses] = collector.get_def_use(*def_stmt); //save used variables
-                //TODO: this remove is O(n)
-                // for(auto& block : blocks){
-                //     block->stmts.remove_if([&](std::unique_ptr<ir::Stmt>& s){ return s.get() == def_stmt;});
-                // }
-                def_stmt->detach();
-                def[v].pop_front();
+                dead_set.insert(def_stmt);
+                graph.defsite(v).pop_front();
                 for(std::string x : uses){
-                    //TODO: this remove is O(n)
-                    use[x].remove_if([&](ir::Stmt* s){ return s == def_stmt;});
+                    graph.usesite(x).erase(def_stmt->use_map_[x]);
                     W.push_back(x);
                 }
+            }
+        }
+    }
+
+    //remove dead statements
+    for (auto& bb : blocks) {
+        auto& stmts = bb->give_stmt();
+        for (auto it = stmts.begin(); it != stmts.end(); ) {
+            if (dead_set.count(it->get())) {
+                it = stmts.erase(it);
+            } else {
+                ++it;
             }
         }
     }
@@ -119,7 +103,7 @@ void simple_const_propagation(graph::BlockFlowGraph& graph){
     BlockList& blocks = graph.blocks(); //make sure this is reference
     Substitutor subtor;
 
-    auto[def, use] = get_sites(blocks);
+    // auto[def, use] = get_sites(blocks);
 
     std::deque<ir::Stmt*> worklist; //initially all statements
     for(auto& bb : blocks){
@@ -131,7 +115,6 @@ void simple_const_propagation(graph::BlockFlowGraph& graph){
     while(!worklist.empty()){
         ir::Stmt* stm = worklist.front();
         worklist.pop_front();
-
         if(auto* phi = stm->get_phi()){
             //S is v ← φ(c,c,...,c) for some constant c
             auto& operands = phi->vars_;
@@ -147,15 +130,17 @@ void simple_const_propagation(graph::BlockFlowGraph& graph){
 
                 if (all_same_const) {
                     //replace S by v ← c
+                    std::string dest = phi->dest_;
+                    // phi->replace(ir::Move::make(ir::Temp::make(dest), ir::Const::make(expected)));
                 }
             }
         } else if (stm->is_move()){
             ir::Move* m = stm->get_move();
             if(!m->source().is_const()) continue;
             if(ir::Temp* v = m->dest().get_temp()){ //skips mem dest.
-                // delete stm from the program.
                 uint64_t c = m->source().get_const()->value();
-                for(auto* T : use[v->name()]){
+                //stm->detach();
+                for(auto* T : graph.usesite(v->name())){
                     subtor.substitute(*T, v->name(), c);
                     worklist.push_back(T);
                 }
