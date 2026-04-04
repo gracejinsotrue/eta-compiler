@@ -55,11 +55,11 @@ std::unordered_map<Node*, Node*> DominatorTree::idom(graph::BlockFlowGraph& g){
         auto finger2 = b2;
 
         while(finger1 != finger2){
-            while(rpo.postorder_id[finger1] < rpo.postorder_id[finger2]){
-                finger1 = doms[finger1];
-            };
-            while(rpo.postorder_id[finger2] < rpo.postorder_id[finger1]){
-                finger2 = doms[finger2];
+            while(rpo.postorder_id.at(finger1) < rpo.postorder_id.at(finger2)){
+                finger1 = doms.at(finger1);
+            }
+            while(rpo.postorder_id.at(finger2) < rpo.postorder_id.at(finger1)){
+                finger2 = doms.at(finger2);
             }
         }
 
@@ -184,5 +184,7 @@ void DominatorTree::print_frontiers(std::ofstream& out){
         out << std::left << std::setw(20) << node->to_string() 
             << "| " << ss.str() << std::endl;
     }
+
+    out<<std::endl;
 }
 };

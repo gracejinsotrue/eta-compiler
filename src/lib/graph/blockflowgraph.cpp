@@ -140,14 +140,16 @@ void BlockFlowGraph::print(std::ostream& out) {
     };
 
     // 1. Define Labels
-    for (auto& [node_ptr, block_ptr] : node_to_block_) {
+    for (auto const& [node_ptr, block_ptr] : node_to_block_) {
         out << "    node" << node_ptr->key();
-        if (node_to_block_.count(node_ptr)) {
+        if (block_ptr) { // Check for null pointer!
             out << " [label=\"BLOCK " << node_ptr->key() << "\\l"
                 << "USE: " << join_set(use(*node_ptr)) << "\\l"
                 << "DEF: " << join_set(def(*node_ptr)) << "\\l"
                 << "----------------\\l"
                 << escape(block_ptr->to_string()) << "\"]";
+        } else {
+            out << " [label=\"EMPTY NODE\", color=red]";
         }
         out << ";\n";
     }
@@ -160,6 +162,7 @@ void BlockFlowGraph::print(std::ostream& out) {
     }
 
     out << "}\n";
+    out<<std::endl;
 };
 
 }
