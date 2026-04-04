@@ -46,7 +46,13 @@ void SSATransformer::insert_phi_functions(graph::BlockFlowGraph& graph, Dominato
                     //insert a <- phi(a,a,...,a,a) at the top of block Y.
                     //where there are as many a as Y's predecessors.
                     auto block = graph.get_block(*y);
-                    std::vector<std::string> vars(y->pred().size(), var);
+                    std::vector<std::unique_ptr<ir::Expr>> vars;
+                    vars.reserve(y->pred().size());
+
+                    for (size_t i = 0; i < y->pred().size(); ++i) {
+                        vars.push_back(ir::Temp::make(var));
+                    }
+
                     auto it = std::next(block->stmts.begin());
                     block->stmts.insert(it, std::make_unique<ir::Phi>(var, std::move(vars)));
 
@@ -138,10 +144,12 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
                 if(stmt->is_label()) continue;
                 if(!stmt->is_phi()) break;
                 ir::Phi* phi = stmt->get_phi();
-                std::string a = phi->vars_[j];
+                auto& expr = phi->vars_[j];
+                std::string a = expr->get_temp()->name(); 
+                //nullptr exception possible, but not at this stage.
                 if (stack.count(a) > 0 && !stack[a].empty()) {
                     int i = stack[a].top();
-                    phi->vars_.at(j) = a + "_" + std::to_string(i);
+                    phi->vars_.at(j)->get_temp()->change_name(a + "_" + std::to_string(i));
                     //important: note that this implies phi.variables[j] associates with preds[j].
                     //important for unphi-ing after ssa.
                 }
@@ -242,7 +250,7 @@ void SSATransformer::un_phi(){
             auto& preds = node->pred();
             for(size_t i = 0; i < preds.size(); i++){
                 BasicBlock* pred_block = graph_->get_block(*preds[i]);
-                auto ir_move = ir::Move::make(ir::Temp::make(phi->dest_), ir::Temp::make(phi->vars_[i]));
+                auto ir_move = ir::Move::make(ir::Temp::make(phi->dest_), ir::Temp::make(phi->vars_[i]->get_temp()->name()));
                 if(pred_block->has_terminator()){
                     auto it = std::prev(pred_block->stmts.end());
                     pred_block->stmts.insert(it, std::move(ir_move));
