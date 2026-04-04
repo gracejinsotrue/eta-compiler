@@ -45,7 +45,7 @@ public:
     std::list<std::unique_ptr<ir::Stmt>>::iterator begin() { return stmts_.begin(); }
     std::list<std::unique_ptr<ir::Stmt>>::iterator end() { return stmts_.end(); }
     void push_back(std::unique_ptr<ir::Stmt> stm);
-    void insert(std::list<std::unique_ptr<ir::Stmt>>::iterator iter, std::unique_ptr<ir::Stmt> stm);
+    std::list<std::unique_ptr<ir::Stmt>>::iterator insert(std::list<std::unique_ptr<ir::Stmt>>::iterator iter, std::unique_ptr<ir::Stmt> stm);
     std::list<std::unique_ptr<ir::Stmt>>::iterator erase(std::list<std::unique_ptr<ir::Stmt>>::iterator pos) { return stmts_.erase(pos); }
     bool empty() { return stmts_.empty(); }
 

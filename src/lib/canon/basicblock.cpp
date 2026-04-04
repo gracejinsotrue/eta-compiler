@@ -23,11 +23,12 @@ void BasicBlock::push_back(std::unique_ptr<ir::Stmt> stm){
   raw->set_pos(it);
 }
 
-void BasicBlock::insert(std::list<std::unique_ptr<ir::Stmt>>::iterator iter, std::unique_ptr<ir::Stmt> stm){
+std::list<std::unique_ptr<ir::Stmt>>::iterator BasicBlock::insert(std::list<std::unique_ptr<ir::Stmt>>::iterator iter, std::unique_ptr<ir::Stmt> stm){
   ir::Stmt* raw = stm.get();
   auto it = stmts_.insert(iter, std::move(stm));
   raw->set_parent(*this);
   raw->set_pos(it);
+  return it;
 }
 
 void BasicBlock::check() {
