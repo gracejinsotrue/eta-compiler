@@ -1,4 +1,5 @@
 #include "ir.hpp"
+#include "canon/basicblock.hpp"
 #include <concepts>
 #include <format>
 #include <ranges>
@@ -159,5 +160,10 @@ std::string ExpStmt::to_string(size_t depth) {
 
 std::string Phi::to_string(size_t depth){
   return ADD_DEPTH(std::format("({} ← 𝜙({}))", dest_, join(vars_, ", ")));
+}
+
+
+void Stmt::detach(){
+  parent_block_->erase(block_pos_);
 }
 } // namespace eta::ir

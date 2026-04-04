@@ -21,8 +21,8 @@
 #include "ir/constant_folder.hpp"
 #include "ir/ir.hpp"
 #include "ir/translator2.hpp"
-#include "canon/linearizer.hpp"
 #include "canon/basicblock.hpp"
+#include "canon/linearizer.hpp"
 #include "canon/trace.hpp"
 #include "graph/blockflowgraph.hpp"
 #include "ssa/ssa_transformer.hpp"
@@ -163,11 +163,11 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
 
         eta::graph::BlockFlowGraph graph(std::move(blocks));
         eta::ssa::SSATransformer ssa(graph);
-        ssa.print_graph(start_out);
+        // ssa.print_graph(start_out);
         ssa.transform();
-        ssa.print_dom(dom_out);
-        ssa.print_graph(phi_out);
-        //eta::optim::dead_code_elimination(graph);
+        // ssa.print_dom(dom_out);
+        // ssa.print_graph(phi_out);
+        eta::optim::dead_code_elimination(graph);
         // ssa.print_graph(dead_out);
         //eta::optim::simple_const_propagation(graph);
         ssa.un_phi();

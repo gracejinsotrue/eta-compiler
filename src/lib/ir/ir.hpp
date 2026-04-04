@@ -23,6 +23,10 @@
 #include <vector>
 #include <list>
 
+namespace eta::canon{
+  class BasicBlock;
+}
+
 namespace eta::ir {
 
 #define WITH_ACCEPT_IR()                                                       \
@@ -73,7 +77,17 @@ public:
 
 // Base class for all IR statements (nodes executed for side effects).
 class Stmt : public Node {
+private:
+  canon::BasicBlock* parent_block_;
+  std::list<std::unique_ptr<Stmt>>::iterator block_pos_;
+
 public:
+  bool has_parent() { return parent_block_ != nullptr; }
+  void set_parent(canon::BasicBlock& block) { parent_block_ = &block; }
+  void set_pos(std::list<std::unique_ptr<Stmt>>::iterator it) { block_pos_ = it; }
+  //delete itself from the program O(1).
+  void detach();
+
   virtual bool is_terminator() const { return false; }
   virtual bool is_phi() const { return false; }
   virtual bool is_label() const { return false; }

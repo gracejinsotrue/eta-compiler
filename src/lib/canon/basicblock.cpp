@@ -14,28 +14,44 @@
 namespace eta::canon {
 using namespace eta::ir;
 
-void BasicBlock::check() {
-    assert(!label.empty() && "Invariant: Block label string cannot be empty.");
-    assert(!stmts.empty() && "Invariant: Block must contain at least a label and a terminator.");
 
-    auto it = stmts.begin();
+void BasicBlock::push_back(std::unique_ptr<ir::Stmt> stm){
+  ir::Stmt* raw = stm.get();
+  stmts_.push_back(std::move(stm));
+  auto it = std::prev(stmts_.end());
+  stm->set_parent(*this);
+  stm->set_pos(it);
+}
+
+void BasicBlock::insert(std::list<std::unique_ptr<ir::Stmt>>::iterator iter, std::unique_ptr<ir::Stmt> stm){
+  ir::Stmt* raw = stm.get();
+  auto it = stmts_.insert(iter, std::move(stm));
+  stm->set_parent(*this);
+  stm->set_pos(it);
+}
+
+void BasicBlock::check() {
+    assert(!label_.empty() && "Invariant: Block label string cannot be empty.");
+    assert(!stmts_.empty() && "Invariant: Block must contain at least a label and a terminator.");
+
+    auto it = stmts_.begin();
 
     auto* first = it->get();
     auto* leading_label = first->get_label();
     assert(leading_label && "Invariant: Block must start with a Label statement.");
-    assert(leading_label->name() == label && "Invariant: Leading Label IR must match Block's label member.");
+    assert(leading_label->name() == label_ && "Invariant: Leading Label IR must match Block's label member.");
     _unused(leading_label); // this prevents release build yelling about unused variable.
 
     it++;
 
     // consume all phi statements (0 or more)
-    while (it != stmts.end() && it->get()->is_phi()) {
+    while (it != stmts_.end() && it->get()->is_phi()) {
         it++;
     }
 
     // consume all "normal" statements (0 or more)
     // normal = Not a Label, Not a Phi, and Not a Terminator.
-    while (it != stmts.end()) {
+    while (it != stmts_.end()) {
         auto* s = it->get();
         
         if (s->is_terminator()) {
@@ -50,18 +66,18 @@ void BasicBlock::check() {
     }
 
     // the final statement must be the Terminator
-    assert(it != stmts.end() && "Invariant: Block is missing a terminator.");
+    assert(it != stmts_.end() && "Invariant: Block is missing a terminator.");
     assert(it->get()->is_terminator() && "Invariant: Expected a terminator at the end of the block.");
     
     // Ensure there is NOTHING after the terminator
     it++;
-    assert(it == stmts.end() && "Invariant: Statements found after the terminator.");
+    assert(it == stmts_.end() && "Invariant: Statements found after the terminator.");
 }
 
 
 std::string BasicBlock::to_string(){
   std::ostringstream out;
-  for (auto& stmt : stmts) {
+  for (auto& stmt : stmts_) {
     out << stmt->to_string() << "\n";
   }
   return out.str();

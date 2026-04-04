@@ -20,21 +20,27 @@ namespace eta::canon {
  *    [Label, Phi, Others, Terminator]
  */
 class BasicBlock {
-public:
-    std::string label;
-    std::list<std::unique_ptr<ir::Stmt>> stmts;
-    
+    std::string label_;
+    std::list<std::unique_ptr<ir::Stmt>> stmts_;
+
+public:    
     std::string to_string();
     bool has_terminator() const {
-        return !stmts.empty() && stmts.back()->is_terminator();
+        return !stmts_.empty() && stmts_.back()->is_terminator();
     }
 
     ir::Stmt* get_terminator() const {
         if(has_terminator()){
-            return stmts.back().get();
+            return stmts_.back().get();
         }
         return nullptr;
     }
+
+    const std::list<std::unique_ptr<ir::Stmt>>& const stmt() { return stmts_; }
+    void push_back(std::unique_ptr<ir::Stmt> stm);
+    void insert(std::list<std::unique_ptr<ir::Stmt>>::iterator iter, std::unique_ptr<ir::Stmt> stm);
+    void erase(std::list<std::unique_ptr<ir::Stmt>>::iterator pos) { stmts_.erase(pos); }
+    bool empty() { return stmts_.empty(); }
 
     /* Check basic block invariant */
     void check();
