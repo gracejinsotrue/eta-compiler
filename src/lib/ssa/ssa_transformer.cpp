@@ -1,5 +1,6 @@
 #include "ssa_transformer.hpp"
 #include "graph/def_use_visitor.hpp"
+#include "backend-utils/fresh_gen.hpp"
 #include <deque>
 #include <stack>
 #include <unordered_set>
@@ -169,7 +170,6 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
 }
 
 void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
-    int i = 0;
     std::vector<std::pair<Node*, Node*>> critical_edges;
 
     // 1. Identify critical edges: u has >1 succ AND v has >1 pred
@@ -188,8 +188,7 @@ void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
     // u->v becomes u -> z -> v
     for (auto& [u, v] : critical_edges) {
         std::string v_label = graph.get_block(*v)->label;
-        std::string z_label = "split" + std::to_string(i);
-        i = i + 1;
+        std::string z_label = VarGen::make_label();
         auto z_block = std::make_unique<BasicBlock>();
         z_block->label = z_label;
         
