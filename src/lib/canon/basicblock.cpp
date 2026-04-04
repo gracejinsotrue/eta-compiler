@@ -19,15 +19,15 @@ void BasicBlock::push_back(std::unique_ptr<ir::Stmt> stm){
   ir::Stmt* raw = stm.get();
   stmts_.push_back(std::move(stm));
   auto it = std::prev(stmts_.end());
-  stm->set_parent(*this);
-  stm->set_pos(it);
+  raw->set_parent(*this);
+  raw->set_pos(it);
 }
 
 void BasicBlock::insert(std::list<std::unique_ptr<ir::Stmt>>::iterator iter, std::unique_ptr<ir::Stmt> stm){
   ir::Stmt* raw = stm.get();
   auto it = stmts_.insert(iter, std::move(stm));
-  stm->set_parent(*this);
-  stm->set_pos(it);
+  raw->set_parent(*this);
+  raw->set_pos(it);
 }
 
 void BasicBlock::check() {
@@ -121,7 +121,7 @@ BlockList build_blocks(StmList stmts){
       close_current_block();
       
 
-      current->label() = label->name();
+      current->set_label(label->name());
       current->push_back(std::move(stmt));
       continue;
     }
@@ -155,7 +155,7 @@ BlockList build_blocks(StmList stmts){
   return blocks;
 };
 
-StmList block_to_stmt(BlockList &blocks) {
+StmList block_to_stmt(BlockList blocks) {
     StmList out;
     for (auto &block : blocks) {
         auto &stmts = block->give_stmt();

@@ -23,14 +23,14 @@ BlockList TraceScheduler::trace(BlockList blocks) {
 
     // 1. Initialize the map with all available blocks
     for (auto it = blocks.begin(); it != blocks.end(); ++it) {
-        label_to_it[(*it)->label] = it;
+        label_to_it[(*it)->label()] = it;
     }
 
     // 2. Greedy Trace Construction
     while (!blocks.empty()) {
         // Start a new trace with the first available block in the original list
         auto current_it = blocks.begin();
-        std::string current_label = (*current_it)->label;
+        std::string current_label = (*current_it)->label();
         
         // Move to ordered list and remove from lookup map
         ordered.splice(ordered.end(), blocks, current_it);
@@ -39,7 +39,7 @@ BlockList TraceScheduler::trace(BlockList blocks) {
         // Follow the trace
         while (true) {
             BasicBlock* last_placed = ordered.back().get();
-            auto& terminator = *last_placed->stmts.back();
+            auto& terminator = *last_placed->stmts().back();
             std::optional<std::string> next_target = std::nullopt;
 
             // Determine preference (CJUMP False -> CJUMP True -> JUMP)
@@ -81,7 +81,7 @@ BlockList TraceScheduler::trace(BlockList blocks) {
 void TraceScheduler::repair_jumps(BlockList& blocks) {
     for (auto it = blocks.begin(); it != blocks.end(); ++it) {
         auto& current_block = *it;
-        if (current_block->stmts.empty()) {
+        if (current_block->empty()) {
             continue;
         }
 
@@ -89,10 +89,10 @@ void TraceScheduler::repair_jumps(BlockList& blocks) {
         std::string next_label = "";
         auto next_it = std::next(it);
         if (next_it != blocks.end()) {
-            next_label = (*next_it)->label;
+            next_label = (*next_it)->label();
         }
 
-        auto &terminator_ptr = current_block->stmts.back();
+        auto &terminator_ptr = current_block->give_stmt().back();
 
         // 2. Handle CJUMP repair
         if (auto *cjump = terminator_ptr->get_cjump()) {
@@ -119,7 +119,7 @@ void TraceScheduler::repair_jumps(BlockList& blocks) {
                 // Case: CJUMP(cond, T, F), Label X  =>  CJUMP(cond, T, null), JUMP(F)
                 terminator_ptr = CJump::make(std::move(cjump->test_ptr()), true_label, 
                                              std::nullopt);
-                current_block->stmts.push_back(Jump::make(Name::make(false_label.value())));
+                current_block->push_back(Jump::make(Name::make(false_label.value())));
             }
             continue;
         }
@@ -129,7 +129,7 @@ void TraceScheduler::repair_jumps(BlockList& blocks) {
             auto target = jump_target_label(*jump);
             // If the jump targets the very next block, it's a redundant fall-through
             if (target.has_value() && target.value() == next_label) {
-                current_block->stmts.pop_back();
+                current_block->give_stmt().pop_back();
             }
         }
     }

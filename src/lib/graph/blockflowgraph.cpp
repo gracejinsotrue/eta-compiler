@@ -10,7 +10,7 @@ Node* BlockFlowGraph::new_node(std::unique_ptr<BasicBlock> block){
     auto node_ptr = newNode();
     node_to_block_[node_ptr] = block.get();
     block_to_node_[block.get()] = node_ptr;
-    label_to_node_[block->label] = node_ptr;
+    label_to_node_[block->label()] = node_ptr;
     blocks_.push_back(std::move(block));
     return node_ptr;
 }
@@ -24,7 +24,7 @@ BlockFlowGraph::BlockFlowGraph(BlockList lst){
         std::unordered_set<std::string> block_uses;
 
         //USE[block] = set of variables used before defined in this block.
-        for (auto& stmt : raw_block_ptr->stmts) {
+        for (auto& stmt : raw_block_ptr->stmts()) {
             graph::DefUseVisitor visitor;
             auto [stmt_defs, stmt_uses] = visitor.get_def_use(*stmt);
 
@@ -84,7 +84,7 @@ void BlockFlowGraph::update_def_use(){
         std::unordered_set<std::string> block_uses;
 
         //USE[block] = set of variables used before defined in this block.
-        for (auto& stmt : block_ptr->stmts) {
+        for (auto& stmt : block_ptr->stmts()) {
             graph::DefUseVisitor visitor;
             auto [stmt_defs, stmt_uses] = visitor.get_def_use(*stmt);
 

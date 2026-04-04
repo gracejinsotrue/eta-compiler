@@ -24,7 +24,7 @@ void SSATransformer::validate_ssa(graph::BlockFlowGraph& g) {
 
     //for all statements:
     for (auto& block : g.blocks()) {
-        for (auto& stmt_ptr : block->stmts) {
+        for (auto& stmt_ptr : block->stmts()) {
             ir::Stmt* stmt = stmt_ptr.get();
             auto [defs, uses] = collector.get_def_use(*stmt);
 
@@ -82,8 +82,8 @@ void SSATransformer::insert_phi_functions(graph::BlockFlowGraph& graph, Dominato
                         vars.push_back(ir::Temp::make(var));
                     }
 
-                    auto it = std::next(block->stmts.begin());
-                    block->stmts.insert(it, std::make_unique<ir::Phi>(var, std::move(vars)));
+                    auto it = std::next(block->begin());
+                    block->insert(it, std::make_unique<ir::Phi>(var, std::move(vars)));
 
                     BLOCK_CHECK(block);
 
@@ -104,8 +104,7 @@ static std::unordered_set<std::string> get_all_variables(graph::BlockFlowGraph& 
     std::unordered_set<std::string> all_vars;
     for(auto& node : graph.nodes()){
         BasicBlock* block = graph.get_block(*node.get());
-        StmList& stms = block->stmts;
-        for(auto& stm : stms){
+        for(auto& stm : block->stmts()){
             graph::DefUseVisitor collector;
             auto [def, use] = collector.get_def_use(*stm);
             all_vars.merge(std::move(def));
@@ -132,7 +131,7 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
         std::vector<std::string> local_defs;
 
         //for each statement that is not phi function in node n:
-        for(auto& stmt : graph.get_block(*n)->stmts){
+        for(auto& stmt : graph.get_block(*n)->stmts()){
             ir::Stmt* stmt_ptr = stmt.get();
             graph::DefUseVisitor collector;
             ssa::RenameVisitor renamer;
@@ -171,7 +170,7 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
             assert(j < preds.size() && "CFG structural error: n is not a predecessor of Y");
 
             auto block_Y = graph.get_block(*Y);
-            for(auto& stmt : block_Y->stmts){
+            for(auto& stmt : block_Y->stmts()){
                 if(stmt->is_label()) continue;
                 if(!stmt->is_phi()) break;
                 ir::Phi* phi = stmt->get_phi();
@@ -221,15 +220,15 @@ void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
     // 2. Split them
     // u->v becomes u -> z -> v
     for (auto& [u, v] : critical_edges) {
-        std::string v_label = graph.get_block(*v)->label;
+        std::string v_label = graph.get_block(*v)->label();
         std::string z_label = VarGen::make_label();
         auto z_block = std::make_unique<BasicBlock>();
-        z_block->label = z_label;
+        z_block->set_label(z_label);
         
         // The new block just jumps to the original destination
         // "split: z->v"
-        z_block->stmts.push_back(std::make_unique<ir::Label>(z_label));
-        z_block->stmts.push_back(ir::Jump::make((ir::Name::make(v_label))));
+        z_block->push_back(std::make_unique<ir::Label>(z_label));
+        z_block->push_back(ir::Jump::make((ir::Name::make(v_label))));
 
         Node* z = graph.new_node(std::move(z_block));
 
@@ -253,7 +252,7 @@ void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
             // probably not required for pre-block SSA.
             // The block had NO terminator at all (pure fall-through).
             // We must append an explicit JUMP to the split block.
-            graph.get_block(*u)->stmts.push_back(
+            graph.get_block(*u)->push_back(
                 ir::Jump::make(ir::Name::make(z_label))
             );
         }
@@ -276,7 +275,7 @@ void SSATransformer::un_phi(){
     for(auto& node : graph_->nodes()){
         BasicBlock* block = graph_->get_block(*node);
         BLOCK_CHECK(block);
-        for(auto& stm : block->stmts){
+        for(auto& stm : block->stmts()){
             if(!stm->is_phi()) continue;
             ir::Phi* phi = stm->get_phi();
             auto& preds = node->pred();
@@ -285,10 +284,10 @@ void SSATransformer::un_phi(){
                 BasicBlock* pred_block = graph_->get_block(*preds[i]);
                 auto ir_move = ir::Move::make(ir::Temp::make(phi->dest_), ir::Temp::make(phi->vars_[i]->get_temp()->name()));
                 if(pred_block->has_terminator()){
-                    auto it = std::prev(pred_block->stmts.end());
-                    pred_block->stmts.insert(it, std::move(ir_move));
+                    auto it = std::prev(pred_block->end());
+                    pred_block->insert(it, std::move(ir_move));
                 } else {
-                    pred_block->stmts.push_back(std::move(ir_move));
+                    pred_block->push_back(std::move(ir_move));
                 }
             }
         }
@@ -296,10 +295,10 @@ void SSATransformer::un_phi(){
 
     for(auto& node : graph_->nodes()){
         BasicBlock* block = graph_->get_block(*node);
-        auto it = block->stmts.begin();
-        while (it != block->stmts.end()) {
+        auto it = block->begin();
+        while (it != block->end()) {
             if ((*it)->is_phi()) {
-                it = block->stmts.erase(it); 
+                it = block->erase(it); 
             } else {
                 ++it;
             }

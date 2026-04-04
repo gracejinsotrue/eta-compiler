@@ -23,7 +23,7 @@ using StmList = std::list<ir::Stmt*>;
 static std::unordered_set<std::string> get_all_variables(BlockList& blocks){
     std::unordered_set<std::string> all_vars;
     for(auto& bb : blocks){
-        for(auto& stm : bb->stmts){
+        for(auto& stm : bb->stmts()){
             graph::DefUseVisitor collector;
             auto [def, use] = collector.get_def_use(*stm);
             all_vars.merge(std::move(def));
@@ -39,7 +39,7 @@ static std::pair<std::unordered_map<std::string, StmList>,
     std::unordered_map<std::string, StmList> usesite;
     std::unordered_map<std::string, StmList> defsite;
     for(auto& bb : blocks){
-        for(auto& stm : bb->stmts){
+        for(auto& stm : bb->stmts()){
             graph::DefUseVisitor collector;
             auto [defs , uses] = collector.get_def_use(*stm);
             for(auto& u : uses) usesite[u].push_back(stm.get());
@@ -97,9 +97,10 @@ void dead_code_elimination(graph::BlockFlowGraph& graph){
             if(is_pure(*def_stmt)){
                 auto [_, uses] = collector.get_def_use(*def_stmt); //save used variables
                 //TODO: this remove is O(n)
-                for(auto& block : blocks){
-                    block->stmts.remove_if([&](std::unique_ptr<ir::Stmt>& s){ return s.get() == def_stmt;});
-                }
+                // for(auto& block : blocks){
+                //     block->stmts.remove_if([&](std::unique_ptr<ir::Stmt>& s){ return s.get() == def_stmt;});
+                // }
+                def_stmt->detach();
                 def[v].pop_front();
                 for(std::string x : uses){
                     //TODO: this remove is O(n)
@@ -122,7 +123,7 @@ void simple_const_propagation(graph::BlockFlowGraph& graph){
 
     std::deque<ir::Stmt*> worklist; //initially all statements
     for(auto& bb : blocks){
-        for(auto& stm : bb->stmts){
+        for(auto& stm : bb->stmts()){
             worklist.push_back(stm.get());
         }
     }
