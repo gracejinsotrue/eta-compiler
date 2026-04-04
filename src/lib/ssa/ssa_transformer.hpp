@@ -40,5 +40,7 @@ private:
 
     /* Edge splitting. (Appel C 442). This function directly changes jump targets*/
     void split_edges(graph::BlockFlowGraph& graph);
+
+    void validate_ssa(graph::BlockFlowGraph& g);
 };
 }

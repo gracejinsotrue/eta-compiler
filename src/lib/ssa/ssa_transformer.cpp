@@ -7,13 +7,41 @@
 #include <functional>
 
 #ifndef NDEBUG
-#define BLOCK_CHECK(b) (b)->check();                                           
+    #define BLOCK_CHECK(b) (b)->check();    
+    #define SSA_CHECK(g) validate_ssa(g);                                       
 #else
   #define BLOCK_CHECK(b) ((void)0)
+  #define SSA_CHECK(g) ((void)0)
 #endif
 
 namespace eta::ssa{
 using StmList = std::list<std::unique_ptr<ir::Stmt>>;
+
+
+void SSATransformer::validate_ssa(graph::BlockFlowGraph& g) {
+    std::unordered_map<std::string, ir::Stmt*> def_map;
+    graph::DefUseVisitor collector;
+
+    //for all statements:
+    for (auto& block : g.blocks()) {
+        for (auto& stmt_ptr : block->stmts) {
+            ir::Stmt* stmt = stmt_ptr.get();
+            auto [defs, uses] = collector.get_def_use(*stmt);
+
+            for (const std::string& var : defs) {
+                // The Core SSA Requirement:
+                if (def_map.count(var) > 0) {
+                    std::cerr << "SSA Violation: Variable '" << var << "' defined multiple times.\n";
+                    std::cerr << "First def: " << def_map[var]->to_string() << "\n";
+                    std::cerr << "Second def: " << stmt->to_string() << "\n";
+                    assert(false && "SSA Multiple Definition Check Failed");
+                }
+                def_map[var] = stmt;
+            }
+        }
+    }
+}
+
 
 SSATransformer::SSATransformer(graph::BlockFlowGraph& g) : graph_(&g) {};
 
@@ -68,6 +96,8 @@ void SSATransformer::insert_phi_functions(graph::BlockFlowGraph& graph, Dominato
             }
         }
     }
+
+    graph.update_def_use();
 }
 
 static std::unordered_set<std::string> get_all_variables(graph::BlockFlowGraph& graph){
@@ -167,6 +197,10 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
     };
 
     rename(dom.get_start());
+    
+    graph.update_def_use();
+
+    SSA_CHECK(graph);
 }
 
 void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
@@ -224,16 +258,15 @@ void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
             );
         }
     }
+
+    graph.update_def_use();
 }
 
 void SSATransformer::transform(){
     split_edges(*graph_);
-    graph_->update_def_use(); //update cuz new blocks were added
     dom_ = DominatorTree(*graph_);
     insert_phi_functions(*graph_, dom_);
     rename_variables(*graph_, dom_);
-    //TODO: how should phi node contribute to def/use?
-    graph_->update_def_use(); //update cuz names changed.
 }
 
 void SSATransformer::un_phi(){
@@ -248,6 +281,7 @@ void SSATransformer::un_phi(){
             ir::Phi* phi = stm->get_phi();
             auto& preds = node->pred();
             for(size_t i = 0; i < preds.size(); i++){
+                //notice how preds[i] corresponds to phi's ith operand.
                 BasicBlock* pred_block = graph_->get_block(*preds[i]);
                 auto ir_move = ir::Move::make(ir::Temp::make(phi->dest_), ir::Temp::make(phi->vars_[i]->get_temp()->name()));
                 if(pred_block->has_terminator()){
