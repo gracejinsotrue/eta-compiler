@@ -71,6 +71,7 @@ void dead_code_elimination(graph::BlockFlowGraph& graph){
         if(graph.usesite(v).empty()){
             if(graph.defsite(v).empty()) continue;
             ir::Stmt* def_stmt = graph.defsite(v).front();
+            if (dead_set.count(def_stmt)) continue;
             if(is_pure(*def_stmt)){
                 auto [_, uses] = collector.get_def_use(*def_stmt); //save used variables
                 dead_set.insert(def_stmt);
@@ -100,10 +101,10 @@ void dead_code_elimination(graph::BlockFlowGraph& graph){
 
 
 void simple_const_propagation(graph::BlockFlowGraph& graph){
+    graph.update_def_use();
     BlockList& blocks = graph.blocks(); //make sure this is reference
     Substitutor subtor;
-
-    // auto[def, use] = get_sites(blocks);
+    std::unordered_set<ir::Stmt *> dead_set;
 
     std::deque<ir::Stmt*> worklist; //initially all statements
     for(auto& bb : blocks){
@@ -115,6 +116,7 @@ void simple_const_propagation(graph::BlockFlowGraph& graph){
     while(!worklist.empty()){
         ir::Stmt* stm = worklist.front();
         worklist.pop_front();
+        if (!stm || dead_set.count(stm)) continue;
         if(auto* phi = stm->get_phi()){
             //S is v ← φ(c,c,...,c) for some constant c
             auto& operands = phi->vars_;
@@ -129,9 +131,17 @@ void simple_const_propagation(graph::BlockFlowGraph& graph){
                 );
 
                 if (all_same_const) {
-                    //replace S by v ← c
-                    std::string dest = phi->dest_;
-                    // phi->replace(ir::Move::make(ir::Temp::make(dest), ir::Const::make(expected)));
+                    // replace S by v ← c
+                    // simulate by marking phi as dead and insert new move before it.
+                    auto new_stmt = ir::Move::make(
+                        ir::Temp::make(phi->dest_), 
+                        ir::Const::make(expected)
+                    );
+                    auto& stmts = phi->parent().give_stmt();
+                    auto it = phi->get_pos();
+                    auto inserted = stmts.insert(it, std::move(new_stmt));
+                    worklist.push_back(inserted->get());
+                    dead_set.insert(phi);
                 }
             }
         } else if (stm->is_move()){
@@ -140,10 +150,25 @@ void simple_const_propagation(graph::BlockFlowGraph& graph){
             if(ir::Temp* v = m->dest().get_temp()){ //skips mem dest.
                 uint64_t c = m->source().get_const()->value();
                 //stm->detach();
+                dead_set.insert(stm);
                 for(auto* T : graph.usesite(v->name())){
+                    if (!T || dead_set.count(T)) continue;
                     subtor.substitute(*T, v->name(), c);
                     worklist.push_back(T);
                 }
+            }
+        }
+    }
+
+
+    //remove dead sets
+    for (auto& bb : blocks) {
+        auto& stmts = bb->give_stmt();
+        for (auto it = stmts.begin(); it != stmts.end(); ) {
+            if (dead_set.count(it->get())) {
+                it = stmts.erase(it);
+            } else {
+                ++it;
             }
         }
     }

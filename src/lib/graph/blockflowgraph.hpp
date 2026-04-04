@@ -58,7 +58,7 @@ public:
     /* Transfers the ownership of the blocks to the caller. */
     BlockList return_blocks() { return std::move(blocks_); }
 
-    /* Updates the def and use sets for each block. */
+    /* Updates the def and use sets for each block. O(n)*/
     void update_def_use();
     
     void print(std::ostream& out);

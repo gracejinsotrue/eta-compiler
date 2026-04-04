@@ -282,7 +282,16 @@ void SSATransformer::un_phi(){
             for(size_t i = 0; i < preds.size(); i++){
                 //notice how preds[i] corresponds to phi's ith operand.
                 BasicBlock* pred_block = graph_->get_block(*preds[i]);
-                auto ir_move = ir::Move::make(ir::Temp::make(phi->dest_), ir::Temp::make(phi->vars_[i]->get_temp()->name()));
+                std::unique_ptr<ir::Expr> operand;
+                auto& var = phi->vars_[i];
+                if (var->is_temp()) {
+                    operand = ir::Temp::make(var->get_temp()->name());
+                } else if (var->is_const()) {
+                    operand = ir::Const::make(var->get_const()->value());
+                } else {
+                    throw std::runtime_error("Unexpected phi operand type during unphi");
+                }
+                auto ir_move = ir::Move::make(ir::Temp::make(phi->dest_), std::move(operand));
                 if(pred_block->has_terminator()){
                     auto it = std::prev(pred_block->end());
                     pred_block->insert(it, std::move(ir_move));
