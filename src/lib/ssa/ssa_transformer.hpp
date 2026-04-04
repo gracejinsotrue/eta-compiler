@@ -26,6 +26,9 @@ public:
     void print_graph(std::ofstream& out);
     void print_dom(std::ofstream& out);
     void print_frontier(std::ofstream& out);
+    
+    static void validate_ssa(graph::BlockFlowGraph& g);
+
 
 //helpers
 private:
@@ -40,7 +43,5 @@ private:
 
     /* Edge splitting. (Appel C 442). This function directly changes jump targets*/
     void split_edges(graph::BlockFlowGraph& graph);
-
-    void validate_ssa(graph::BlockFlowGraph& g);
 };
 }

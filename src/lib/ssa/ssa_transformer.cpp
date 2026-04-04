@@ -8,7 +8,7 @@
 
 #ifndef NDEBUG
     #define BLOCK_CHECK(b) (b)->check();    
-    #define SSA_CHECK(g) validate_ssa(g);                                       
+    #define SSA_CHECK(g) SSATransformer::validate_ssa(g);                                       
 #else
   #define BLOCK_CHECK(b) ((void)0)
   #define SSA_CHECK(g) ((void)0)
@@ -109,7 +109,7 @@ static std::unordered_set<std::string> get_all_variables(graph::BlockFlowGraph& 
             graph::DefUseVisitor collector;
             auto [def, use] = collector.get_def_use(*stm);
             all_vars.merge(std::move(def));
-            all_vars.merge(std::move(use));
+            //all_vars.merge(std::move(use));
         }
     }
     return all_vars;
