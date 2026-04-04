@@ -91,12 +91,12 @@ BlockList build_blocks(StmList stmts){
   auto begin_synthetic_block = [&]() {
     // Every block must begin with a label to make control-flow edges explicit.
     // If source IR falls into unlabeled statements, we synthesize one.
-    current->label = VarGen::make_label();
-    current->stmts.push_back(std::make_unique<Label>(current->label));
+    current->set_label(VarGen::make_label());
+    current->push_back(std::make_unique<Label>(current->label()));
   };
 
   auto close_current_block = [&]() {
-    if (!current->stmts.empty()) {
+    if (!current->empty()) {
       blocks.push_back(std::move(current));
       current = std::make_unique<BasicBlock>();
     }
@@ -112,26 +112,26 @@ BlockList build_blocks(StmList stmts){
       // If the current block is still "fall-through", terminate it with an
       // explicit jump to preserve control-flow when we later reorder blocks.
       
-      if (!current->stmts.empty()) {
+      if (!current->empty()) {
         if (!current->has_terminator()) {
-          current->stmts.push_back(Jump::make(Name::make(label->name())));
+          current->push_back(Jump::make(Name::make(label->name())));
         }
         close_current_block();
       }
       close_current_block();
       
 
-      current->label = label->name();
-      current->stmts.push_back(std::move(stmt));
+      current->label() = label->name();
+      current->push_back(std::move(stmt));
       continue;
     }
 
     // Unlabeled leading statements still need to live in a labeled block.
-    if (current->stmts.empty()) {
+    if (current->empty()) {
       begin_synthetic_block();
     }
 
-    current->stmts.push_back(std::move(stmt));
+    current->push_back(std::move(stmt));
 
     // Terminators close blocks immediately.
     if (current->has_terminator()) {
@@ -139,10 +139,10 @@ BlockList build_blocks(StmList stmts){
     }
   }
 
-  if (!current->stmts.empty()) {
+  if (!current->empty()) {
     // Ensure the final block has explicit control transfer.
     if (!current->has_terminator()) {
-      current->stmts.push_back(std::make_unique<Return2>());
+      current->push_back(std::make_unique<Return2>());
     }
     close_current_block();
   }
@@ -155,14 +155,13 @@ BlockList build_blocks(StmList stmts){
   return blocks;
 };
 
-StmList block_to_stmt(BlockList blocks){
+StmList block_to_stmt(BlockList &blocks) {
     StmList out;
     for (auto &block : blocks) {
-        for (auto &stmt : block->stmts) {
-            out.push_back(std::move(stmt));
-        }
+        auto &stmts = block->give_stmt();
+        out.splice(out.end(), stmts);
     }
     return out;
-};
+}
 
 }

@@ -36,7 +36,12 @@ public:
         return nullptr;
     }
 
+    //view only
     const std::list<std::unique_ptr<ir::Stmt>>& const stmt() { return stmts_; }
+    //give up owned statements
+    std::list<std::unique_ptr<ir::Stmt>>& give_stmt() { return stmts_; }
+    void set_label(std::string l) { label_ = l; }
+    std::string label() { return label_; }
     void push_back(std::unique_ptr<ir::Stmt> stm);
     void insert(std::list<std::unique_ptr<ir::Stmt>>::iterator iter, std::unique_ptr<ir::Stmt> stm);
     void erase(std::list<std::unique_ptr<ir::Stmt>>::iterator pos) { stmts_.erase(pos); }
