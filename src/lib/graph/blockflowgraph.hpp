@@ -48,6 +48,8 @@ public:
     /* Returns the address of the block representing a node. */
     BasicBlock* get_block(Node& n) { return node_to_block_[&n]; }
 
+    BlockList& blocks() { return blocks_; }
+
     /* Transfers the ownership of the blocks to the caller. */
     BlockList return_blocks() { return std::move(blocks_); }
 
