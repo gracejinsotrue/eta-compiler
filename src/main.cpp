@@ -173,7 +173,7 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
         graph.print(phi_out);
         eta::optim::dead_code_elimination(graph, blocks);
         graph.print(dead_out);
-        //eta::optim::simple_const_propagation(graph, blocks);
+        eta::optim::simple_const_propagation(graph, blocks);
         ssa.un_phi(graph);
 
         decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(std::move(blocks)));
