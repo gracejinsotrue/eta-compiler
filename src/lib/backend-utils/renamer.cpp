@@ -3,6 +3,7 @@
 namespace eta::util{
 
 void RenameVisitor::visit(ir::Temp &node) { 
+    if(node.is_special()) return;
     if(node.name() == original_ && in_def_ == rename_defs_) {
         node.change_name(replacement_); 
     }
@@ -17,7 +18,7 @@ void RenameVisitor::visit(ir::BinOp& node){
 }
 
 void RenameVisitor::visit(ir::Move& node){
-    if (auto* temp = dynamic_cast<ir::Temp*>(node.dest_ptr().get())) {
+    if (auto* temp = node.dest().get_temp()) {
             in_def_ = true;
             temp->accept(*this);
     } else {
@@ -55,6 +56,7 @@ void RenameVisitor::visit(ir::Phi& node){
     if(rename_defs_ && original_ == node.dest_) node.dest_ = replacement_;
     else if(!rename_defs_){
         for(size_t i = 0; i < node.vars_.size(); i++){
+            in_def_ = false;
             ir::Expr* operand = node.vars_[i].get();
             if(operand->is_temp()){
                 operand->accept(*this);

@@ -3,8 +3,7 @@
 namespace eta::util {
 
 void DefUseVisitor::visit(ir::Temp& node){
-    if(node.name().starts_with("_ARG")) return;
-    if(node.name().starts_with("_RV")) return;
+    if(node.is_special()) return;
     if(in_def){
         defs_.insert(node.name());
     } else {
@@ -49,6 +48,7 @@ void DefUseVisitor::visit(ir::Return2& node){
 }
 
 void DefUseVisitor::visit(ir::SCall& node){
+    in_def = false;
     for(auto& e : node.args()){
         e->accept(*this);
     }
@@ -57,9 +57,8 @@ void DefUseVisitor::visit(ir::SCall& node){
 void DefUseVisitor::visit(ir::Phi& node){
     defs_.insert(node.dest_);
     for(auto& var : node.vars_){
-        if(auto* tmp = var->get_temp()){
-            uses_.insert(tmp->name());
-        }
+        in_def = false;
+        var->accept(*this);
     }
 }
 

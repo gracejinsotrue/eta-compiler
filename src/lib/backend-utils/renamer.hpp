@@ -12,10 +12,6 @@ private:
 
 public:
     void rename(std::string original, std::string replacement, ir::Stmt& stmt, bool rename_def){
-        if(replacement.starts_with("_ARG")) return;
-        if(replacement.starts_with("_RV")) return;
-        if(original.starts_with("_ARG")) return;
-        if(original.starts_with("_RV")) return;
         original_ = original;
         replacement_ = replacement;
         rename_defs_ = rename_def;

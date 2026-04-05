@@ -3,8 +3,8 @@
 namespace eta::util {
 
 void Substitutor::substitute(Stmt& stm, std::string v, uint64_t c){
-    if(target_.starts_with("_ARG")) return;
-    if(target_.starts_with("_RV")) return;
+    if(v.starts_with("_ARG")) return;
+    if(v.starts_with("_RV")) return;
     target_ = v;
     constant_ = c;
     stm.accept(*this);
@@ -46,7 +46,6 @@ void Substitutor::visit(BinOp& node){
 
 
 void Substitutor::visit(Phi &node) {
-    // Phi functions have multiple operands. We check all of them.
     for (size_t i = 0; i < node.vars_.size(); ++i) {
         if (auto* tmp = node.vars_[i]->get_temp()) {
             if (tmp->name() == target_) {
