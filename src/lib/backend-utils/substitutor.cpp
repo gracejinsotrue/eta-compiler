@@ -50,7 +50,7 @@ void Substitutor::visit(Phi &node) {
     for (size_t i = 0; i < node.vars_.size(); ++i) {
         if (auto* tmp = node.vars_[i]->get_temp()) {
             if (tmp->name() == target_) {
-                node.set_oper(ir::Const::make(constant_), i);
+                node.set_oper(i, ir::Const::make(constant_));
             }
         } else {
             node.vars_[i]->accept(*this);
@@ -63,7 +63,7 @@ void Substitutor::visit(Return2 &node){
     for(size_t i = 0; i < exprs.size(); i++){
         ir::Expr* e = exprs[i].get();
         if (auto* tmp = e->get_temp()) {
-            if (tmp->name() == target_) node.set_value(ir::Const::make(constant_), i);
+            if (tmp->name() == target_) node.set_value(i, ir::Const::make(constant_));
         } else {
             e->accept(*this);
         }
@@ -82,7 +82,7 @@ void Substitutor::visit(SCall &node){
     auto& args = node.args();
     for(size_t i = 0; i < args.size(); i++){
         if(auto* tmp = args[i]->get_temp()){
-            if (tmp->name() == target_) node.set_arg(ir::Const::make(constant_), i);
+            if (tmp->name() == target_) node.set_arg(i, ir::Const::make(constant_));
         } else {
             args[i]->accept(*this);
         }

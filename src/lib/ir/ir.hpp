@@ -70,9 +70,14 @@ public:
   virtual bool is_const() const {return false;}
   virtual bool is_temp() const {return false; }
   virtual bool is_mem() const {return false;}
+  virtual bool is_binop() const {return false;}
+  virtual bool is_eseq() const { return false; }
+  virtual bool is_name() const { return false; }
   virtual Const* get_const() { return nullptr; }
   virtual Temp* get_temp() {return nullptr;}
   virtual Mem* get_mem() {return nullptr;}
+  virtual BinOp* get_binop() {return nullptr;}
+  virtual ESeq* get_eseq() { return nullptr; }
 };
 
 // Base class for all IR statements (nodes executed for side effects).
@@ -159,8 +164,8 @@ public:
   // expr ptr returns reference so folding can swap the node out if needed
   std::unique_ptr<Expr> &expr_ptr() { return expr_; }
   std::string to_string(size_t depth = 0) override;
-  bool is_mem() { return true; }
-  Mem* get_mem() { return this; }
+  bool is_mem() const override { return true; }
+  Mem* get_mem() override { return this; }
   void change_address(std::unique_ptr<Expr> e) { expr_ = std::move(e); }
   static std::unique_ptr<Mem> make(decltype(expr_) expr) {
     return std::make_unique<Mem>(std::move(expr));
@@ -177,6 +182,7 @@ public:
   Name(std::string name) : name_(name) {};
   std::string name() { return name_; }
   std::string to_string(size_t depth = 0) override;
+  bool is_name() const override {return true;}
   static std::unique_ptr<Name> make(std::string name) {
     return std::make_unique<Name>(name);
   }
@@ -277,6 +283,9 @@ public:
   void set_left(std::unique_ptr<Expr> l){ left_ = std::move(l); }
   void set_right(std::unique_ptr<Expr> r){ right_ = std::move(r); }
 
+  bool is_binop() const override { return true; }
+  BinOp* get_binop() override { return this; }
+
   std::string to_string(size_t depth) override;
   static std::unique_ptr<BinOp> make(OpType op_type, decltype(left_) left,
                                      decltype(right_) right) {
@@ -297,6 +306,8 @@ public:
       : stmt_(std::move(stmt)), expr_(std::move(expr)) {}
   Stmt &stmt() { return *stmt_; }
   Expr &expr() { return *expr_; }
+  bool is_eseq() const override { return true; }
+  ESeq* get_eseq() override { return this; }
   std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
@@ -312,8 +323,12 @@ public:
   ECall(std::unique_ptr<Expr> target, std::vector<std::unique_ptr<Expr>> args, uint64_t rets)
       : target_(std::move(target)), args_(std::move(args)), n_rets_(rets) {};
   Expr &target() { return *target_; }
+  std::unique_ptr<Expr>& target_ptr() { return target_; }
   std::vector<std::unique_ptr<Expr>> &args() { return args_; }
   uint64_t nrets() {return n_rets_; }
+
+  void set_target(std::unique_ptr<Expr> e) { target_ = std::move(e); }
+  void set_arg(size_t i, std::unique_ptr<Expr> e) { args_.at(i) = std::move(e); }
   std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
@@ -439,7 +454,7 @@ public:
   std::vector<std::unique_ptr<Expr>>& exprs() { return exprs_; };
   bool is_terminator() const override { return true; };
   Return2* get_return() override { return this; }
-  void set_value(std::unique_ptr<Expr> e, size_t i) {exprs_.at(i) = std::move(e); }
+  void set_value(size_t i, std::unique_ptr<Expr> e) {exprs_.at(i) = std::move(e); }
   WITH_ACCEPT_IR()
 };
 
@@ -476,7 +491,7 @@ public:
   decltype(args_) &args() { return args_; }
   uint64_t n_rets() { return n_rets_; }
 
-  void set_arg(std::unique_ptr<Expr> arg, size_t i) { args_.at(i) = std::move(arg); }
+  void set_arg(size_t i, std::unique_ptr<Expr> arg) { args_.at(i) = std::move(arg); }
   std::string to_string(size_t depth = 0) override;
   static std::unique_ptr<SCall> make(uint64_t n_rets, decltype(target_) target,
                                      decltype(args_) args) {
@@ -493,7 +508,7 @@ public:
   Phi(std::string d, std::vector<std::unique_ptr<Expr>> v) : dest_(d), vars_(std::move(v)) {}
   bool is_phi() const {return true;}
   Phi* get_phi() { return this; }
-  void set_oper(std::unique_ptr<Expr> val, size_t idx) { vars_.at(idx) = std::move(val); }
+  void set_oper(size_t idx, std::unique_ptr<Expr> val) { vars_.at(idx) = std::move(val); }
   std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR();
 };
