@@ -85,7 +85,7 @@ namespace eta::canon {
 
         stmts.push_back(scall(node.nrets(), std::move(name_lowered.expr), std::move(new_args)));
 
-        result_ = Result{std::move(stmts), temp("_RV1")};
+        result_ = Result{std::move(stmts), temp("_RV1", true)};
     }
 
 

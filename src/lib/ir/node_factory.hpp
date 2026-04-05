@@ -18,8 +18,8 @@ namespace eta::ir::node_factory {
         return std::make_unique<eta::ir::Const>(value);
     }
 
-    inline std::unique_ptr<Expr> temp(const std::string& name) {
-        return std::make_unique<eta::ir::Temp>(name);
+    inline std::unique_ptr<Expr> temp(const std::string& name, const bool special = false) {
+        return std::make_unique<eta::ir::Temp>(name, special);
     }
 
     inline std::unique_ptr<Expr> name(const std::string& n) {

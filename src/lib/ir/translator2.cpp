@@ -332,7 +332,7 @@ void IRTranslator::visit(ast::Assignment& node) {
         stmts.push_back(expstmt(trans_expr(*rhs[0]))); 
 
         for (size_t i = 0; i < lhs.size(); ++i) {
-            move_to_target(lhs[i].get(), temp("_RV" + std::to_string(i + 1)));
+            move_to_target(lhs[i].get(), temp("_RV" + std::to_string(i + 1), true));
         }
 
     } else if (lhs.size() == rhs.size()) { //TODO: this creates additional move for single assignment too.
@@ -533,7 +533,7 @@ void IRTranslator::visit(ast::FunctionDef& node){
         moves.emplace_back(
             mov(
                 temp(tmp_param),
-                temp(mangler_.mangle_arg(i+1))
+                temp(mangler_.mangle_arg(i+1), true)
             )
         );
     }

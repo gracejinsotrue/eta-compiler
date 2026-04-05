@@ -86,19 +86,7 @@ private:
   canon::BasicBlock* parent_block_;
   std::list<std::unique_ptr<Stmt>>::iterator block_pos_;
 
-  /* delete itself from the program O(1).
-   * This was implemented to support fast deletion, but it
-   * might be REALLY bad for dangling pointer problem.
-   * TODO: temporarily moved to priavate.
-  */
-  void detach();
-  void replace(std::unique_ptr<Stmt> new_stmt);
-
-
 public:
-  std::unordered_map<std::string, std::list<ir::Stmt*>::iterator> use_map_;
-  std::unordered_map<std::string, std::list<ir::Stmt*>::iterator> def_map_;
-
   canon::BasicBlock& parent() { if(!parent_block_) throw std::runtime_error("This stmt has no parent"); return *parent_block_; }
   void set_parent(canon::BasicBlock& block) { parent_block_ = &block; }
   void set_pos(std::list<std::unique_ptr<Stmt>>::iterator it) { block_pos_ = it; }
@@ -139,12 +127,15 @@ public:
 class Temp : public Expr {
 private:
   std::string name_;
+  // whether this temp is special register.
+  bool special_ = false;
 
 public:
-  Temp(std::string name) : name_(name) {};
+  Temp(std::string name, bool special = false) : name_(name), special_(special) {};
   std::string &name() { return name_; }
   void change_name(std::string to) { name_ = to; }
   bool is_temp() const override {return true; }
+  bool is_special() { return special_; }
   Temp* get_temp() override { return this; }
   std::string to_string(size_t depth = 0) override;
   static std::unique_ptr<Temp> make(std::string name) {
