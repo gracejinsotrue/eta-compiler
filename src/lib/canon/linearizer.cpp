@@ -153,6 +153,59 @@ namespace eta::canon {
         }
     }
 
+    // void Linearizer::visit(Move &node) {
+    //     auto dst = lower_expr(node.dest());
+    //     auto src = lower_expr(node.source());
+
+    //     std::vector<std::unique_ptr<Stmt>> stmts;
+
+    //     // Case 1: TEMP destination
+    //     if (auto* t = dst.expr->get_temp()) {
+    //         stmts = std::move(dst.stmts);
+
+    //         stmts.insert(stmts.end(),
+    //             std::make_move_iterator(src.stmts.begin()),
+    //             std::make_move_iterator(src.stmts.end())
+    //         );
+
+    //         stmts.push_back(mov(temp(t->name()), std::move(src.expr)));
+    //         result_ = Result{std::move(stmts), nullptr};
+    //         return;
+    //     }
+
+    //     // Case 2: MEM destination
+    //     if (auto* m = dst.expr->get_mem()) {
+    //         stmts = std::move(dst.stmts);
+
+    //         // Step 1: evaluate address into temp
+    //         std::string t_addr = VarGen::make_temp();
+    //         stmts.push_back(mov(temp(t_addr), std::move(m->expr_ptr())));
+
+    //         // Step 2: evaluate source
+    //         stmts.insert(stmts.end(),
+    //             std::make_move_iterator(src.stmts.begin()),
+    //             std::make_move_iterator(src.stmts.end())
+    //         );
+
+    //         // Step 3: if source is MEM → force temp
+    //         std::unique_ptr<Expr> final_src = std::move(src.expr);
+
+    //         if (final_src->is_mem()) {
+    //             std::string t_val = VarGen::make_temp();
+    //             stmts.push_back(mov(temp(t_val), std::move(final_src)));
+    //             final_src = temp(t_val);
+    //         }
+
+    //         // Step 4: final move
+    //         stmts.push_back(mov(mem(temp(t_addr)), std::move(final_src)));
+
+    //         result_ = Result{std::move(stmts), nullptr};
+    //         return;
+    //     }
+
+    //     throw std::runtime_error("Invalid MOVE destination");
+    // }
+
     void Linearizer::visit(Return2 &node) {
         std::vector<std::unique_ptr<Stmt>> final_stmts;
         std::vector<std::unique_ptr<Expr>> clean_exprs;

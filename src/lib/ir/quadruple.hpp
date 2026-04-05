@@ -7,6 +7,7 @@
 namespace eta::ir{
 class QuadrupleVisitor : public Visitor {
 private:
+    std::unique_ptr<Expr> do_eseq(std::unique_ptr<Expr>& e);
     
 public:
     void quadruple(CompUnit& root);    
@@ -21,9 +22,8 @@ public:
     void visit(SSeq &node) override;
     void visit(SCall &node) override;
     void visit(FuncDecl &node) override;
-    void visit(CompUnit &node) override;
-
-
+    
+    void visit(CompUnit &node) override{};
     void visit(Const &node) override {};
     void visit(Temp &node) override {};
     void visit(Name &node) override {};
