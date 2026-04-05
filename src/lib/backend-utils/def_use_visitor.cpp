@@ -41,15 +41,15 @@ void DefUseVisitor::visit(ir::CJump& node){
 }
 
 void DefUseVisitor::visit(ir::Return2& node){
-    in_def = false;
     for(auto& e : node.exprs()){
+        in_def = false;
         e->accept(*this);
     }
 }
 
 void DefUseVisitor::visit(ir::SCall& node){
-    in_def = false;
     for(auto& e : node.args()){
+        in_def = false;
         e->accept(*this);
     }
 }

@@ -270,6 +270,30 @@ void SSATransformer::transform(graph::BlockFlowGraph& graph, BlockList& blocks){
     rename_variables(graph, dom_);
 }
 
+/**
+ * This function removes phi functions and appends move statements in the block's predecessors.
+ * There are some tricky edge cases, which breaks unphi with copy propagation (i think).
+ * In particular, when there are more than one phi functions, we cannot naively insert
+ * moves to predecessors because they might create dependencies.
+ * 
+ * For example, suppose we have a ← 𝜙(b) and b ← 𝜙(c). These can be translated into two:
+ * a ← b then b ← c, or b ← c then a ← b.
+ * The values held by the temporaries are different in the two scenarios.
+ * This is called the "Swap Problem".
+ * 
+ * To fix this, we need to order the moves so that read comes before any writes.
+ * So, in the above example, the first scenario is correct because a reads b before
+ * c overwrites b.
+ * 
+ * We can use topological sort on dependency graph of moves, and break cycle when
+ * necessary by introducing new temporaries.
+ * 
+ * G(V,E): V = move nodes, E = (m1, m2) if m2.dst = m1.src. i.e., "m1 uses m2's dst"
+ * By topologically sorting, we are ordering moves from one with no incoming edges.
+ * No incoming edge means no moves use its dst, which means safe to emit.
+ * 
+ * When there is cycle, we have to break using temporary.
+*/
 void SSATransformer::un_phi(graph::BlockFlowGraph& graph){
     // for each node, and for each phi in it,
     // insert move instruction to its predecessor based on index.
@@ -277,30 +301,99 @@ void SSATransformer::un_phi(graph::BlockFlowGraph& graph){
     for(auto& node : graph.nodes()){
         BasicBlock* block = graph.get_block(*node);
         BLOCK_CHECK(block);
-        for(auto& stm : block->stmts()){
-            if(!stm->is_phi()) continue;
-            ir::Phi* phi = stm->get_phi();
-            auto& preds = node->pred();
-            for(size_t i = 0; i < preds.size(); i++){
-                //notice how preds[i] corresponds to phi's ith operand.
-                BasicBlock* pred_block = graph.get_block(*preds[i]);
-                std::unique_ptr<ir::Expr> operand;
+
+        std::vector<ir::Phi*> phis;
+        for (auto& stm : block->give_stmt()) {
+            if(stm->is_label()) continue;
+            if (!stm->is_phi()) break; //assume block invariant.
+            phis.push_back(stm->get_phi());
+        }
+
+        auto& preds = node->pred();
+
+        for(size_t i = 0; i < preds.size(); i++){ //for each predecessor of this block:
+            //notice how preds[i] corresponds to phi's ith operand.
+            BasicBlock* pred_block = graph.get_block(*preds[i]);
+
+            std::vector<std::pair<std::string, std::unique_ptr<ir::Expr>>> pending_moves;
+
+            for (auto* phi : phis) { //translate phi to move stmts.
+                std::unique_ptr<ir::Expr> dst = ir::Temp::make(phi->dest_);
+                std::unique_ptr<ir::Expr> src; //construct src in move(dst, src).
                 auto& var = phi->vars_[i];
+
                 if (var->is_temp()) {
-                    operand = ir::Temp::make(var->get_temp()->name());
+                    src = ir::Temp::make(var->get_temp()->name());
                 } else if (var->is_const()) {
-                    operand = ir::Const::make(var->get_const()->value());
+                    src = ir::Const::make(var->get_const()->value());
                 } else {
                     throw std::runtime_error("Unexpected phi operand type during unphi");
                 }
-                auto ir_move = ir::Move::make(ir::Temp::make(phi->dest_), std::move(operand));
-                if(pred_block->has_terminator()){
-                    auto it = std::prev(pred_block->end());
-                    pred_block->insert(it, std::move(ir_move));
-                } else {
-                    pred_block->push_back(std::move(ir_move));
+
+                pending_moves.push_back({phi->dest_, std::move(src)});
+            }
+
+            std::vector<std::unique_ptr<ir::Stmt>> move_stmts;
+
+            // Process moves until the pending list is empty
+            while (!pending_moves.empty()) {
+                bool made_progress = false;
+
+                // Step 1: Find a move that is safe to emit
+                for (auto it = pending_moves.begin(); it != pending_moves.end(); ++it) {
+                    bool dest_is_read_by_others = false;
+
+                    for (auto other = pending_moves.begin(); other != pending_moves.end(); ++other) {
+                        if (it == other) continue;
+                        // Check if 'other' reads 'it's destination
+                        if (other->second->is_temp() && 
+                            other->second->get_temp()->name() == it->first) {
+                            dest_is_read_by_others = true;
+                            break;
+                        }
+                    }
+
+                    if (!dest_is_read_by_others) {
+                        // Safe! Nobody else needs the old value of this destination.
+                        move_stmts.push_back(ir::Move::make(
+                            ir::Temp::make(it->first), 
+                            std::move(it->second)
+                        ));
+                        pending_moves.erase(it);
+                        made_progress = true;
+                        break; // Restart the while loop with the smaller set
+                    }
+                }
+
+                // Step 2: Handle Cycles (The true Swap Problem)
+                if (!made_progress && !pending_moves.empty()) {
+                    // We are stuck in a cycle (e.g., a <- b, b <- a). 
+                    // Pop the last move and break the cycle with a temp.
+                    auto cycle_move = std::move(pending_moves.back());
+                    pending_moves.pop_back();
+
+                    auto tmp = VarGen::make_temp();
+
+                    // Safely store the source value into a temp
+                    move_stmts.push_back(ir::Move::make(
+                        ir::Temp::make(tmp), 
+                        std::move(cycle_move.second)
+                    ));
+
+                    // Put the move back, but now it reads from the safe temp
+                    pending_moves.push_back({
+                        cycle_move.first, 
+                        ir::Temp::make(tmp)
+                    });
                 }
             }
+
+            // Insert into the block...
+            auto it = pred_block->has_terminator() && !pred_block->give_stmt().empty()
+                ? std::prev(pred_block->end())
+                : pred_block->end();
+
+            pred_block->give_stmt().insert(it, std::make_move_iterator(move_stmts.begin()), std::make_move_iterator(move_stmts.end()));
         }
     }
 
