@@ -33,28 +33,28 @@ static std::unordered_set<std::string> get_all_variables(BlockList& blocks){
     return all_vars;
 }
 
-using Sites = std::unordered_map<std::string, std::unordered_set<ir::Stmt*>>;
+using UseSite = std::unordered_map<std::string, std::unordered_set<ir::Stmt*>>;
+using DefSite = std::unordered_map<std::string, ir::Stmt*>;
 /* Returns [defsites, usesites].*/
 //Todo: temporary O(n)
-static std::pair<Sites, Sites> get_sites(BlockList& blocks, std::unordered_set<ir::Stmt*> dead_set){
-    std::unordered_map<std::string, std::unordered_set<ir::Stmt*>> defsites;
-    std::unordered_map<std::string, std::unordered_set<ir::Stmt*>> usesites;
+static std::pair<DefSite, UseSite> get_sites(BlockList& blocks){
+    DefSite defsite;
+    UseSite usesites;
         for(auto& bb : blocks){
         for(auto& stm : bb->stmts()){
-            if(dead_set.contains(stm.get())) continue;
             util::DefUseVisitor collector;
             auto [def, use] = collector.get_def_use(*stm);
-            for(auto& d : def) defsites[d].insert(stm.get());
+            if(def.size() > 1) throw std::runtime_error("not in ssa form");
+            for(auto& d : def) defsite[d] = stm.get();
             for(auto& u : use) usesites[u].insert(stm.get());
         }
     }
 
-    return {defsites, usesites};
+    return {defsite, usesites};
 }
 
 
 /* This is a simple heuristic. */
-//TODO: perhaps mem in source is not pure, but we need visitor for that.
 static bool is_pure(ir::Stmt& stm){
     if(stm.is_phi()) return true;
     if(!stm.is_move()) return false;
@@ -80,24 +80,23 @@ void dead_code_elimination(graph::BlockFlowGraph& graph, BlockList& blocks){
         std::make_move_iterator(all.end())
     );
 
-    util::DefUseVisitor collector;
     std::unordered_set<ir::Stmt *> dead_set;
-    auto [defsite, usesite] = get_sites(blocks, dead_set);
+    auto [defsite, usesite] = get_sites(blocks);
 
     while(!W.empty()){
         std::string v = W.front();
         W.pop_front();
         if(usesite[v].empty()){
-            if(defsite[v].empty()) continue;
-            ir::Stmt* def_stmt = *defsite[v].begin();
+            if(!defsite.contains(v)) continue;
+            ir::Stmt* def_stmt = defsite[v];
             if (dead_set.count(def_stmt)) continue;
             if(is_pure(*def_stmt)){
+                util::DefUseVisitor collector;
                 auto [_, uses] = collector.get_def_use(*def_stmt); //save used variables
                 dead_set.insert(def_stmt);
-                defsite[v].erase(def_stmt);
+                defsite.erase(v);
                 for(std::string x : uses){
                     usesite[x].erase(def_stmt);
-                    //(def_stmt->use_map_[x]);
                     W.push_back(x);
                 }
             }
@@ -123,11 +122,9 @@ void dead_code_elimination(graph::BlockFlowGraph& graph, BlockList& blocks){
 
 /* TODO:: BROKEN when I add copy propagation. */
 void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
-    util::Substitutor subtor;
-    util::RenameVisitor renamer;
     std::unordered_set<ir::Stmt *> dead_set;
 
-    auto [defsite, usesite] = get_sites(blocks, dead_set);
+    auto [defsite, usesite] = get_sites(blocks);
 
     std::deque<ir::Stmt*> worklist; //initially all statements
     for(auto& bb : blocks){
@@ -163,34 +160,40 @@ void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
                     );
                     auto& stmts = phi->parent().give_stmt();
                     auto it = phi->get_pos();
+                    //keep the old one alive in memory.
                     auto inserted = stmts.insert(it, std::move(new_stmt));
                     worklist.push_back(inserted->get());
                     dead_set.insert(phi);
                 }
             }
         } else if (ir::Move* m = stm->get_move()){
-            if(m->dest().is_mem()) continue; //skip mem
-            if(m->source().is_const()){ //const propagation
-                if(ir::Temp* tmp = m->dest().get_temp()){ //probably safe to just cast, but why not.
-                    uint64_t con = m->source().get_const()->value();
-                    dead_set.insert(stm);
-                    for(auto* user : usesite[tmp->name()]){
-                        if(!user || dead_set.count(user)) continue;
-                        subtor.substitute(*user, tmp->name(), con);
-                        worklist.push_back(user);
-                    }
+            ir::Expr& src = m->source();
+            ir::Expr& dst = m->dest();
+            if(!dst.is_temp()) continue; //skip mem
+            if(src.is_const()){ //const propagation
+                ir::Temp* tmp = dst.get_temp();
+                uint64_t con = src.get_const()->value();
+                dead_set.insert(stm);
+                for(auto* user : usesite[tmp->name()]){
+                    if(!user || dead_set.count(user)) continue;
+                    util::Substitutor subtor;
+                    subtor.substitute(*user, tmp->name(), con);
+                    worklist.push_back(user);
                 }
                 //TODO: FIX THIS *******************
-            } else if (m->source().is_temp()){ //copy propagation
-                if(ir::Temp* tmp = m->dest().get_temp()){
-                    std::string con = m->source().get_temp()->name();
-                    dead_set.insert(stm);
-                    for(auto* user : usesite[tmp->name()]){
-                        if(!user || dead_set.count(user)) continue;
-                        renamer.rename(tmp->name(), con, *user, false);
-                        worklist.push_back(user);
-                    }
+                //copy propagation
+            } else if (src.is_temp() && !src.get_temp()->is_special()){ //ignore RV and ARG
+                ir::Temp* tmp = dst.get_temp();
+                std::string src_name = src.get_temp()->name();
+                dead_set.insert(stm);
+                for(auto* user : usesite[tmp->name()]){
+                    if(!user || dead_set.count(user)) continue;
+                    util::RenameVisitor renamer; //reset internal fields.
+                    renamer.rename(tmp->name(), src_name, *user, false);
+                    usesite[src_name].insert(user);
+                    worklist.push_back(user);
                 }
+                usesite[tmp->name()].clear();
             }
         }
     }
