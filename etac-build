@@ -2,30 +2,24 @@
 
 # Creates a separate build for ethscript testing purpose.
 # Only run in Docker.
-BUILD_TYPE=${BUILD_TYPE:-${1:-Release}}
-
-BUILD_DIR="test-build-release"
-[ "$BUILD_TYPE" = "Debug" ] && BUILD_DIR="test-build-debug"
-
 
 chmod +x ./cmake-init
 
 # Only run cmake configure if test-build doesn't exist yet
-if [ ! -d "$BUILD_DIR" ]; then
+if [ ! -d test-build ]; then
   # Custom configuration if running Etac on Apple Silicon, since flex doesn't work out of the box.
   if [ -x /opt/homebrew/opt/flex/bin/flex ] && [ -f /opt/homebrew/opt/flex/include/FlexLexer.h ]; then
-    cmake -B "$BUILD_DIR"\
-      -DCMAKE_BUILD_TYPE=$BUILD_TYPE \
+    cmake -B test-build \
       -DFLEX_EXECUTABLE=/opt/homebrew/opt/flex/bin/flex \
       -DFLEX_INCLUDE_DIR=/opt/homebrew/opt/flex/include
   else #Docker Configuration
     export CC=/usr/bin/gcc-13
     export CXX=/usr/bin/g++-13
-    cmake -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=$BUILD_TYPE
+    cmake -B test-build
   fi
 fi
 
 # Incremental build — CMake only recompiles changed sources
-cmake --build "$BUILD_DIR" -j 4
+cmake --build test-build -j 4
 
-mv "$BUILD_DIR"/etac etac
+mv test-build/etac etac

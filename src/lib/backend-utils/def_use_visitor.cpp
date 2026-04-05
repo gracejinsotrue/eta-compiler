@@ -21,9 +21,9 @@ void DefUseVisitor::visit(ir::BinOp& node){
 }
 
 void DefUseVisitor::visit(ir::Move& node){
-    if (auto* temp = dynamic_cast<ir::Temp*>(node.dest_ptr().get())) {
-            in_def = true;
-            temp->accept(*this);
+    if (auto* temp = node.dest().get_temp()) {
+        in_def = true;
+        temp->accept(*this);
     } else {
         // If it's a Mem, the interior is a USE, even though it's on the LHS
         in_def = false;

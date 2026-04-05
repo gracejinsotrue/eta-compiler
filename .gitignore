@@ -3,8 +3,8 @@
 .vscode
 
 # generated files
-build*
-test-build*
+build
+test-build
 .cache
 test-build
 test-folder

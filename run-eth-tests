@@ -1,13 +1,5 @@
 #!/bin/bash
 
-# ::How to use this script::
-# 1. Attach to docker container.
-# 2. Remove all test builds in shared folder.
-# 3. Go to home/student/eth folder.
-# 4. Run ../shared/run-eth-tests with optinal --debug flag.
-# 5. If debug flag, then the test output will be verbose and will check class invariants.
-
-
 tests=(
     "./tests/pa1"
     "./tests/pa2" 
@@ -18,23 +10,9 @@ tests=(
     "../shared/tests/pa4-custom"
 )
 
-
-BUILD_TYPE="Release"
-
-for arg in "$@"; do
-    case $arg in
-        --debug)
-            BUILD_TYPE="Debug"
-            shift
-            ;;
-    esac
-done
-
-export BUILD_TYPE
-
 for TEST in "${tests[@]}"; do
     echo "running tests under $TEST"
-    if ! eth -ec -compilerpath ../shared -testpath "$TEST" "$TEST/ethScript"; then
+    if ! eth -ec -compilerpath ../shared -testpath $TEST $TEST/ethScript; then
         failed+=("$TEST")
     fi
 done

@@ -58,7 +58,13 @@ static std::pair<DefSite, UseSite> get_sites(BlockList& blocks){
 static bool is_pure(ir::Stmt& stm){
     if(stm.is_phi()) return true;
     if(!stm.is_move()) return false;
-    if(!(stm.get_move()->dest().is_temp())) return false;
+    if(auto* m = stm.get_move()){
+        ir::Expr& dst = m->dest();
+        ir::Expr& src = m->source();
+        if(dst.is_mem()) return false;
+        if(dst.get_temp()->is_special()) return false;
+        if(src.is_temp() && src.get_temp()->is_special()) return false;
+    }
     return true;
 }
 
@@ -170,6 +176,7 @@ void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
             ir::Expr& src = m->source();
             ir::Expr& dst = m->dest();
             if(!dst.is_temp()) continue; //skip mem
+            if(dst.get_temp()->is_special()) continue;
             if(src.is_const()){ //const propagation
                 ir::Temp* tmp = dst.get_temp();
                 uint64_t con = src.get_const()->value();
@@ -178,9 +185,9 @@ void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
                     if(!user || dead_set.count(user)) continue;
                     util::Substitutor subtor;
                     subtor.substitute(*user, tmp->name(), con);
+                    //usesite[tmp->name()].erase(user);
                     worklist.push_back(user);
                 }
-                //TODO: FIX THIS *******************
                 //copy propagation
             } else if (src.is_temp() && !src.get_temp()->is_special()){ //ignore RV and ARG
                 ir::Temp* tmp = dst.get_temp();
@@ -193,7 +200,9 @@ void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
                     usesite[src_name].insert(user);
                     worklist.push_back(user);
                 }
-                usesite[tmp->name()].clear();
+                if (tmp->name() != src_name){
+                    usesite[tmp->name()].clear();
+                }
             }
         }
     }

@@ -143,45 +143,45 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       */
       //Note: we generally don't want main() to loop over the CompUnit's subtrees.
       //This is just an example.
-      std::ofstream start_out;
-      std::ofstream dom_out;
-      std::ofstream frontier_out;
-      std::ofstream phi_out;
-      std::ofstream unphi_out;
-      std::ofstream dead_out;
-      for(auto& [name, decl] : lir->functions()){
-        // start_out.open("./ssa-test/start-" + name +".dot");
-        // dom_out.open("./ssa-test/dom-" + name +".dot");
-        // frontier_out.open("./ssa-fontier-"+name+".frontier");
-        // phi_out.open("./ssa-test/phi-" + name +".dot");
-        // dead_out.open("./ssa-test/dead-" + name +".dot");
+      // std::ofstream start_out;
+      // std::ofstream dom_out;
+      // std::ofstream frontier_out;
+      // std::ofstream phi_out;
+      // std::ofstream unphi_out;
+      // std::ofstream dead_out;
+      // for(auto& [name, decl] : lir->functions()){
+      //   // start_out.open("./ssa-test/start-" + name +".dot");
+      //   // dom_out.open("./ssa-test/dom-" + name +".dot");
+      //   // frontier_out.open("./ssa-fontier-"+name+".frontier");
+      //   // phi_out.open("./ssa-test/phi-" + name +".dot");
+      //   // dead_out.open("./ssa-test/dead-" + name +".dot");
 
-        auto body = std::move(decl->body_ptr());
-        auto seq = dynamic_cast<eta::ir::SSeq*>(body.get());
-        std::vector<std::unique_ptr<eta::ir::Stmt>> linear_stmts = std::move(seq->stmts());
-        std::list<std::unique_ptr<eta::ir::Stmt>> lst(
-            std::make_move_iterator(linear_stmts.begin()),
-            std::make_move_iterator(linear_stmts.end())
-        );
-        auto blocks = eta::canon::build_blocks(std::move(lst));
+      //   auto body = std::move(decl->body_ptr());
+      //   auto seq = dynamic_cast<eta::ir::SSeq*>(body.get());
+      //   std::vector<std::unique_ptr<eta::ir::Stmt>> linear_stmts = std::move(seq->stmts());
+      //   std::list<std::unique_ptr<eta::ir::Stmt>> lst(
+      //       std::make_move_iterator(linear_stmts.begin()),
+      //       std::make_move_iterator(linear_stmts.end())
+      //   );
+      //   auto blocks = eta::canon::build_blocks(std::move(lst));
 
-        eta::graph::BlockFlowGraph graph(blocks);
-        eta::ssa::SSATransformer ssa;
-        //graph.print(start_out);
-        ssa.transform(graph, blocks);
-        // ssa.print_dom(dom_out);
-        //graph.print(phi_out);
-        eta::optim::dead_code_elimination(graph, blocks);
-        //graph.print(dead_out);
-        eta::optim::simple_const_propagation(graph, blocks);
-        ssa.un_phi(graph);
+      //   eta::graph::BlockFlowGraph graph(blocks);
+      //   eta::ssa::SSATransformer ssa;
+      //   //graph.print(start_out);
+      //   ssa.transform(graph, blocks);
+      //   // ssa.print_dom(dom_out);
+      //   //graph.print(phi_out);
+      //   eta::optim::dead_code_elimination(graph, blocks);
+      //   //graph.print(dead_out);
+      //   eta::optim::simple_const_propagation(graph, blocks);
+      //   ssa.un_phi(graph);
 
-        decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(std::move(blocks)));
-        start_out.close();
-        dom_out.close();
-        phi_out.close();
-        dead_out.close();
-      }
+      //   decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(std::move(blocks)));
+      //   start_out.close();
+      //   dom_out.close();
+      //   phi_out.close();
+      //   dead_out.close();
+      // }
 
       eta::canon::TraceScheduler scheduler;
       scheduler.trace_schedule(*lir);
@@ -252,6 +252,9 @@ std::ofstream create_ofstream(const std::filesystem::path& base, const std::file
  * Note that main owns all the streams!!
  */
 int main(int argc, char **argv) {
+
+  return 0;
+
   // CLI11 requires long options to use --; rewrite -sourcepath to
   // --sourcepath so spec's single-dash form works
   for (int i = 1; i < argc; ++i) {
