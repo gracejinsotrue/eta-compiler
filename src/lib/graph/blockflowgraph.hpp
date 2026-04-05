@@ -46,7 +46,9 @@ public:
     Node* get_start() const { return start_; }
 
     /* Returns the address of the block representing a node. */
-    BasicBlock* get_block(Node& n) { return node_to_block_[&n]; }
+    BasicBlock* get_block(Node& n) { return node_to_block_.at(&n); }
+    Node* get_node(BasicBlock& b) { return block_to_node_.at(&b); }
+    Node* get_node(std::string label) { return label_to_node_.at(label); }
 
     /* Updates the def and use sets for each block. O(n)*/
     void update_def_use();

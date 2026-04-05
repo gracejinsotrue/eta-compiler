@@ -51,6 +51,8 @@ public:
 
     /* Check basic block invariant */
     void check();
+
+    std::vector<ir::Phi*> phi_functions();
 };
 
 

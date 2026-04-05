@@ -211,7 +211,7 @@ static std::unique_ptr<ir::Expr> fold_binop(ir::OpType op, size_t l, size_t r) {
 
 
 /* TODO:: BROKEN when I add copy propagation. */
-void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
+void copy_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
     std::unordered_set<ir::Stmt *> dead_set;
 
     auto [defsite, usesite] = get_sites(blocks);
@@ -227,7 +227,7 @@ void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
         ir::Stmt* stm = worklist.front();
         worklist.pop_front();
         if (!stm || dead_set.count(stm)) continue;
-        if(ir::Phi* phi = stm->get_phi()){
+        if(ir::Phi* phi = stm->get_phi()){ //const propagation
             //S is v ← φ(c,c,...,c) for some constant c
             //maybe able to save computation by saving progress in phi node itself.
             auto& operands = phi->vars_;
@@ -248,13 +248,31 @@ void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
                         ir::Temp::make(phi->dest_), 
                         ir::Const::make(expected)
                     );
-                    auto& stmts = phi->parent().give_stmt();
-                    auto it = phi->get_pos();
                     //keep the old one alive in memory.
-                    auto inserted = stmts.insert(it, std::move(new_stmt));
+                    auto inserted = stm->parent().insert(stm->get_pos(), std::move(new_stmt));
                     worklist.push_back(inserted->get());
                     dead_set.insert(phi);
                 }
+            }
+            else if(operands.size() == 1 && operands.front()->is_temp()){ // x ← φ(y)
+                //copy propagation for phi with single operand.
+
+                std::string dst = phi->dest_;
+                std::string src = operands.front()->get_temp()->name();
+                dead_set.insert(stm);
+                for(auto* user : usesite[dst]){
+                    if(!user || dead_set.count(user)) continue;
+                    util::RenameVisitor renamer; //reset internal fields.
+                    renamer.rename(dst, src, *user, false);
+                    usesite[src].insert(user);
+                    worklist.push_back(user);
+                }
+
+                if (dst != src){
+                    usesite[dst].clear();
+                }
+
+
             }
         } else if (ir::Move* m = stm->get_move()){
             ir::Expr& src = m->source();
@@ -272,7 +290,8 @@ void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
                     worklist.push_back(user);
                 }
             }
-            else if (src.is_temp() && !src.get_temp()->is_special()){ //ignore RV and ARG?
+            else if (src.is_temp() && !src.get_temp()->is_special()){
+                //copy propagation. ignore RV and ARG?
                 ir::Temp* tmp = dst.get_temp();
                 std::string src_name = src.get_temp()->name();
                 dead_set.insert(stm);
@@ -286,7 +305,8 @@ void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
                 if (tmp->name() != src_name){
                     usesite[tmp->name()].clear();
                 }
-            } else if(dst.is_temp() && src.is_binop()){ //constant folding
+            } 
+            else if(dst.is_temp() && src.is_binop()){ //constant folding
                 ir::BinOp* binop = src.get_binop();
                 auto op = binop->op_type();
                 auto& left = binop->left();
@@ -295,12 +315,80 @@ void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
                 if(left.is_const() && right.is_const()){
                     std::string dst_name = dst.get_temp()->name();
                     auto folded = fold_binop(op, left.get_const()->value(), right.get_const()->value());
+
                     auto new_stmt = ir::Move::make(ir::Temp::make(dst_name), std::move(folded));
-                    auto& stmts = stm->parent().give_stmt();
-                    auto it = stm->get_pos();
-                    auto inserted = stmts.insert(it, std::move(new_stmt));
+                    auto inserted = stm->parent().insert(stm->get_pos(), std::move(new_stmt));
                     worklist.push_back(inserted->get());
                     dead_set.insert(stm);
+                }
+            }
+        } 
+        else if(ir::CJump* cjump = stm->get_cjump()){ //constant conditions
+            auto& guard = cjump->test();
+            if(!guard.is_binop()) continue;
+
+            ir::BinOp* binop = guard.get_binop();
+            auto op = binop->op_type();
+            auto& left = binop->left();
+            auto& right = binop->right();
+
+            if(left.is_const() && right.is_const()){
+                auto folded = fold_binop(op, left.get_const()->value(), right.get_const()->value());
+                if(ir::Const* cons = folded->get_const()){
+                    size_t parity = cons->value();
+                    auto tlabel = cjump->label_t();
+                    auto flabel = cjump->label_f().value();
+                    auto& this_block = cjump->parent();
+                    if(parity == 1){ //keep the true branch and remove false
+                        //remove edge and adjust phi function
+                        graph::Node* this_node = graph.get_node(this_block);
+                        graph::Node* successor = graph.get_node(flabel);
+                        auto& preds = successor->pred();
+
+                        std::optional<size_t> arg_idx;
+                        auto it = std::find(preds.begin(), preds.end(), this_node);
+                        if (it != preds.end()) {
+                            arg_idx = std::distance(preds.begin(), it);
+                        }
+
+
+                        if(!arg_idx.has_value()) { throw std::runtime_error("This node's is somehow not in successor's predecssor list"); }
+
+                        for(auto* phi : graph.get_block(*successor)->phi_functions()){
+                            phi->drop(arg_idx.value()); //this resizes vector, but remove_edge also resizes, so we are fine.
+                        }
+                        graph.remove_edge(*this_node, *successor);
+
+                        auto new_stmt = ir::Jump::make(ir::Name::make(tlabel));
+                        auto inserted = stm->parent().insert(stm->get_pos(), std::move(new_stmt));
+                        worklist.push_back(inserted->get());
+                        dead_set.insert(stm);
+                        
+                    } else if(parity == 0){ //keep the false branch and remove true
+                        graph::Node* this_node = graph.get_node(this_block);
+                        graph::Node* successor = graph.get_node(tlabel);
+                        auto& preds = successor->pred();
+
+                        std::optional<size_t> arg_idx;
+                        auto it = std::find(preds.begin(), preds.end(), this_node);
+                        if (it != preds.end()) {
+                            arg_idx = std::distance(preds.begin(), it);
+                        }
+
+                        if(!arg_idx.has_value()) { throw std::runtime_error("This node's is somehow not in successor's predecssor list"); }
+
+                        for(auto* phi : graph.get_block(*successor)->phi_functions()){
+                            phi->drop(arg_idx.value()); //this resizes vector, but remove_edge also resizes, so we are fine.
+                        }
+                        graph.remove_edge(*this_node, *successor);
+
+                        auto new_stmt = ir::Jump::make(ir::Name::make(flabel));
+                        auto inserted = stm->parent().insert(stm->get_pos(), std::move(new_stmt));
+                        worklist.push_back(inserted->get());  
+                        dead_set.insert(stm);
+                    } else {
+                        std::runtime_error("CJump elimination failed as parity is number other than 0 or 1: " + parity);
+                    }
                 }
             }
         }

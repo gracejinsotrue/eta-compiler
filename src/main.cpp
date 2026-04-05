@@ -165,7 +165,7 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
         eta::ssa::SSATransformer ssa;
         ssa.transform(graph, blocks);
         eta::optim::dead_code_elimination(graph, blocks);
-        eta::optim::simple_const_propagation(graph, blocks);
+        eta::optim::copy_const_propagation(graph, blocks);
         graph.print(phi_out);
         ssa.un_phi(graph);
         graph.print(unphi);

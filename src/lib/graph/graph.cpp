@@ -19,7 +19,7 @@ Node* Graph::newNode(){
 
 void Graph::check(Node& n){
     if(n.graph_ != this){
-        throw std::runtime_error("Graph.add_edge using nodes from the wrong graph");
+        throw std::runtime_error("Graph using nodes from the wrong graph");
     }
 };
 

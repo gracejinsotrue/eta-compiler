@@ -15,6 +15,17 @@ namespace eta::canon {
 using namespace eta::ir;
 
 
+std::vector<ir::Phi*> BasicBlock::phi_functions(){
+  std::vector<ir::Phi*> phis;
+  for(auto& stmt : stmts_){
+    if(stmt->is_phi()){
+      phis.push_back(stmt->get_phi());
+    }
+  }
+  return phis;
+}
+
+
 void BasicBlock::push_back(std::unique_ptr<ir::Stmt> stm){
   ir::Stmt* raw = stm.get();
   stmts_.push_back(std::move(stm));

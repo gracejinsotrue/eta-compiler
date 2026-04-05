@@ -375,6 +375,9 @@ public:
   bool is_label() const { return true; }
   Label* get_label() { return this; }
   std::string to_string(size_t depth = 0) override;
+  static std::unique_ptr<Label> make(std::string name){
+    return std::make_unique<Label>(name);
+  }
   WITH_ACCEPT_IR()
 };
 
@@ -500,6 +503,11 @@ public:
   bool is_phi() const {return true;}
   Phi* get_phi() { return this; }
   void set_oper(size_t idx, std::unique_ptr<Expr> val) { vars_.at(idx) = std::move(val); }
+  void drop(size_t idx) {
+    if(idx > 0 && idx < vars_.size()){
+     vars_.erase(vars_.begin() + idx); 
+    }
+  }
   std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR();
 };
