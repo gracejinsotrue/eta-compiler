@@ -6,19 +6,18 @@ using eta::graph::Node;
 using eta::canon::BasicBlock;
 using BlockList = std::list<std::unique_ptr<BasicBlock>>;
 
-Node* BlockFlowGraph::new_node(std::unique_ptr<BasicBlock> block){
+Node* BlockFlowGraph::new_node(BasicBlock& block){
     auto node_ptr = newNode();
-    node_to_block_[node_ptr] = block.get();
-    block_to_node_[block.get()] = node_ptr;
-    label_to_node_[block->label()] = node_ptr;
-    blocks_.push_back(std::move(block));
+    node_to_block_[node_ptr] = &block;
+    block_to_node_[&block] = node_ptr;
+    label_to_node_[block.label()] = node_ptr;
     return node_ptr;
 }
 
-BlockFlowGraph::BlockFlowGraph(BlockList lst){
-    for(auto& block_ptr : lst){ //nodes
+BlockFlowGraph::BlockFlowGraph(BlockList& blocks){
+    for(auto& block_ptr : blocks){ //nodes
         BasicBlock* raw_block_ptr = block_ptr.get();
-        auto node_ptr = new_node(std::move(block_ptr));
+        auto node_ptr = new_node(*block_ptr);
 
         std::unordered_set<std::string> block_defs;
         std::unordered_set<std::string> block_uses;
@@ -45,12 +44,12 @@ BlockFlowGraph::BlockFlowGraph(BlockList lst){
         uses_[node_ptr] = std::move(block_uses);
 
     }
+    
+    start_ = block_to_node_[blocks.front().get()];
 
-    start_ = block_to_node_[blocks_.front().get()];
-
-    for(auto it = blocks_.begin(); it != blocks_.end(); ++it){ //edges
+    for(auto it = blocks.begin(); it != blocks.end(); ++it){ //edges
         auto block_ptr = (*it).get();
-        if(std::next(it) != blocks_.end()){
+        if(std::next(it) != blocks.end()){
             auto next = (*std::next(it)).get();
             if(block_ptr->has_terminator()){
                 auto term = block_ptr->get_terminator();
@@ -80,17 +79,8 @@ BlockFlowGraph::BlockFlowGraph(BlockList lst){
 
 using StmList = std::list<ir::Stmt*>;
 
-StmList& BlockFlowGraph::usesite(std::string v){
-    return usesite_[v];
-}
-
-StmList& BlockFlowGraph::defsite(std::string v){
-    return defsite_[v];
-}
-
 void BlockFlowGraph::update_def_use(){
-    usesite_.clear();
-    defsite_.clear();
+
     defs_.clear();
     uses_.clear();
 
@@ -108,17 +98,11 @@ void BlockFlowGraph::update_def_use(){
                 if (block_defs.find(u) == block_defs.end()) {
                     block_uses.insert(u);
                 }
-                usesite_[u].push_back(stmt.get());
-                auto it = std::prev(usesite_[u].end());
-                stmt->use_map_[u] = it;
             }
 
             // 2. All stmt defs are block defs
             for (const auto& d : stmt_defs) {
                 block_defs.insert(d);
-                defsite_[d].push_back(stmt.get());
-                auto it = std::prev(defsite_[d].end());
-                stmt->def_map_[d] = it;
             }
         }
 

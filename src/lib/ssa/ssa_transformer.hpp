@@ -10,24 +10,23 @@ using BlockList = std::list<std::unique_ptr<BasicBlock>>;
 
 class SSATransformer {
 private:
-    graph::BlockFlowGraph* graph_;
     DominatorTree dom_;
     
 public:
-    SSATransformer(graph::BlockFlowGraph& graph);
+    SSATransformer();
     /* Transforms IR to SSA */
-    void transform();
+    void transform(graph::BlockFlowGraph& graph, BlockList& blocks);
 
     /* "Implement" phi functions as IR statements. 
     * This function modifies statements in basic blocks.
     */
-    void un_phi();
+    void un_phi(graph::BlockFlowGraph& graph);
 
     void print_graph(std::ofstream& out);
     void print_dom(std::ofstream& out);
     void print_frontier(std::ofstream& out);
     
-    static void validate_ssa(graph::BlockFlowGraph& g);
+    static void validate_ssa(BlockList& blocks);
 
 
 //helpers
@@ -42,6 +41,6 @@ private:
     void rename_variables(graph::BlockFlowGraph& graph, DominatorTree& dom);
 
     /* Edge splitting. (Appel C 442). This function directly changes jump targets*/
-    void split_edges(graph::BlockFlowGraph& graph);
+    void split_edges(graph::BlockFlowGraph& graph, BlockList& blocks);
 };
 }

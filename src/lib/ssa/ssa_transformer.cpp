@@ -18,12 +18,12 @@ namespace eta::ssa{
 using StmList = std::list<std::unique_ptr<ir::Stmt>>;
 
 
-void SSATransformer::validate_ssa(graph::BlockFlowGraph& g) {
+void SSATransformer::validate_ssa(std::list<std::unique_ptr<canon::BasicBlock>>& blocks) {
     std::unordered_map<std::string, ir::Stmt*> def_map;
     util::DefUseVisitor collector;
 
     //for all statements:
-    for (auto& block : g.blocks()) {
+    for (auto& block : blocks) {
         for (auto& stmt_ptr : block->stmts()) {
             ir::Stmt* stmt = stmt_ptr.get();
             auto [defs, uses] = collector.get_def_use(*stmt);
@@ -43,7 +43,7 @@ void SSATransformer::validate_ssa(graph::BlockFlowGraph& g) {
 }
 
 
-SSATransformer::SSATransformer(graph::BlockFlowGraph& g) : graph_(&g) {};
+SSATransformer::SSATransformer() {};
 
 //TODO: maybe improve this somehow.
 std::unordered_map<std::string, NodeSet> SSATransformer::compute_defsites(graph::BlockFlowGraph& g){
@@ -198,11 +198,9 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
     rename(dom.get_start());
     
     graph.update_def_use();
-
-    SSA_CHECK(graph);
 }
 
-void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
+void SSATransformer::split_edges(graph::BlockFlowGraph& graph, BlockList& blocks){
     std::vector<std::pair<Node*, Node*>> critical_edges;
 
     // 1. Identify critical edges: u has >1 succ AND v has >1 pred
@@ -230,7 +228,8 @@ void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
         z_block->push_back(std::make_unique<ir::Label>(z_label));
         z_block->push_back(ir::Jump::make((ir::Name::make(v_label))));
 
-        Node* z = graph.new_node(std::move(z_block));
+        Node* z = graph.new_node(*z_block);
+        blocks.push_back(std::move(z_block));
 
         graph.remove_edge(*u, *v);
         graph.add_edge(*u, *z);
@@ -261,19 +260,19 @@ void SSATransformer::split_edges(graph::BlockFlowGraph& graph){
     graph.update_def_use();
 }
 
-void SSATransformer::transform(){
-    split_edges(*graph_);
-    dom_ = DominatorTree(*graph_);
-    insert_phi_functions(*graph_, dom_);
-    rename_variables(*graph_, dom_);
+void SSATransformer::transform(graph::BlockFlowGraph& graph, BlockList& blocks){
+    split_edges(graph, blocks);
+    dom_ = DominatorTree(graph);
+    insert_phi_functions(graph, dom_);
+    rename_variables(graph, dom_);
 }
 
-void SSATransformer::un_phi(){
+void SSATransformer::un_phi(graph::BlockFlowGraph& graph){
     // for each node, and for each phi in it,
     // insert move instruction to its predecessor based on index.
     // Then, delete phi from block in the end.
-    for(auto& node : graph_->nodes()){
-        BasicBlock* block = graph_->get_block(*node);
+    for(auto& node : graph.nodes()){
+        BasicBlock* block = graph.get_block(*node);
         BLOCK_CHECK(block);
         for(auto& stm : block->stmts()){
             if(!stm->is_phi()) continue;
@@ -281,7 +280,7 @@ void SSATransformer::un_phi(){
             auto& preds = node->pred();
             for(size_t i = 0; i < preds.size(); i++){
                 //notice how preds[i] corresponds to phi's ith operand.
-                BasicBlock* pred_block = graph_->get_block(*preds[i]);
+                BasicBlock* pred_block = graph.get_block(*preds[i]);
                 std::unique_ptr<ir::Expr> operand;
                 auto& var = phi->vars_[i];
                 if (var->is_temp()) {
@@ -302,8 +301,8 @@ void SSATransformer::un_phi(){
         }
     }
 
-    for(auto& node : graph_->nodes()){
-        BasicBlock* block = graph_->get_block(*node);
+    for(auto& node : graph.nodes()){
+        BasicBlock* block = graph.get_block(*node);
         auto it = block->begin();
         while (it != block->end()) {
             if ((*it)->is_phi()) {
@@ -314,11 +313,7 @@ void SSATransformer::un_phi(){
         }
     }
 
-    graph_->update_def_use();
-}
-
-void SSATransformer::print_graph(std::ofstream& out){
-    graph_->print(out);
+    graph.update_def_use();
 }
 
 void SSATransformer::print_dom(std::ofstream& out){

@@ -26,7 +26,7 @@
 #include "canon/trace.hpp"
 #include "graph/blockflowgraph.hpp"
 #include "ssa/ssa_transformer.hpp"
-#include "optim/optim.hpp"
+// #include "optim/optim.hpp"
 
 namespace ExitCode {
 constexpr int Success = 0;
@@ -159,20 +159,21 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
             std::make_move_iterator(linear_stmts.begin()),
             std::make_move_iterator(linear_stmts.end())
         );
-        auto blocks = eta::canon::build_blocks(std::move(lst));
+        auto blocks = eta::canon::build_blocks(std::move(lst)); //blocks exist here.
 
-        eta::graph::BlockFlowGraph graph(std::move(blocks));
-        eta::ssa::SSATransformer ssa(graph);
+        eta::graph::BlockFlowGraph graph(blocks);
+        eta::ssa::SSATransformer ssa;
         // ssa.print_graph(start_out);
-        ssa.transform();
+        ssa.transform(graph, blocks);
+        eta::ssa::SSATransformer::validate_ssa(blocks);
         // ssa.print_dom(dom_out);
         // ssa.print_graph(phi_out);
-        eta::optim::dead_code_elimination(graph);
+        //eta::optim::dead_code_elimination(graph);
         // ssa.print_graph(dead_out);
-        // eta::optim::simple_const_propagation(graph);
-        ssa.un_phi();
+        //eta::optim::simple_const_propagation(graph);
+        ssa.un_phi(graph);
 
-        decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(graph.return_blocks()));
+        decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(std::move(blocks)));
         start_out.close();
         dom_out.close();
         phi_out.close();
