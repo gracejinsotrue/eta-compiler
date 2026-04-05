@@ -4,7 +4,7 @@
 #include "ir/ir.hpp"
 #include <string>
 
-namespace eta::optim {
+namespace eta::util {
 using namespace eta::ir;
 
 class Substitutor : public ir::Visitor{

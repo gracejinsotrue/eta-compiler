@@ -1,5 +1,5 @@
 #include "optim.hpp"
-#include "graph/def_use_visitor.hpp"
+#include "backend-utils/def_use_visitor.hpp"
 #include "subsitutor.hpp"
 #include "ssa/ssa_transformer.hpp"
 #include <deque>
@@ -24,7 +24,7 @@ static std::unordered_set<std::string> get_all_variables(BlockList& blocks){
     std::unordered_set<std::string> all_vars;
     for(auto& bb : blocks){
         for(auto& stm : bb->stmts()){
-            graph::DefUseVisitor collector;
+            util::DefUseVisitor collector;
             auto [def, use] = collector.get_def_use(*stm);
             all_vars.merge(std::move(def));
             //all_vars.merge(std::move(use));
@@ -62,7 +62,7 @@ void dead_code_elimination(graph::BlockFlowGraph& graph){
         std::make_move_iterator(all.end())
     );
 
-    graph::DefUseVisitor collector;
+    util::DefUseVisitor collector;
     std::unordered_set<ir::Stmt *> dead_set;
 
     while(!W.empty()){
@@ -101,9 +101,9 @@ void dead_code_elimination(graph::BlockFlowGraph& graph){
 
 
 void simple_const_propagation(graph::BlockFlowGraph& graph){
-    graph.update_def_use();
     BlockList& blocks = graph.blocks(); //make sure this is reference
-    Substitutor subtor;
+    util::Substitutor subtor;
+    util::RenameVisitor renamer;
     std::unordered_set<ir::Stmt *> dead_set;
 
     std::deque<ir::Stmt*> worklist; //initially all statements
@@ -117,7 +117,7 @@ void simple_const_propagation(graph::BlockFlowGraph& graph){
         ir::Stmt* stm = worklist.front();
         worklist.pop_front();
         if (!stm || dead_set.count(stm)) continue;
-        if(auto* phi = stm->get_phi()){
+        if(ir::Phi* phi = stm->get_phi()){
             //S is v ← φ(c,c,...,c) for some constant c
             auto& operands = phi->vars_;
             if (!phi->vars_.empty() && operands.front()->is_const()) {
@@ -144,17 +144,28 @@ void simple_const_propagation(graph::BlockFlowGraph& graph){
                     dead_set.insert(phi);
                 }
             }
-        } else if (stm->is_move()){
-            ir::Move* m = stm->get_move();
-            if(!m->source().is_const()) continue;
-            if(ir::Temp* v = m->dest().get_temp()){ //skips mem dest.
-                uint64_t c = m->source().get_const()->value();
-                //stm->detach();
-                dead_set.insert(stm);
-                for(auto* T : graph.usesite(v->name())){
-                    if (!T || dead_set.count(T)) continue;
-                    subtor.substitute(*T, v->name(), c);
-                    worklist.push_back(T);
+        } else if (ir::Move* m = stm->get_move()){
+            if(m->dest().is_mem()) continue; //skip mem
+            if(m->source().is_const()){ //const propagation
+                if(ir::Temp* tmp = m->dest().get_temp()){ //probably safe to just cast, but why not.
+                    uint64_t con = m->source().get_const()->value();
+                    dead_set.insert(stm);
+                    for(auto* user : graph.usesite(tmp->name())){
+                        if(!user || dead_set.count(user)) continue;
+                        subtor.substitute(*user, tmp->name(), con);
+                        worklist.push_back(user);
+                    }
+                }
+                //TODO: FIX THIS *******************
+            } else if (m->source().is_temp()){ //copy propagation
+                if(ir::Temp* tmp = m->dest().get_temp()){
+                    std::string con = m->source().get_temp()->name();
+                    dead_set.insert(stm);
+                    for(auto* user : graph.usesite(tmp->name())){
+                        if(!user || dead_set.count(user)) continue;
+                        renamer.rename(tmp->name(), con, *user, false);
+                        worklist.push_back(user);
+                    }
                 }
             }
         }
@@ -173,6 +184,11 @@ void simple_const_propagation(graph::BlockFlowGraph& graph){
         }
     }
     graph.update_def_use();
+}
+
+
+void copy_propagation(graph::BlockFlowGraph& graph){
+    BlockList& blocks = graph.blocks();
 }
 
 }

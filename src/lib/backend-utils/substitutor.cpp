@@ -1,8 +1,10 @@
 #include "subsitutor.hpp"
 
-namespace eta::optim {
+namespace eta::util {
 
 void Substitutor::substitute(Stmt& stm, std::string v, uint64_t c){
+    if(target_.starts_with("_ARG")) return;
+    if(target_.starts_with("_RV")) return;
     target_ = v;
     constant_ = c;
     stm.accept(*this);

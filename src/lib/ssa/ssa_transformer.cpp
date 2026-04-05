@@ -1,5 +1,5 @@
 #include "ssa_transformer.hpp"
-#include "graph/def_use_visitor.hpp"
+#include "backend-utils/def_use_visitor.hpp"
 #include "backend-utils/fresh_gen.hpp"
 #include <deque>
 #include <stack>
@@ -20,7 +20,7 @@ using StmList = std::list<std::unique_ptr<ir::Stmt>>;
 
 void SSATransformer::validate_ssa(graph::BlockFlowGraph& g) {
     std::unordered_map<std::string, ir::Stmt*> def_map;
-    graph::DefUseVisitor collector;
+    util::DefUseVisitor collector;
 
     //for all statements:
     for (auto& block : g.blocks()) {
@@ -105,7 +105,7 @@ static std::unordered_set<std::string> get_all_variables(graph::BlockFlowGraph& 
     for(auto& node : graph.nodes()){
         BasicBlock* block = graph.get_block(*node.get());
         for(auto& stm : block->stmts()){
-            graph::DefUseVisitor collector;
+            util::DefUseVisitor collector;
             auto [def, use] = collector.get_def_use(*stm);
             all_vars.merge(std::move(def));
             //all_vars.merge(std::move(use));
@@ -133,8 +133,8 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
         //for each statement that is not phi function in node n:
         for(auto& stmt : graph.get_block(*n)->stmts()){
             ir::Stmt* stmt_ptr = stmt.get();
-            graph::DefUseVisitor collector;
-            ssa::RenameVisitor renamer;
+            util::DefUseVisitor collector;
+            util::RenameVisitor renamer;
             auto [def, use] = collector.get_def_use(*stmt_ptr);
 
             if(!stmt_ptr->is_phi()){

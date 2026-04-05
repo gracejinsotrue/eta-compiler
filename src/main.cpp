@@ -146,11 +146,11 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       std::ofstream unphi_out;
       std::ofstream dead_out;
       for(auto& [name, decl] : lir->functions()){
-        start_out.open("./ssa-test/start-" + name +".dot");
-        dom_out.open("./ssa-test/dom-" + name +".dot");
-        //frontier_out.open("./ssa-fontier-"+name+".frontier");
-        phi_out.open("./ssa-test/phi-" + name +".dot");
-        dead_out.open("./ssa-test/dead-" + name +".dot");
+        // start_out.open("./ssa-test/start-" + name +".dot");
+        // dom_out.open("./ssa-test/dom-" + name +".dot");
+        // frontier_out.open("./ssa-fontier-"+name+".frontier");
+        // phi_out.open("./ssa-test/phi-" + name +".dot");
+        // dead_out.open("./ssa-test/dead-" + name +".dot");
 
         auto body = std::move(decl->body_ptr());
         auto seq = dynamic_cast<eta::ir::SSeq*>(body.get());
@@ -169,7 +169,7 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
         // ssa.print_graph(phi_out);
         eta::optim::dead_code_elimination(graph);
         // ssa.print_graph(dead_out);
-        eta::optim::simple_const_propagation(graph);
+        // eta::optim::simple_const_propagation(graph);
         ssa.un_phi();
 
         decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(graph.return_blocks()));

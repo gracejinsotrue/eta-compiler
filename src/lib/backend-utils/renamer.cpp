@@ -1,6 +1,6 @@
 #include "renamer.hpp"
 
-namespace eta::ssa{
+namespace eta::util{
 
 void RenameVisitor::visit(ir::Temp &node) { 
     if(node.name() == original_ && in_def_ == rename_defs_) {

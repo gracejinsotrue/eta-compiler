@@ -1,5 +1,5 @@
 #include "blockflowgraph.hpp"
-#include "def_use_visitor.hpp"
+#include "backend-utils/def_use_visitor.hpp"
 
 namespace eta::graph {
 using eta::graph::Node;
@@ -25,7 +25,7 @@ BlockFlowGraph::BlockFlowGraph(BlockList lst){
 
         //USE[block] = set of variables used before defined in this block.
         for (auto& stmt : raw_block_ptr->stmts()) {
-            graph::DefUseVisitor visitor;
+            util::DefUseVisitor visitor;
             auto [stmt_defs, stmt_uses] = visitor.get_def_use(*stmt);
 
             // 1. Add stmt uses to block uses ONLY IF they weren't already defined in this block
@@ -100,7 +100,7 @@ void BlockFlowGraph::update_def_use(){
 
         //USE[block] = set of variables used before defined in this block.
         for (auto& stmt : block_ptr->stmts()) {
-            graph::DefUseVisitor collector;
+            util::DefUseVisitor collector;
             auto [stmt_defs, stmt_uses] = collector.get_def_use(*stmt);
 
             // 1. Add stmt uses to block uses ONLY IF they weren't already defined in this block

@@ -1,22 +1,20 @@
-#pragma once
-#include "ir/ir.hpp"
+#ifndef __G_DUVISIT_
+#define __G_DUVISIT_
 
-namespace eta::ssa {
-/* RenameVisitor visits a statement and renames its use of variables. */
-class RenameVisitor : public ir::Visitor {
+#include "ir/ir.hpp"
+#include <unordered_set>
+
+namespace eta::util {
+
+class DefUseVisitor : public ir::Visitor {
 private:
-    std::string original_;
-    std::string replacement_;
-    bool in_def_;
-    bool rename_defs_;
+    /* defs and uses are set of variables referenced in a statement node*/
+    std::unordered_set<std::string> defs_;
+    std::unordered_set<std::string> uses_;
+    bool in_def = false;
 
 public:
-    void rename(std::string original, std::string replacement, ir::Stmt& stmt, bool rename_def){
-        original_ = original;
-        replacement_ = replacement;
-        rename_defs_ = rename_def;
-        stmt.accept(*this);
-    }
+    std::pair<std::unordered_set<std::string>, std::unordered_set<std::string>> get_def_use(ir::Stmt& node);
 
     void visit(ir::Temp &node) override;
     void visit(ir::Mem &node) override;
@@ -37,9 +35,12 @@ public:
     void visit(ir::Label &node) override {};
     void visit(ir::Return &node) override {};
     void visit(ir::SSeq &node) override {};
+
     void visit(ir::ExpStmt &node) override {};
     void visit(ir::FuncDecl &node) override {}
     void visit(ir::Data &node) override {}
     void visit(ir::CompUnit &node) override {}
 };
+
 }
+#endif

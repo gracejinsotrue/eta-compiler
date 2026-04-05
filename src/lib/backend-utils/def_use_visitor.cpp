@@ -1,6 +1,6 @@
 #include "def_use_visitor.hpp"
 
-namespace eta::graph {
+namespace eta::util {
 
 void DefUseVisitor::visit(ir::Temp& node){
     if(node.name().starts_with("_ARG")) return;
