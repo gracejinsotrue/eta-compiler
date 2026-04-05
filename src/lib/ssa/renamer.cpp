@@ -50,9 +50,17 @@ void RenameVisitor::visit(ir::SCall& node){
     }
 }
 
-//Change dest if renaming def. Don't change the operands, as they are manually set and have special meaning.
+//Change dest if renaming def.
 void RenameVisitor::visit(ir::Phi& node){
     if(rename_defs_ && original_ == node.dest_) node.dest_ = replacement_;
+    else if(!rename_defs_){
+        for(size_t i = 0; i < node.vars_.size(); i++){
+            ir::Expr* operand = node.vars_[i].get();
+            if(operand->is_temp()){
+                operand->accept(*this);
+            }
+        }
+    }
 }
 
 }
