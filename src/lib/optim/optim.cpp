@@ -125,6 +125,90 @@ void dead_code_elimination(graph::BlockFlowGraph& graph, BlockList& blocks){
 }
 
 
+static std::unique_ptr<ir::Expr> fold_binop(ir::OpType op, size_t l, size_t r) {
+    size_t result;
+    switch (op) {
+        //straightforward 
+    case ir::OpType::ADD:
+        result = l + r;
+        break;
+    case ir::OpType::SUB:
+        result = l - r;
+        break;
+    case ir::OpType::MUL:
+        result = l * r;
+        break;
+    case ir::OpType::HMUL: {
+        __int128 sl = static_cast<__int128>(static_cast<int64_t>(l));
+        __int128 sr = static_cast<__int128>(static_cast<int64_t>(r));
+        result = static_cast<uint64_t>(static_cast<__uint128_t>(sl * sr) >> 64);
+        break;
+    }
+    case ir::OpType::DIV:
+        if (r == 0) {
+            return ir::BinOp::make(ir::OpType::DIV, ir::Temp::make("_cf_divzero"), ir::Const::make(0));
+        }
+        if (static_cast<int64_t>(l) == INT64_MIN && static_cast<int64_t>(r) == -1) {
+        result = l;
+        } else {
+        result = static_cast<uint64_t>(static_cast<int64_t>(l) / static_cast<int64_t>(r));
+        }
+        break;
+    case ir::OpType::MOD:
+        if (r == 0) {
+            return ir::BinOp::make(ir::OpType::MOD, ir::Temp::make("_cf_divzero"), ir::Const::make(0));
+        }
+        if (static_cast<int64_t>(l) == INT64_MIN && static_cast<int64_t>(r) == -1) {
+        result = 0;
+        } else {
+        result = static_cast<uint64_t>(static_cast<int64_t>(l) % static_cast<int64_t>(r));
+        }
+        break;
+    case ir::OpType::AND:
+        result = l & r;
+        break;
+    case ir::OpType::OR:
+        result = l | r;
+        break;
+    case ir::OpType::XOR:
+        result = l ^ r;
+        break;
+    case ir::OpType::LSHIFT:
+        if (r < 64) result = l << r;
+        break;
+    case ir::OpType::RSHIFT:
+        if (r < 64) result = l >> r;
+        break;
+    case ir::OpType::ARSHIFT:
+        if (r < 64) result = static_cast<uint64_t>(static_cast<int64_t>(l) >> r);
+        break;
+    case ir::OpType::EQ:
+        result = (l == r) ? 1 : 0;
+        break;
+    case ir::OpType::NEQ:
+        result = (l != r) ? 1 : 0;
+        break;
+    case ir::OpType::LT:
+        result = (static_cast<int64_t>(l) < static_cast<int64_t>(r)) ? 1 : 0;
+        break;
+    case ir::OpType::ULT:
+        result = (l < r) ? 1 : 0;
+        break;
+    case ir::OpType::GT:
+        result = (static_cast<int64_t>(l) > static_cast<int64_t>(r)) ? 1 : 0;
+        break;
+    case ir::OpType::LEQ:
+        result = (static_cast<int64_t>(l) <= static_cast<int64_t>(r)) ? 1 : 0;
+        break;
+    case ir::OpType::GEQ:
+        result = (static_cast<int64_t>(l) >= static_cast<int64_t>(r)) ? 1 : 0;
+        break;
+    default:
+        throw std::runtime_error("Unsupported OpType");
+    }
+    return ir::Const::make(result);
+}
+
 
 /* TODO:: BROKEN when I add copy propagation. */
 void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
@@ -201,6 +285,22 @@ void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
                 }
                 if (tmp->name() != src_name){
                     usesite[tmp->name()].clear();
+                }
+            } else if(dst.is_temp() && src.is_binop()){ //constant folding
+                ir::BinOp* binop = src.get_binop();
+                auto op = binop->op_type();
+                auto& left = binop->left();
+                auto& right = binop->right();
+
+                if(left.is_const() && right.is_const()){
+                    std::string dst_name = dst.get_temp()->name();
+                    auto folded = fold_binop(op, left.get_const()->value(), right.get_const()->value());
+                    auto new_stmt = ir::Move::make(ir::Temp::make(dst_name), std::move(folded));
+                    auto& stmts = stm->parent().give_stmt();
+                    auto it = stm->get_pos();
+                    auto inserted = stmts.insert(it, std::move(new_stmt));
+                    worklist.push_back(inserted->get());
+                    dead_set.insert(stm);
                 }
             }
         }
