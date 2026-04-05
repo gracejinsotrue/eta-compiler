@@ -257,6 +257,9 @@ void SSATransformer::split_edges(graph::BlockFlowGraph& graph, BlockList& blocks
         }
     }
 
+    for(auto& bb: blocks){
+        BLOCK_CHECK(bb);
+    }
     graph.update_def_use();
 }
 

@@ -33,6 +33,25 @@ static std::unordered_set<std::string> get_all_variables(BlockList& blocks){
     return all_vars;
 }
 
+using Sites = std::unordered_map<std::string, std::unordered_set<ir::Stmt*>>;
+/* Returns [defsites, usesites].*/
+//Todo: temporary O(n)
+static std::pair<Sites, Sites> get_sites(BlockList& blocks, std::unordered_set<ir::Stmt*> dead_set){
+    std::unordered_map<std::string, std::unordered_set<ir::Stmt*>> defsites;
+    std::unordered_map<std::string, std::unordered_set<ir::Stmt*>> usesites;
+        for(auto& bb : blocks){
+        for(auto& stm : bb->stmts()){
+            if(dead_set.contains(stm.get())) continue;
+            util::DefUseVisitor collector;
+            auto [def, use] = collector.get_def_use(*stm);
+            for(auto& d : def) defsites[d].insert(stm.get());
+            for(auto& u : use) usesites[u].insert(stm.get());
+        }
+    }
+
+    return {defsites, usesites};
+}
+
 
 /* This is a simple heuristic. */
 //TODO: perhaps mem in source is not pure, but we need visitor for that.
@@ -63,20 +82,22 @@ void dead_code_elimination(graph::BlockFlowGraph& graph, BlockList& blocks){
 
     util::DefUseVisitor collector;
     std::unordered_set<ir::Stmt *> dead_set;
+    auto [defsite, usesite] = get_sites(blocks, dead_set);
 
     while(!W.empty()){
         std::string v = W.front();
         W.pop_front();
-        if(graph.usesite(v).empty()){
-            if(graph.defsite(v).empty()) continue;
-            ir::Stmt* def_stmt = graph.defsite(v).front();
+        if(usesite[v].empty()){
+            if(defsite[v].empty()) continue;
+            ir::Stmt* def_stmt = *defsite[v].begin();
             if (dead_set.count(def_stmt)) continue;
             if(is_pure(*def_stmt)){
                 auto [_, uses] = collector.get_def_use(*def_stmt); //save used variables
                 dead_set.insert(def_stmt);
-                graph.defsite(v).pop_front();
+                defsite[v].erase(def_stmt);
                 for(std::string x : uses){
-                    graph.usesite(x).erase(def_stmt->use_map_[x]);
+                    usesite[x].erase(def_stmt);
+                    //(def_stmt->use_map_[x]);
                     W.push_back(x);
                 }
             }
@@ -99,10 +120,14 @@ void dead_code_elimination(graph::BlockFlowGraph& graph, BlockList& blocks){
 }
 
 
+
+/* TODO:: BROKEN when I add copy propagation. */
 void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
     util::Substitutor subtor;
     util::RenameVisitor renamer;
     std::unordered_set<ir::Stmt *> dead_set;
+
+    auto [defsite, usesite] = get_sites(blocks, dead_set);
 
     std::deque<ir::Stmt*> worklist; //initially all statements
     for(auto& bb : blocks){
@@ -117,6 +142,7 @@ void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
         if (!stm || dead_set.count(stm)) continue;
         if(ir::Phi* phi = stm->get_phi()){
             //S is v ← φ(c,c,...,c) for some constant c
+            //maybe able to save computation by saving progress in phi node itself.
             auto& operands = phi->vars_;
             if (!phi->vars_.empty() && operands.front()->is_const()) {
                 uint64_t expected = phi->vars_.front()->get_const()->value();
@@ -148,7 +174,7 @@ void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
                 if(ir::Temp* tmp = m->dest().get_temp()){ //probably safe to just cast, but why not.
                     uint64_t con = m->source().get_const()->value();
                     dead_set.insert(stm);
-                    for(auto* user : graph.usesite(tmp->name())){
+                    for(auto* user : usesite[tmp->name()]){
                         if(!user || dead_set.count(user)) continue;
                         subtor.substitute(*user, tmp->name(), con);
                         worklist.push_back(user);
@@ -159,7 +185,7 @@ void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
                 if(ir::Temp* tmp = m->dest().get_temp()){
                     std::string con = m->source().get_temp()->name();
                     dead_set.insert(stm);
-                    for(auto* user : graph.usesite(tmp->name())){
+                    for(auto* user : usesite[tmp->name()]){
                         if(!user || dead_set.count(user)) continue;
                         renamer.rename(tmp->name(), con, *user, false);
                         worklist.push_back(user);

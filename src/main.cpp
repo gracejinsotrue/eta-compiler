@@ -27,7 +27,7 @@
 #include "canon/trace.hpp"
 #include "graph/blockflowgraph.hpp"
 #include "ssa/ssa_transformer.hpp"
-// #include "optim/optim.hpp"
+#include "optim/optim.hpp"
 
 namespace ExitCode {
 constexpr int Success = 0;
@@ -150,11 +150,11 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       std::ofstream unphi_out;
       std::ofstream dead_out;
       for(auto& [name, decl] : lir->functions()){
-        // start_out.open("./ssa-test/start-" + name +".dot");
+        start_out.open("./ssa-test/start-" + name +".dot");
         // dom_out.open("./ssa-test/dom-" + name +".dot");
         // frontier_out.open("./ssa-fontier-"+name+".frontier");
-        // phi_out.open("./ssa-test/phi-" + name +".dot");
-        // dead_out.open("./ssa-test/dead-" + name +".dot");
+        phi_out.open("./ssa-test/phi-" + name +".dot");
+        dead_out.open("./ssa-test/dead-" + name +".dot");
 
         auto body = std::move(decl->body_ptr());
         auto seq = dynamic_cast<eta::ir::SSeq*>(body.get());
@@ -167,13 +167,13 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
 
         eta::graph::BlockFlowGraph graph(blocks);
         eta::ssa::SSATransformer ssa;
-        // ssa.print_graph(start_out);
+        graph.print(start_out);
         ssa.transform(graph, blocks);
         // ssa.print_dom(dom_out);
-        // ssa.print_graph(phi_out);
-        // eta::optim::dead_code_elimination(graph);
-        // ssa.print_graph(dead_out);
-        // eta::optim::simple_const_propagation(graph);
+        graph.print(phi_out);
+        eta::optim::dead_code_elimination(graph, blocks);
+        graph.print(dead_out);
+        //eta::optim::simple_const_propagation(graph, blocks);
         ssa.un_phi(graph);
 
         decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(std::move(blocks)));
@@ -252,10 +252,6 @@ std::ofstream create_ofstream(const std::filesystem::path& base, const std::file
  * Note that main owns all the streams!!
  */
 int main(int argc, char **argv) {
-
-  // run_java_interpreter(ETA_JAVA_INTERPRETER, "./temp/out/gcd.ir");
-  // return 0;
-  
   // CLI11 requires long options to use --; rewrite -sourcepath to
   // --sourcepath so spec's single-dash form works
   for (int i = 1; i < argc; ++i) {
