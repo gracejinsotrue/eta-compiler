@@ -52,9 +52,8 @@ static bool is_pure(ir::Stmt& stm){
  * While some v has no uses and its def statement has no side effects:
  *  delete that def statement.
 */
-void dead_code_elimination(graph::BlockFlowGraph& graph){
-    SSA_CHECK(graph);
-    BlockList& blocks = graph.blocks();
+void dead_code_elimination(graph::BlockFlowGraph& graph, BlockList& blocks){
+    SSA_CHECK(blocks);
 
     auto all = get_all_variables(blocks);
     std::deque<std::string> W( //avoid copy
@@ -100,8 +99,7 @@ void dead_code_elimination(graph::BlockFlowGraph& graph){
 }
 
 
-void simple_const_propagation(graph::BlockFlowGraph& graph){
-    BlockList& blocks = graph.blocks(); //make sure this is reference
+void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
     util::Substitutor subtor;
     util::RenameVisitor renamer;
     std::unordered_set<ir::Stmt *> dead_set;
@@ -184,11 +182,6 @@ void simple_const_propagation(graph::BlockFlowGraph& graph){
         }
     }
     graph.update_def_use();
-}
-
-
-void copy_propagation(graph::BlockFlowGraph& graph){
-    BlockList& blocks = graph.blocks();
 }
 
 }
