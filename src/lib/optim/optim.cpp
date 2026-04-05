@@ -185,11 +185,10 @@ void simple_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
                     if(!user || dead_set.count(user)) continue;
                     util::Substitutor subtor;
                     subtor.substitute(*user, tmp->name(), con);
-                    //usesite[tmp->name()].erase(user);
                     worklist.push_back(user);
                 }
-                //copy propagation
-            } else if (src.is_temp() && !src.get_temp()->is_special()){ //ignore RV and ARG
+            }
+            else if (src.is_temp() && !src.get_temp()->is_special()){ //ignore RV and ARG?
                 ir::Temp* tmp = dst.get_temp();
                 std::string src_name = src.get_temp()->name();
                 dead_set.insert(stm);
