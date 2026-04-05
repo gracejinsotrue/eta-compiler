@@ -150,11 +150,11 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       std::ofstream unphi_out;
       std::ofstream dead_out;
       for(auto& [name, decl] : lir->functions()){
-        start_out.open("./ssa-test/start-" + name +".dot");
+        // start_out.open("./ssa-test/start-" + name +".dot");
         // dom_out.open("./ssa-test/dom-" + name +".dot");
         // frontier_out.open("./ssa-fontier-"+name+".frontier");
-        phi_out.open("./ssa-test/phi-" + name +".dot");
-        dead_out.open("./ssa-test/dead-" + name +".dot");
+        // phi_out.open("./ssa-test/phi-" + name +".dot");
+        // dead_out.open("./ssa-test/dead-" + name +".dot");
 
         auto body = std::move(decl->body_ptr());
         auto seq = dynamic_cast<eta::ir::SSeq*>(body.get());
@@ -167,12 +167,12 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
 
         eta::graph::BlockFlowGraph graph(blocks);
         eta::ssa::SSATransformer ssa;
-        graph.print(start_out);
+        //graph.print(start_out);
         ssa.transform(graph, blocks);
         // ssa.print_dom(dom_out);
-        graph.print(phi_out);
+        //graph.print(phi_out);
         eta::optim::dead_code_elimination(graph, blocks);
-        graph.print(dead_out);
+        //graph.print(dead_out);
         eta::optim::simple_const_propagation(graph, blocks);
         ssa.un_phi(graph);
 
