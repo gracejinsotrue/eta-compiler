@@ -15,6 +15,7 @@ public:
         original_ = original;
         replacement_ = replacement;
         rename_defs_ = rename_def;
+        in_def_ = false;
         stmt.accept(*this);
     }
 
