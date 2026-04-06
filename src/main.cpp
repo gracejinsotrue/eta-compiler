@@ -27,7 +27,8 @@
 #include "canon/trace.hpp"
 #include "graph/blockflowgraph.hpp"
 #include "ssa/ssa_transformer.hpp"
-#include "optim/optim.hpp"
+#include "optim/copy_prop_visitor.hpp"
+#include "optim/dead_code_eliminator.hpp"
 
 namespace ExitCode {
 constexpr int Success = 0;
@@ -164,8 +165,12 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
         eta::graph::BlockFlowGraph graph(blocks);
         eta::ssa::SSATransformer ssa;
         ssa.transform(graph, blocks);
-        eta::optim::dead_code_elimination(graph, blocks);
-        eta::optim::copy_const_propagation(graph, blocks);
+        eta::optim::DeadCodeEliminator dce(graph, blocks);
+        dce.eliminate_dead_code();
+
+        eta::optim::Propagator pp(graph, blocks);
+        pp.copy_const_propagation();
+
         graph.print(phi_out);
         ssa.un_phi(graph);
         graph.print(unphi);

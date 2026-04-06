@@ -53,13 +53,13 @@ BlockFlowGraph::BlockFlowGraph(BlockList& blocks){
             auto next = (*std::next(it)).get();
             if(block_ptr->has_terminator()){
                 auto term = block_ptr->get_terminator();
-                if(auto jump = term->get_jump()){
+                if(auto jump = dynamic_cast<ir::Jump*>(term)){
                     auto dest_ptr = jump->label_dest_ptr().get();
                     if(auto name_ptr = dynamic_cast<ir::Name *>(dest_ptr)){
                         std::string target = name_ptr->name();
                         add_edge(*block_to_node_[block_ptr], *label_to_node_.at(target));
                     }
-                } else if (auto cjump = term->get_cjump()){
+                } else if (auto cjump = dynamic_cast<ir::CJump*>(term)){
                     auto dest1 = cjump->label_t();
                     auto dest2 = cjump->label_f();
                     add_edge(*block_to_node_[block_ptr], *label_to_node_.at(dest1));
@@ -69,8 +69,6 @@ BlockFlowGraph::BlockFlowGraph(BlockList& blocks){
                         add_edge(*block_to_node_[block_ptr], *block_to_node_.at(next));
                         //might be problem if last block ends with cjump, which is not possible?
                     }
-                } else if (auto _ = term->get_return()){
-                    //end
                 }
             }
         }

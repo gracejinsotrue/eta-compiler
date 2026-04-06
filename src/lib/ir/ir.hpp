@@ -93,15 +93,15 @@ public:
   std::list<std::unique_ptr<Stmt>>::iterator get_pos() {return block_pos_; }
 
   virtual bool is_terminator() const { return false; }
-  virtual bool is_phi() const { return false; }
-  virtual bool is_label() const { return false; }
-  virtual bool is_move() const {return false;}
-  virtual Jump* get_jump() { return nullptr; }
-  virtual CJump* get_cjump() { return nullptr; }
-  virtual Return2* get_return() { return nullptr; }
-  virtual Label* get_label() { return nullptr; }
-  virtual Phi* get_phi() { return nullptr; }
-  virtual Move* get_move() { return nullptr; }
+  // virtual bool is_phi() const { return false; }
+  // virtual bool is_label() const { return false; }
+  // virtual bool is_move() const {return false;}
+  // virtual Jump* get_jump() { return nullptr; }
+  // virtual CJump* get_cjump() { return nullptr; }
+  // virtual Return2* get_return() { return nullptr; }
+  // virtual Label* get_label() { return nullptr; }
+  // virtual Phi* get_phi() { return nullptr; }
+  // virtual Move* get_move() { return nullptr; }
 };
 
 // Expressions
@@ -352,8 +352,8 @@ public:
   std::unique_ptr<Expr> &dest_ptr() { return dest_; }
   std::unique_ptr<Expr> &source_ptr() { return source_; }
 
-  bool is_move() const override { return true; }
-  Move* get_move() override { return this; }
+  // bool is_move() const override { return true; }
+  // Move* get_move() override { return this; }
   void change_source(std::unique_ptr<Expr> src) { source_ = std::move(src); }
 
   std::string to_string(size_t depth = 0) override;
@@ -402,7 +402,7 @@ public:
   void change_label_f(std::string new_label) { label_f_.emplace(new_label); }
 
   bool is_terminator() const override { return true; }
-  CJump* get_cjump() override { return this; }
+  // CJump* get_cjump() override { return this; }
   std::string to_string(size_t depth = 0) override;
   static std::unique_ptr<CJump> make(decltype(test_) test, std::string label_t,
                                      decltype(label_f_) label_f) {
@@ -423,7 +423,7 @@ public:
   std::unique_ptr<Expr> &label_dest_ptr() { return label_dest_; }
   void set_dest(std::unique_ptr<Expr> dest) { label_dest_ = std::move(dest); }
   bool is_terminator() const override { return true; }
-  Jump* get_jump() override { return this; }
+  // Jump* get_jump() override { return this; }
   std::string to_string(size_t depth = 0) override;
   static std::unique_ptr<Jump> make(decltype(label_dest_) label_dest) {
     return std::make_unique<Jump>(std::move(label_dest));
@@ -447,7 +447,7 @@ public:
   std::string to_string(size_t depth = 0) override;
   std::vector<std::unique_ptr<Expr>>& exprs() { return exprs_; };
   bool is_terminator() const override { return true; };
-  Return2* get_return() override { return this; }
+  // Return2* get_return() override { return this; }
   void set_value(size_t i, std::unique_ptr<Expr> e) {exprs_.at(i) = std::move(e); }
   WITH_ACCEPT_IR()
 };

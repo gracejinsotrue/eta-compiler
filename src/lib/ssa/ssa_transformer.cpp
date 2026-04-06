@@ -137,7 +137,7 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
             util::RenameVisitor renamer;
             auto [def, use] = collector.get_def_use(*stmt_ptr);
 
-            if(!stmt_ptr->is_phi()){
+            if(!dynamic_cast<ir::Phi*>(stmt.get())){
                 for(std::string x : use){
                     if(stack.count(x) > 0 && !stack[x].empty()){
                         int i = stack[x].top();
@@ -171,17 +171,18 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph& graph, DominatorTre
 
             auto block_Y = graph.get_block(*Y);
             for(auto& stmt : block_Y->stmts()){
-                if(stmt->is_label()) continue;
-                if(!stmt->is_phi()) break;
-                ir::Phi* phi = stmt->get_phi();
-                auto& expr = phi->vars_[j];
-                std::string a = expr->get_temp()->name(); 
-                //nullptr exception possible, but not at this stage.
-                if (stack.count(a) > 0 && !stack[a].empty()) {
-                    int i = stack[a].top();
-                    phi->vars_.at(j)->get_temp()->change_name(a + "_" + std::to_string(i));
-                    //important: note that this implies phi.variables[j] associates with preds[j].
-                    //important for unphi-ing after ssa.
+                if(dynamic_cast<ir::Label*>(stmt.get())) continue;
+                if(!dynamic_cast<ir::Phi*>(stmt.get())) break;
+                if(ir::Phi* phi = dynamic_cast<ir::Phi*>(stmt.get())){
+                    auto& expr = phi->vars_[j];
+                    std::string a = expr->get_temp()->name(); 
+                    //nullptr exception possible, but not at this stage.
+                    if (stack.count(a) > 0 && !stack[a].empty()) {
+                        int i = stack[a].top();
+                        phi->vars_.at(j)->get_temp()->change_name(a + "_" + std::to_string(i));
+                        //important: note that this implies phi.variables[j] associates with preds[j].
+                        //important for unphi-ing after ssa.
+                    }
                 }
             }
         }
@@ -238,13 +239,13 @@ void SSATransformer::split_edges(graph::BlockFlowGraph& graph, BlockList& blocks
         // Change cjump labels.
         // at u: cjump(e, t, f) becomes cjump(e, split, f) or cjump(e, t, split).
         if(auto* term = graph.get_block(*u)->get_terminator()){
-            if(auto cjump = term->get_cjump()){
+            if(auto cjump = dynamic_cast<ir::CJump*>(term)){
                 if(cjump->label_t() == v_label){
                     cjump->change_label_t(z_label);
                 } else {
                     cjump->change_label_f(z_label);
                 }
-            } else if (auto* jump = term->get_jump()){
+            } else if (auto* jump = dynamic_cast<ir::Jump*>(term)){
                 jump->set_dest(ir::Name::make(z_label));
             }
         } else {
@@ -304,9 +305,9 @@ void SSATransformer::un_phi(graph::BlockFlowGraph& graph){
 
         std::vector<ir::Phi*> phis;
         for (auto& stm : block->give_stmt()) {
-            if(stm->is_label()) continue;
-            if (!stm->is_phi()) break; //assume block invariant.
-            phis.push_back(stm->get_phi());
+            if(dynamic_cast<ir::Label*>(stm.get())) continue;
+            if (!dynamic_cast<ir::Phi*>(stm.get())) break; //assume block invariant.
+            phis.push_back(dynamic_cast<ir::Phi*>(stm.get()));
         }
 
         auto& preds = node->pred();
@@ -401,7 +402,7 @@ void SSATransformer::un_phi(graph::BlockFlowGraph& graph){
         BasicBlock* block = graph.get_block(*node);
         auto it = block->begin();
         while (it != block->end()) {
-            if ((*it)->is_phi()) {
+            if(dynamic_cast<ir::Phi*>((*it).get())){
                 it = block->erase(it); 
             } else {
                 ++it;

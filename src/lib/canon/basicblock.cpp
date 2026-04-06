@@ -18,8 +18,8 @@ using namespace eta::ir;
 std::vector<ir::Phi*> BasicBlock::phi_functions(){
   std::vector<ir::Phi*> phis;
   for(auto& stmt : stmts_){
-    if(stmt->is_phi()){
-      phis.push_back(stmt->get_phi());
+    if(auto* phi = dynamic_cast<ir::Phi*>(stmt.get())){
+      phis.push_back(phi);
     }
   }
   return phis;
@@ -49,7 +49,7 @@ void BasicBlock::check() {
     auto it = stmts_.begin();
 
     auto* first = it->get();
-    auto* leading_label = first->get_label();
+    auto* leading_label = dynamic_cast<ir::Label*>(first);
     assert(leading_label && "Invariant: Block must start with a Label statement.");
     assert(leading_label->name() == label_ && "Invariant: Leading Label IR must match Block's label member.");
     _unused(leading_label); // this prevents release build yelling about unused variable.
@@ -57,7 +57,7 @@ void BasicBlock::check() {
     it++;
 
     // consume all phi statements (0 or more)
-    while (it != stmts_.end() && it->get()->is_phi()) {
+    while (it != stmts_.end() && dynamic_cast<ir::Phi*>(it->get())) {
         it++;
     }
 
@@ -70,9 +70,9 @@ void BasicBlock::check() {
             break;
         }
 
-        assert(s->get_label() == nullptr && 
+        assert(dynamic_cast<ir::Label*>(s) == nullptr && 
                "Invariant: Internal Label found. Labels must only appear at the start.");
-        assert(!s->is_phi() && 
+        assert(!dynamic_cast<ir::Phi*>(s) && 
                "Invariant: Phi found after normal statements. Phis must precede all normal code.");
         it++;
     }

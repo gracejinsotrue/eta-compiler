@@ -43,13 +43,13 @@ BlockList TraceScheduler::trace(BlockList blocks) {
             std::optional<std::string> next_target = std::nullopt;
 
             // Determine preference (CJUMP False -> CJUMP True -> JUMP)
-            if (auto* cjump = terminator.get_cjump()) {
+            if (auto* cjump = dynamic_cast<ir::CJump*>(&terminator)) {
                 if (auto f = cjump->label_f(); f && label_to_it.count(*f)) {
                     next_target = *f;
                 } else if (label_to_it.count(cjump->label_t())) {
                     next_target = cjump->label_t();
                 }
-            } else if (auto* jump = terminator.get_jump()) {
+            } else if (auto* jump = dynamic_cast<ir::Jump*>(&terminator)) {
                 if (auto t = jump_target_label(*jump); t && label_to_it.count(*t)) {
                     next_target = *t;
                 }
@@ -95,7 +95,7 @@ void TraceScheduler::repair_jumps(BlockList& blocks) {
         auto &terminator_ptr = current_block->give_stmt().back();
 
         // 2. Handle CJUMP repair
-        if (auto *cjump = terminator_ptr->get_cjump()) {
+        if (auto *cjump = dynamic_cast<ir::CJump*>(terminator_ptr.get())) {
             auto false_label = cjump->label_f();
             if (!false_label.has_value()) {
                 continue; // Already canonicalized or handled
@@ -125,7 +125,7 @@ void TraceScheduler::repair_jumps(BlockList& blocks) {
         }
 
         // 3. Handle JUMP repair
-        if (auto *jump = terminator_ptr->get_jump()) {
+        if (auto *jump = dynamic_cast<ir::Jump*>(terminator_ptr.get())) {
             auto target = jump_target_label(*jump);
             // If the jump targets the very next block, it's a redundant fall-through
             if (target.has_value() && target.value() == next_label) {
