@@ -252,6 +252,7 @@ void copy_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
                     auto inserted = stm->parent().insert(stm->get_pos(), std::move(new_stmt));
                     worklist.push_back(inserted->get());
                     dead_set.insert(phi);
+                    // std::cout << stm->to_string() << " phi const "<< std::endl;
                 }
             }
             else if(operands.size() == 1 && operands.front()->is_temp()){ // x ← φ(y)
@@ -260,6 +261,7 @@ void copy_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
                 std::string dst = phi->dest_;
                 std::string src = operands.front()->get_temp()->name();
                 dead_set.insert(stm);
+                // std::cout << stm->to_string() << " phi prop "<< std::endl;
                 for(auto* user : usesite[dst]){
                     if(!user || dead_set.count(user)) continue;
                     util::RenameVisitor renamer; //reset internal fields.
@@ -283,6 +285,9 @@ void copy_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
                 ir::Temp* tmp = dst.get_temp();
                 uint64_t con = src.get_const()->value();
                 dead_set.insert(stm);
+
+                // std::cout << stm->to_string() << " Const prop "<< std::endl;
+
                 for(auto* user : usesite[tmp->name()]){
                     if(!user || dead_set.count(user)) continue;
                     util::Substitutor subtor;
@@ -290,11 +295,17 @@ void copy_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
                     worklist.push_back(user);
                 }
             }
-            else if (src.is_temp() && !src.get_temp()->is_special()){
+            else if (src.is_temp()){
+                if(src.get_temp()->is_special()) continue;
                 //copy propagation. ignore RV and ARG?
                 ir::Temp* tmp = dst.get_temp();
                 std::string src_name = src.get_temp()->name();
                 dead_set.insert(stm);
+
+                // std::cout << stm->to_string() << " Copy prop "<< std::endl;
+                // std::cout << std::to_string(src.get_temp()->is_special()) << "source special" << std::endl;
+                // std::cout << std::to_string(dst.get_temp()->is_special()) << "dest special" << std::endl;
+
                 for(auto* user : usesite[tmp->name()]){
                     if(!user || dead_set.count(user)) continue;
                     util::RenameVisitor renamer; //reset internal fields.
@@ -320,6 +331,9 @@ void copy_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
                     auto inserted = stm->parent().insert(stm->get_pos(), std::move(new_stmt));
                     worklist.push_back(inserted->get());
                     dead_set.insert(stm);
+
+                    // std::cout << stm->to_string() << " const fold "<< std::endl;
+
                 }
             }
         } 

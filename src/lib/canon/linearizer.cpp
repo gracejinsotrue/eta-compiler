@@ -31,7 +31,7 @@ namespace eta::canon {
     }
 
     void Linearizer::visit(Temp& node){
-        result_ = make_expr(temp(node.name()));
+        result_ = make_expr(temp(node.name(), node.is_special()));
     }
 
     void Linearizer::visit(Mem& node){
