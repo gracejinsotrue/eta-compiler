@@ -79,9 +79,9 @@ private:
     //Todo: temporary O(n)
     std::pair<DefSite, UseSite> get_sites(BlockList& blocks);
 
-    bool is_pure(ir::Stmt& stm);
-
     std::unordered_set<std::string> get_all_variables(BlockList& b);
+
+    void mark_dead(ir::Stmt& node);
 
     void visit(Const &node) override {};
     void visit(Temp &node) override {};

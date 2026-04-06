@@ -257,13 +257,15 @@ std::unique_ptr<ir::Expr> Propagator::fold_binop(ir::OpType op, size_t l, size_t
         result = l ^ r;
         break;
     case ir::OpType::LSHIFT:
-        if (r < 64) result = l << r;
+        if (r >= 64) return ir::BinOp::make(ir::OpType::LSHIFT, ir::Const::make(l), ir::Const::make(r));
+        result = l << r;
         break;
     case ir::OpType::RSHIFT:
         if (r < 64) result = l >> r;
         break;
     case ir::OpType::ARSHIFT:
-        if (r < 64) result = static_cast<uint64_t>(static_cast<int64_t>(l) >> r);
+        if (r >= 64) return ir::BinOp::make(ir::OpType::RSHIFT, ir::Const::make(l), ir::Const::make(r));
+        result = l >> r;
         break;
     case ir::OpType::EQ:
         result = (l == r) ? 1 : 0;

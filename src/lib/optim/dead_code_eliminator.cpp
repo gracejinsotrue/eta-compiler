@@ -13,27 +13,24 @@ void DeadCodeEliminator::visit(Move &node) {
     if(dst.get_temp()->is_special()) return;
     if(src.is_temp() && src.get_temp()->is_special()) return;
 
-    util::DefUseVisitor collector;
-    auto [_, uses] = collector.get_def_use(node); //save used variables
-    dead_set_.insert(&node);
-    defsite_.erase(current_var_);
-    for(std::string x : uses){
-        usesite_[x].erase(&node);
-        worklist_.push_back(x);
-    }
+    mark_dead(node);
 };
 
 void DeadCodeEliminator::visit(Phi &node) {
+    mark_dead(node);
+};
+
+
+void DeadCodeEliminator::mark_dead(ir::Stmt& node) {
     util::DefUseVisitor collector;
-    auto [_, uses] = collector.get_def_use(node); //save used variables
+    auto [_, uses] = collector.get_def_use(node);
     dead_set_.insert(&node);
     defsite_.erase(current_var_);
-    for(std::string x : uses){
+    for (const std::string& x : uses) {
         usesite_[x].erase(&node);
         worklist_.push_back(x);
     }
-};
-
+}
 
 
 std::unordered_set<std::string> DeadCodeEliminator::get_all_variables(BlockList& blocks){
