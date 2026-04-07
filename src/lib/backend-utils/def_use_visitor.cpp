@@ -48,6 +48,7 @@ void DefUseVisitor::visit(ir::Return2& node){
 }
 
 void DefUseVisitor::visit(ir::SCall& node){
+    // defs_.insert("_RV1");
     for(auto& e : node.args()){
         in_def = false;
         e->accept(*this);
