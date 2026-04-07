@@ -329,13 +329,15 @@ void IRTranslator::visit(ast::Assignment& node) {
 
     if (lhs.size() > 1 && rhs.size() == 1) {
         // --- Case A: Multi-return Function Call ---
-        stmts.push_back(expstmt(trans_expr(*rhs[0]))); 
+        stmts.push_back(expstmt(trans_expr(*rhs[0])));
+        //exp stmt is later lowered into just side effects, so no following move.
 
         for (size_t i = 0; i < lhs.size(); ++i) {
             move_to_target(lhs[i].get(), temp("_RV" + std::to_string(i + 1), true));
         }
+        //The actual moves come from this for loop
 
-    } else if (lhs.size() == rhs.size()) { //TODO: this creates additional move for single assignment too.
+    } else if (lhs.size() == rhs.size()) {
         // --- Case B: Parallel Assignment ---
         std::vector<std::string> buffers;
         for (auto& r_node : rhs) {
@@ -343,6 +345,8 @@ void IRTranslator::visit(ast::Assignment& node) {
             std::string tmp = VarGen::make_temp();
             buffers.push_back(tmp);
             stmts.push_back(mov(temp(tmp), std::move(r_expr)));
+            // function call is embedded as source in move node here.
+            // so, when lowered, we will have final move(t <- RV1).
         }
 
         for (size_t i = 0; i < lhs.size(); ++i) {
