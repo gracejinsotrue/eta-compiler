@@ -7,6 +7,7 @@
 #include <optional>
 #include <variant>
 #include <unordered_set>
+#include "frame.hpp"
 
 namespace eta::codegen {
 using TempList = std::vector<std::string>;
@@ -73,10 +74,10 @@ struct ImmOper {
 // When label is non-empty, represents RIP-relative: [label + rip + disp]
 struct MemOper {
   RegOper base;
-  RegOper index;
+  std::optional<RegOper> index;
   uint8_t scale;
   int64_t disp;
-  std::string to_string() { return "[]"; }
+  std::string to_string() { return "[??]"; } //TODO
 };
 
 using Operand = std::variant<RegOper, ImmOper, MemOper>;
@@ -87,7 +88,7 @@ struct AsmInstr {
   std::optional<std::string> comment;
 
   TempList def() {
-    TempList result = ImplicitRegisterInfo::get_implicit_defs(op);
+    TempList result = Frame::get_implicit_defs(op);
 
     for (const auto& oper : dst_operands) {
       std::visit([&](const auto& o) {
@@ -102,7 +103,7 @@ struct AsmInstr {
   }
 
   TempList use() {
-    TempList result = ImplicitRegisterInfo::get_implicit_uses(op);
+    TempList result = Frame::get_implicit_uses(op);
     //sources
     for (const auto& oper : src_operands) {
         std::visit([&](const auto& o) {
@@ -111,7 +112,7 @@ struct AsmInstr {
                 result.push_back(o.name);
             } else if constexpr (std::is_same_v<T, MemOper>) {
                 if (!o.base.name.empty())  result.push_back(o.base.name);
-                if (!o.index.name.empty()) result.push_back(o.index.name);
+                if (o.index.has_value()) result.push_back(o.index.value().name);
             }
         }, oper);
     }
@@ -121,7 +122,7 @@ struct AsmInstr {
             using T = std::decay_t<decltype(o)>;
             if constexpr (std::is_same_v<T, MemOper>) {
                 if (!o.base.name.empty())  result.push_back(o.base.name);
-                if (!o.index.name.empty()) result.push_back(o.index.name);
+                if (o.index.has_value()) result.push_back(o.index.value().name);
             }
         }, oper);
     }
@@ -141,9 +142,10 @@ struct AsmLabel {
 // Abstract assembly for one function
 using Instruction = std::variant<AsmInstr, AsmLabel>;
 struct AsmFunction {
-  std::string name;
+  Frame frame;
   std::vector<Instruction> instrs;
   size_t num_temps = 0; // filled in by register allocator
+  std::string name() { return frame.name; }
 };
 
 // Abstract assembly for a full compilation unit
@@ -153,50 +155,6 @@ struct AsmUnit {
   std::vector<std::pair<std::string, std::vector<uint64_t>>> data;
   std::vector<std::pair<std::string, std::vector<uint64_t>>> constants;
 };
-
-// Set of real x86-64 register names
-inline bool is_real_register(const std::string &name) {
-    static const std::unordered_set<std::string> regs = {
-        "rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rsp", "rbp",
-        "r8",  "r9",  "r10", "r11", "r12", "r13", "r14", "r15",
-        "al",  "bl",  "cl",  "dl",  "sil", "dil", "spl", "bpl",
-        "r8b", "r9b", "r10b","r11b","r12b","r13b","r14b","r15b",
-        "eax", "ebx", "ecx", "edx", "esi", "edi", "esp", "ebp"
-    };
-    return regs.find(name) != regs.end();
-}
-
-// Argument registers in System V order
-inline const std::string &arg_reg(size_t i) {
-  static const std::string regs[] = {"rdi", "rsi", "rdx", "rcx", "r8", "r9"};
-  return regs[i];
-}
-
-struct ImplicitRegisterInfo {
-    static TempList get_implicit_defs(OpCode op) {
-        switch (op) {
-            case OpCode::IDIV: 
-                return {"rax", "rdx"};
-            case OpCode::CQO:  
-                return {"rdx"};
-            case OpCode::CALL: 
-                return {"rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11"};
-            default: 
-                return {};
-        }
-    }
-
-    static TempList get_implicit_uses(OpCode op) {
-        switch (op) {
-            case OpCode::IDIV: 
-                return {"rax", "rdx"};
-            default: 
-                return {}; 
-        }
-    }
-};
-
-constexpr size_t MAX_REG_ARGS = 6;
 
 } // namespace eta::codegen
 
