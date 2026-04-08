@@ -4,8 +4,12 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include <optional>
+#include <variant>
+#include <unordered_set>
 
 namespace eta::codegen {
+using TempList = std::vector<std::string>;
 
 // x86-64 opcodes used in abstract assembly
 enum class OpCode {
@@ -55,79 +59,87 @@ enum class OpCode {
   DEC,
 };
 
+struct RegOper {
+  std::string name;
+  std::string to_string() { return name; }
+};
+
+struct ImmOper {
+  int64_t imm;
+  std::string to_string() { return std::to_string(imm); }
+};
+
 // Memory operand: [base + index*scale + disp]
 // When label is non-empty, represents RIP-relative: [label + rip + disp]
-struct MemOperand {
-  std::string base;  // register name, or empty
-  std::string index; // register name, or empty
-  int scale = 1;     // 1, 2, 4, or 8
-  int64_t disp = 0;
-  std::string label; // symbolic label for RIP-relative addressing
+struct MemOper {
+  RegOper base;
+  RegOper index;
+  uint8_t scale;
+  int64_t disp;
+  std::string to_string() { return "[]"; }
 };
 
-// A single operand in an instruction
-struct Operand {
-  enum Kind { REG, IMM, MEM, LABEL_REF };
-  Kind kind;
-
-  std::string name;   // for REG (register name) and LABEL_REF (label name)
-  int64_t imm = 0;    // for IMM
-  MemOperand mem;      // for MEM
-
-  static Operand reg(const std::string &name) {
-    return {REG, name, 0, {}};
-  }
-  static Operand imm_val(int64_t val) {
-    return {IMM, "", val, {}};
-  }
-  static Operand mem_op(const MemOperand &m) {
-    return {MEM, "", 0, m};
-  }
-  static Operand label(const std::string &name) {
-    return {LABEL_REF, name, 0, {}};
-  }
-
-  // Convenience: simple memory [base + disp]
-  static Operand mem_base_disp(const std::string &base, int64_t disp) {
-    return {MEM, "", 0, {base, "", 1, disp}};
-  }
-  // Convenience: scaled memory [base + index*scale + disp]
-  static Operand mem_full(const std::string &base, const std::string &index,
-                          int scale, int64_t disp) {
-    return {MEM, "", 0, {base, index, scale, disp}};
-  }
-  // Convenience: simple memory [base]
-  static Operand mem_base(const std::string &base) {
-    return mem_base_disp(base, 0);
-  }
-  // Convenience: RIP-relative memory [label + rip + disp]
-  static Operand mem_label(const std::string &label, int64_t disp = 0) {
-    return {MEM, "", 0, {"", "", 1, disp, label}};
-  }
-};
-
-// A single abstract assembly instruction
-struct Instruction {
+using Operand = std::variant<RegOper, ImmOper, MemOper>;
+struct AsmInstr {
   OpCode op;
-  std::vector<Operand> operands; // Intel order: dest, src
-  std::string comment;           // optional debug comment
+  std::vector<Operand> src_operands;
+  std::vector<Operand> dst_operands;
+  std::optional<std::string> comment;
 
-  // Convenience constructors
-  static Instruction make(OpCode op) { return {op, {}, ""}; }
-  static Instruction make(OpCode op, Operand a) { return {op, {a}, ""}; }
-  static Instruction make(OpCode op, Operand a, Operand b) {
-    return {op, {a, b}, ""};
+  TempList def() {
+    TempList result = ImplicitRegisterInfo::get_implicit_defs(op);
+
+    for (const auto& oper : dst_operands) {
+      std::visit([&](const auto& o) {
+        using T = std::decay_t<decltype(o)>; //boilerplate
+        if constexpr (std::is_same_v<T, RegOper>) {
+          result.push_back(o.name);
+        }
+      }, oper);
+    }
+
+    return result;
   }
-  static Instruction with_comment(OpCode op, std::vector<Operand> ops,
-                                  const std::string &comment) {
-    return {op, std::move(ops), comment};
+
+  TempList use() {
+    TempList result = ImplicitRegisterInfo::get_implicit_uses(op);
+    //sources
+    for (const auto& oper : src_operands) {
+        std::visit([&](const auto& o) {
+            using T = std::decay_t<decltype(o)>;
+            if constexpr (std::is_same_v<T, RegOper>) {
+                result.push_back(o.name);
+            } else if constexpr (std::is_same_v<T, MemOper>) {
+                if (!o.base.name.empty())  result.push_back(o.base.name);
+                if (!o.index.name.empty()) result.push_back(o.index.name);
+            }
+        }, oper);
+    }
+    //mem dest uses
+    for (const auto& oper : dst_operands) {
+        std::visit([&](const auto& o) {
+            using T = std::decay_t<decltype(o)>;
+            if constexpr (std::is_same_v<T, MemOper>) {
+                if (!o.base.name.empty())  result.push_back(o.base.name);
+                if (!o.index.name.empty()) result.push_back(o.index.name);
+            }
+        }, oper);
+    }
+
+    return result;
   }
-  static Instruction make_label(const std::string &name) {
-    return {OpCode::LABEL, {Operand::label(name)}, ""};
-  }
+  TempList jumps() { return {}; } //TODO
+
+};
+
+
+struct AsmLabel {
+  std::string name;
+  std::string to_string() { return name + ":"; }
 };
 
 // Abstract assembly for one function
+using Instruction = std::variant<AsmInstr, AsmLabel>;
 struct AsmFunction {
   std::string name;
   std::vector<Instruction> instrs;
@@ -144,18 +156,14 @@ struct AsmUnit {
 
 // Set of real x86-64 register names
 inline bool is_real_register(const std::string &name) {
-  static const char *regs[] = {
-      "rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rsp", "rbp",
-      "r8",  "r9",  "r10", "r11", "r12", "r13", "r14", "r15",
-      "al",  "bl",  "cl",  "dl",  "sil", "dil", "spl", "bpl",
-      "r8b", "r9b", "r10b","r11b","r12b","r13b","r14b","r15b",
-      "eax", "ebx", "ecx", "edx", "esi", "edi", "esp", "ebp",
-  };
-  for (auto *r : regs) {
-    if (name == r)
-      return true;
-  }
-  return false;
+    static const std::unordered_set<std::string> regs = {
+        "rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rsp", "rbp",
+        "r8",  "r9",  "r10", "r11", "r12", "r13", "r14", "r15",
+        "al",  "bl",  "cl",  "dl",  "sil", "dil", "spl", "bpl",
+        "r8b", "r9b", "r10b","r11b","r12b","r13b","r14b","r15b",
+        "eax", "ebx", "ecx", "edx", "esi", "edi", "esp", "ebp"
+    };
+    return regs.find(name) != regs.end();
 }
 
 // Argument registers in System V order
@@ -163,6 +171,30 @@ inline const std::string &arg_reg(size_t i) {
   static const std::string regs[] = {"rdi", "rsi", "rdx", "rcx", "r8", "r9"};
   return regs[i];
 }
+
+struct ImplicitRegisterInfo {
+    static TempList get_implicit_defs(OpCode op) {
+        switch (op) {
+            case OpCode::IDIV: 
+                return {"rax", "rdx"};
+            case OpCode::CQO:  
+                return {"rdx"};
+            case OpCode::CALL: 
+                return {"rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11"};
+            default: 
+                return {};
+        }
+    }
+
+    static TempList get_implicit_uses(OpCode op) {
+        switch (op) {
+            case OpCode::IDIV: 
+                return {"rax", "rdx"};
+            default: 
+                return {}; 
+        }
+    }
+};
 
 constexpr size_t MAX_REG_ARGS = 6;
 
