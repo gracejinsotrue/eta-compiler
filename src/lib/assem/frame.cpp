@@ -12,4 +12,27 @@ void Frame::proc_entry_exit(AsmFunction& func, const std::unordered_set<std::str
 
 };
 
+const TempList Frame::get_implicit_uses(OpCode op){
+    switch (op) {
+        case OpCode::IDIV: 
+            return {"rax", "rdx"};
+        default: 
+            return {}; 
+    }
+};
+
+
+const TempList Frame::get_implicit_defs(OpCode op) {
+    switch (op) {
+        case OpCode::IDIV: 
+            return {"rax", "rdx"};
+        case OpCode::CQO:  
+            return {"rdx"};
+        case OpCode::CALL: 
+            return {"rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11"};
+        default: 
+            return {};
+    }
+};
+
 }

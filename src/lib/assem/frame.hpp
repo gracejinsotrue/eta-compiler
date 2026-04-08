@@ -19,6 +19,7 @@
 namespace eta::codegen{
     class MemOper;
     class AsmFunction;
+    enum class OpCode;
 }
 
 
@@ -50,28 +51,9 @@ struct Frame : public TempMap {
         return regs;
     }
 
-    static const TempList get_implicit_defs(OpCode op) {
-        switch (op) {
-            case OpCode::IDIV: 
-                return {"rax", "rdx"};
-            case OpCode::CQO:  
-                return {"rdx"};
-            case OpCode::CALL: 
-                return {"rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11"};
-            default: 
-                return {};
-        }
-    }
+    static const std::vector<std::string> get_implicit_defs(OpCode op);
 
-    static const TempList get_implicit_uses(OpCode op) {
-        switch (op) {
-            case OpCode::IDIV: 
-                return {"rax", "rdx"};
-            default: 
-                return {}; 
-        }
-    }
-
+    static const std::vector<std::string> get_implicit_uses(OpCode op);
 
     // ── Calling convention ────────────────────────────────────────────────────
 
