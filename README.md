@@ -12,16 +12,16 @@ The project is built with CMake.
 #### To run this image on something that isn't an M1+:
 1. Install docker
 2. Start the docker daemon
-3. `docker build -t custom-compiler .`
-4. `docker run -it --name compiler-test -v "$PWD:/home/student/shared" custom-compiler`
-    1.  If the docker container is already running, execute this command instead to get inside the container: `docker exec -it compiler-test /bin/bash`
+3. `docker build -t custom-compiler-v2 .`
+4. `docker run -it --name compiler-v2 -v "$PWD:/home/student/shared" custom-compiler-v2`
+    1.  If the docker container is already running, execute this command instead to get inside the container: `docker exec -it compiler-v2 /bin/bash`
 
 #### To run this on Apple Silicon:
 1. Install docker (`brew install --cask docker`)
 2. Start docker using `docker ps`
-3. `docker build --platform linux/amd64 -t custom-compiler .`
-4. `docker run -it --platform linux/amd64 --name compiler-test -v "$PWD:/home/student/shared" custom-compiler`
-    1. If the docker container is already running, execute this command instead to get inside the container: `docker exec -it compiler-test /bin/bash`
+3. `docker build --platform linux/amd64 -t custom-compiler-v2 .`
+4. `docker run -it --platform linux/amd64 --name compiler-v2 -v "$PWD:/home/student/shared" custom-compiler-v2`
+    1. If the docker container is already running, execute this command instead to get inside the container: `docker exec -it compiler-v2 /bin/bash`
 
 
 ### Executing Eta Compiler:
