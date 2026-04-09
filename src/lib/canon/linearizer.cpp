@@ -248,6 +248,7 @@ namespace eta::canon {
                 std::make_move_iterator(sub_right.stmts.end())
             );
             result_ = Result{std::move(stmts), binop(node.op_type(), temp(t), std::move(sub_right.expr))};
+            return;
         }
     };
 
