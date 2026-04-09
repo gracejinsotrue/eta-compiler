@@ -77,7 +77,32 @@ struct MemOper {
   std::optional<RegOper> index;
   uint8_t scale;
   int64_t disp;
-  std::string to_string() { return "[??]"; } //TODO
+  std::string to_string() { 
+    std::string res = "[";
+    if (!base.name.empty()) {
+      res += base.name;
+    }
+    
+    if (index.has_value()) {
+      if (!base.name.empty()) res += " + ";
+      res += index.value().name;
+      if (scale > 1) {
+        res += "*" + std::to_string(scale);
+      }
+    }
+    
+    if (disp != 0) {
+      if (disp > 0 && (!base.name.empty() || index.has_value())) {
+        res += " + ";
+      } else if (disp < 0) {
+        res += " - ";
+      }
+      res += std::to_string(std::abs(disp));
+    }
+    
+    res += "]";
+    return res;
+  }
 };
 
 using Operand = std::variant<RegOper, ImmOper, MemOper>;
@@ -90,6 +115,8 @@ struct AsmInstr {
   TempList def();
   TempList use();
 
+  AsmInstr(OpCode op, std::vector<Operand> dst = {}, std::vector<Operand> src = {}, std::optional<std::string> cmt = std::nullopt)
+      : op(op), src_operands(std::move(src)), dst_operands(std::move(dst)), comment(std::move(cmt)) {}
 };
 
 
@@ -115,6 +142,26 @@ struct AsmUnit {
   std::vector<std::pair<std::string, std::vector<uint64_t>>> constants;
 };
 
-} // namespace eta::codegen
+
+//Factory
+inline Operand reg(std::string name) {
+      return RegOper{std::move(name)};
+    }
+
+    inline Operand imm(int64_t val) {
+      return ImmOper{val};
+    }
+
+    // [base + disp]
+    inline Operand mem(std::string base, int64_t disp = 0) {
+        return MemOper{ RegOper{std::move(base)}, std::nullopt, 1, disp };
+    }
+
+    // [base + index*scale + disp]
+    inline Operand mem(std::string base, std::string index, uint8_t scale, int64_t disp = 0) {
+        return MemOper{ RegOper{std::move(base)}, RegOper{std::move(index)}, scale, disp };
+    }
+
+}
 
 #endif
