@@ -5,15 +5,14 @@
  * 2. SCall is added to the canonical statements.
  */
 
-
-
 #ifndef __IR_AST_HPP__
 #define __IR_AST_HPP__
 
+#include "ast/ast.hpp"
 #include "ast/visitor.hpp"
 #include "visitor.hpp"
-#include "ast/ast.hpp"
 #include <cstdint>
+#include <list>
 #include <map>
 #include <memory>
 #include <optional>
@@ -21,10 +20,9 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
-#include <list>
 
-namespace eta::canon{
-  class BasicBlock;
+namespace eta::canon {
+class BasicBlock;
 }
 
 namespace eta::ir {
@@ -64,46 +62,49 @@ public:
   virtual std::string to_string(size_t depth = 0);
 };
 
-template<typename T>
-T* as(ir::Node* n) {
-    static_assert(std::is_base_of_v<ir::Node, T>);
-    return dynamic_cast<T*>(n);
+template <typename T> T *as(ir::Node *n) {
+  static_assert(std::is_base_of_v<ir::Node, T>);
+  return dynamic_cast<T *>(n);
 };
 
-template<typename T>
-T* as(ir::Node& n) {
-    static_assert(std::is_base_of_v<ir::Node, T>);
-    return dynamic_cast<T*>(&n);
+template <typename T> T *as(ir::Node &n) {
+  static_assert(std::is_base_of_v<ir::Node, T>);
+  return dynamic_cast<T *>(&n);
 };
-
 
 // Base class for all IR expressions (nodes that produce a value).
 class Expr : public Node {
 public:
-  virtual bool is_const() const {return false;}
-  virtual bool is_temp() const {return false; }
-  virtual bool is_mem() const {return false;}
-  virtual bool is_binop() const {return false;}
+  virtual bool is_const() const { return false; }
+  virtual bool is_temp() const { return false; }
+  virtual bool is_mem() const { return false; }
+  virtual bool is_binop() const { return false; }
   virtual bool is_eseq() const { return false; }
   virtual bool is_name() const { return false; }
-  virtual Const* get_const() { return nullptr; }
-  virtual Temp* get_temp() {return nullptr;}
-  virtual Mem* get_mem() {return nullptr;}
-  virtual BinOp* get_binop() {return nullptr;}
-  virtual ESeq* get_eseq() { return nullptr; }
+  virtual Const *get_const() { return nullptr; }
+  virtual Temp *get_temp() { return nullptr; }
+  virtual Mem *get_mem() { return nullptr; }
+  virtual BinOp *get_binop() { return nullptr; }
+  virtual ESeq *get_eseq() { return nullptr; }
 };
 
 // Base class for all IR statements (nodes executed for side effects).
 class Stmt : public Node {
 private:
-  canon::BasicBlock* parent_block_;
+  canon::BasicBlock *parent_block_;
   std::list<std::unique_ptr<Stmt>>::iterator block_pos_;
 
 public:
-  canon::BasicBlock& parent() { if(!parent_block_) throw std::runtime_error("This stmt has no parent"); return *parent_block_; }
-  void set_parent(canon::BasicBlock& block) { parent_block_ = &block; }
-  void set_pos(std::list<std::unique_ptr<Stmt>>::iterator it) { block_pos_ = it; }
-  std::list<std::unique_ptr<Stmt>>::iterator get_pos() {return block_pos_; }
+  canon::BasicBlock &parent() {
+    if (!parent_block_)
+      throw std::runtime_error("This stmt has no parent");
+    return *parent_block_;
+  }
+  void set_parent(canon::BasicBlock &block) { parent_block_ = &block; }
+  void set_pos(std::list<std::unique_ptr<Stmt>>::iterator it) {
+    block_pos_ = it;
+  }
+  std::list<std::unique_ptr<Stmt>>::iterator get_pos() { return block_pos_; }
 
   virtual bool is_terminator() const { return false; }
   // virtual bool is_phi() const { return false; }
@@ -128,8 +129,8 @@ public:
   Const(uint64_t value) : value_(value) {};
   uint64_t value() { return value_; }
   std::string to_string(size_t depth = 0) override;
-  bool is_const() const override {return true;}
-  Const* get_const() override { return this;}
+  bool is_const() const override { return true; }
+  Const *get_const() override { return this; }
   static std::unique_ptr<Const> make(uint64_t value) {
     return std::make_unique<Const>(value);
   }
@@ -144,12 +145,13 @@ private:
   bool special_ = false;
 
 public:
-  Temp(std::string name, bool special = false) : name_(name), special_(special) {};
+  Temp(std::string name, bool special = false)
+      : name_(name), special_(special) {};
   std::string &name() { return name_; }
   void change_name(std::string to) { name_ = to; }
-  bool is_temp() const override {return true; }
+  bool is_temp() const override { return true; }
   bool is_special() { return special_; }
-  Temp* get_temp() override { return this; }
+  Temp *get_temp() override { return this; }
   std::string to_string(size_t depth = 0) override;
   static std::unique_ptr<Temp> make(std::string name) {
     return std::make_unique<Temp>(name);
@@ -157,7 +159,8 @@ public:
   WITH_ACCEPT_IR()
 };
 
-// A memory access: loads from or stores to the address given by the inner expression.
+// A memory access: loads from or stores to the address given by the inner
+// expression.
 class Mem : public Expr {
 private:
   std::unique_ptr<Expr> expr_;
@@ -169,7 +172,7 @@ public:
   std::unique_ptr<Expr> &expr_ptr() { return expr_; }
   std::string to_string(size_t depth = 0) override;
   bool is_mem() const override { return true; }
-  Mem* get_mem() override { return this; }
+  Mem *get_mem() override { return this; }
   void change_address(std::unique_ptr<Expr> e) { expr_ = std::move(e); }
   static std::unique_ptr<Mem> make(decltype(expr_) expr) {
     return std::make_unique<Mem>(std::move(expr));
@@ -177,7 +180,8 @@ public:
   WITH_ACCEPT_IR()
 };
 
-// A symbolic name (label reference), used to refer to a code or data label as a value.
+// A symbolic name (label reference), used to refer to a code or data label as a
+// value.
 class Name : public Expr {
 private:
   std::string name_;
@@ -186,13 +190,12 @@ public:
   Name(std::string name) : name_(name) {};
   std::string name() { return name_; }
   std::string to_string(size_t depth = 0) override;
-  bool is_name() const override {return true;}
+  bool is_name() const override { return true; }
   static std::unique_ptr<Name> make(std::string name) {
     return std::make_unique<Name>(name);
   }
   WITH_ACCEPT_IR()
 };
-
 
 // Binary operator types for BinOp nodes.
 enum class OpType {
@@ -217,27 +220,41 @@ enum class OpType {
   GEQ
 };
 
-
-static inline OpType convert_op(ast::BinOp op){
-    using ast::BinOp;
-    switch (op) {
-        case BinOp::PLUS:     return OpType::ADD;
-        case BinOp::MINUS:    return OpType::SUB;
-        case BinOp::TIMES:    return OpType::MUL;
-        case BinOp::HIGH_MULT: return OpType::HMUL;
-        case BinOp::DIV:      return OpType::DIV;
-        case BinOp::MOD:      return OpType::MOD;
-        case BinOp::EQ:       return OpType::EQ;
-        case BinOp::NEQ:      return OpType::NEQ;
-        case BinOp::LT:       return OpType::LT;
-        case BinOp::LEQ:      return OpType::LEQ;
-        case BinOp::GEQ:      return OpType::GEQ;
-        case BinOp::GT:       return OpType::GT;
-        case BinOp::AND:      return OpType::AND;
-        case BinOp::OR:       return OpType::OR;
-        default:
-            throw std::runtime_error("Unidentified binary operation in IR generation. ");
-    }
+static inline OpType convert_op(ast::BinOp op) {
+  using ast::BinOp;
+  switch (op) {
+  case BinOp::PLUS:
+    return OpType::ADD;
+  case BinOp::MINUS:
+    return OpType::SUB;
+  case BinOp::TIMES:
+    return OpType::MUL;
+  case BinOp::HIGH_MULT:
+    return OpType::HMUL;
+  case BinOp::DIV:
+    return OpType::DIV;
+  case BinOp::MOD:
+    return OpType::MOD;
+  case BinOp::EQ:
+    return OpType::EQ;
+  case BinOp::NEQ:
+    return OpType::NEQ;
+  case BinOp::LT:
+    return OpType::LT;
+  case BinOp::LEQ:
+    return OpType::LEQ;
+  case BinOp::GEQ:
+    return OpType::GEQ;
+  case BinOp::GT:
+    return OpType::GT;
+  case BinOp::AND:
+    return OpType::AND;
+  case BinOp::OR:
+    return OpType::OR;
+  default:
+    throw std::runtime_error(
+        "Unidentified binary operation in IR generation. ");
+  }
 }
 
 // clang-format off
@@ -284,12 +301,16 @@ public:
   std::unique_ptr<Expr> &left_ptr() { return left_; }
   std::unique_ptr<Expr> &right_ptr() { return right_; }
 
-  void set_left(std::unique_ptr<Expr> l){ left_ = std::move(l); }
-  void set_right(std::unique_ptr<Expr> r){ right_ = std::move(r); }
-  void swap_left_right() { auto tmp = std::move(left_); left_ = std::move(right_); right_ = std::move(tmp);}
+  void set_left(std::unique_ptr<Expr> l) { left_ = std::move(l); }
+  void set_right(std::unique_ptr<Expr> r) { right_ = std::move(r); }
+  void swap_left_right() {
+    auto tmp = std::move(left_);
+    left_ = std::move(right_);
+    right_ = std::move(tmp);
+  }
 
   bool is_binop() const override { return true; }
-  BinOp* get_binop() override { return this; }
+  BinOp *get_binop() override { return this; }
 
   std::string to_string(size_t depth) override;
   static std::unique_ptr<BinOp> make(OpType op_type, decltype(left_) left,
@@ -299,8 +320,9 @@ public:
   WITH_ACCEPT_IR()
 };
 
-// An expression sequence: executes a statement for its side effects, then evaluates
-// the expression to produce a value. Eliminated during lowering/canonicalization.
+// An expression sequence: executes a statement for its side effects, then
+// evaluates the expression to produce a value. Eliminated during
+// lowering/canonicalization.
 class ESeq : public Expr {
 private:
   std::unique_ptr<Stmt> stmt_;
@@ -312,12 +334,13 @@ public:
   Stmt &stmt() { return *stmt_; }
   Expr &expr() { return *expr_; }
   bool is_eseq() const override { return true; }
-  ESeq* get_eseq() override { return this; }
+  ESeq *get_eseq() override { return this; }
   std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
 
-/** An intermediate representation for a function call CALL(e_target, e_1, ..., e_n) */
+/** An intermediate representation for a function call CALL(e_target, e_1, ...,
+ * e_n) */
 class ECall : public Expr {
 private:
   std::unique_ptr<Expr> target_;
@@ -325,22 +348,26 @@ private:
   uint64_t n_rets_;
 
 public:
-  ECall(std::unique_ptr<Expr> target, std::vector<std::unique_ptr<Expr>> args, uint64_t rets)
+  ECall(std::unique_ptr<Expr> target, std::vector<std::unique_ptr<Expr>> args,
+        uint64_t rets)
       : target_(std::move(target)), args_(std::move(args)), n_rets_(rets) {};
   Expr &target() { return *target_; }
-  std::unique_ptr<Expr>& target_ptr() { return target_; }
+  std::unique_ptr<Expr> &target_ptr() { return target_; }
   std::vector<std::unique_ptr<Expr>> &args() { return args_; }
-  uint64_t nrets() {return n_rets_; }
+  uint64_t nrets() { return n_rets_; }
 
   void set_target(std::unique_ptr<Expr> e) { target_ = std::move(e); }
-  void set_arg(size_t i, std::unique_ptr<Expr> e) { args_.at(i) = std::move(e); }
+  void set_arg(size_t i, std::unique_ptr<Expr> e) {
+    args_.at(i) = std::move(e);
+  }
   std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
 
-class ExpStmt : public Stmt { 
+class ExpStmt : public Stmt {
 private:
   std::unique_ptr<Expr> expr_;
+
 public:
   ExpStmt(std::unique_ptr<Expr> expr) : expr_(std::move(expr)) {}
   Expr &expr() { return *expr_; }
@@ -387,9 +414,9 @@ public:
   Label(std::string name) : name_(name) {};
   std::string name() { return name_; }
   bool is_label() const { return true; }
-  Label* get_label() { return this; }
+  Label *get_label() { return this; }
   std::string to_string(size_t depth = 0) override;
-  static std::unique_ptr<Label> make(std::string name){
+  static std::unique_ptr<Label> make(std::string name) {
     return std::make_unique<Label>(name);
   }
   WITH_ACCEPT_IR()
@@ -407,8 +434,12 @@ public:
   CJump(std::unique_ptr<Expr> test, std::string label_t,
         std::optional<std::string> label_f)
       : test_(std::move(test)), label_t_(label_t), label_f_(label_f) {};
-  Expr &test() { return *test_; } //ts stores conditional expression to determine which branch to jump to
-  std::unique_ptr<Expr> &test_ptr() { return test_; } // okay so we need reference to this information
+  Expr &test() {
+    return *test_;
+  } // ts stores conditional expression to determine which branch to jump to
+  std::unique_ptr<Expr> &test_ptr() {
+    return test_;
+  } // okay so we need reference to this information
   std::string label_t() { return label_t_; }
   std::optional<std::string> &label_f() { return label_f_; }
   void change_test(std::unique_ptr<Expr> e) { test_ = std::move(e); }
@@ -455,14 +486,18 @@ public:
 class Return2 : public Stmt {
 private:
   std::vector<std::unique_ptr<Expr>> exprs_;
+
 public:
   Return2() {};
-  Return2(std::vector<std::unique_ptr<Expr>> exprs) : exprs_(std::move(exprs)) {};
+  Return2(std::vector<std::unique_ptr<Expr>> exprs)
+      : exprs_(std::move(exprs)) {};
   std::string to_string(size_t depth = 0) override;
-  std::vector<std::unique_ptr<Expr>>& exprs() { return exprs_; };
+  std::vector<std::unique_ptr<Expr>> &exprs() { return exprs_; };
   bool is_terminator() const override { return true; };
   // Return2* get_return() override { return this; }
-  void set_value(size_t i, std::unique_ptr<Expr> e) {exprs_.at(i) = std::move(e); }
+  void set_value(size_t i, std::unique_ptr<Expr> e) {
+    exprs_.at(i) = std::move(e);
+  }
   WITH_ACCEPT_IR()
 };
 
@@ -473,9 +508,9 @@ private:
 
 public:
   SSeq(std::vector<std::unique_ptr<Stmt>> stmts) : stmts_(std::move(stmts)) {};
-  SSeq(std::list<std::unique_ptr<Stmt>> stmts) 
-    : stmts_(std::make_move_iterator(stmts.begin()), 
-             std::make_move_iterator(stmts.end())) {};
+  SSeq(std::list<std::unique_ptr<Stmt>> stmts)
+      : stmts_(std::make_move_iterator(stmts.begin()),
+               std::make_move_iterator(stmts.end())) {};
   std::vector<std::unique_ptr<Stmt>> &stmts() { return stmts_; }
   std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
@@ -499,7 +534,9 @@ public:
   decltype(args_) &args() { return args_; }
   uint64_t n_rets() { return n_rets_; }
 
-  void set_arg(size_t i, std::unique_ptr<Expr> arg) { args_.at(i) = std::move(arg); }
+  void set_arg(size_t i, std::unique_ptr<Expr> arg) {
+    args_.at(i) = std::move(arg);
+  }
   std::string to_string(size_t depth = 0) override;
   static std::unique_ptr<SCall> make(uint64_t n_rets, decltype(target_) target,
                                      decltype(args_) args) {
@@ -508,18 +545,20 @@ public:
   WITH_ACCEPT_IR()
 };
 
-
 class Phi : public Stmt {
 public:
   std::string dest_;
   std::vector<std::unique_ptr<Expr>> vars_;
-  Phi(std::string d, std::vector<std::unique_ptr<Expr>> v) : dest_(d), vars_(std::move(v)) {}
-  bool is_phi() const {return true;}
-  Phi* get_phi() { return this; }
-  void set_oper(size_t idx, std::unique_ptr<Expr> val) { vars_.at(idx) = std::move(val); }
+  Phi(std::string d, std::vector<std::unique_ptr<Expr>> v)
+      : dest_(d), vars_(std::move(v)) {}
+  bool is_phi() const { return true; }
+  Phi *get_phi() { return this; }
+  void set_oper(size_t idx, std::unique_ptr<Expr> val) {
+    vars_.at(idx) = std::move(val);
+  }
   void drop(size_t idx) {
-    if(idx > 0 && idx < vars_.size()){
-     vars_.erase(vars_.begin() + idx); 
+    if (idx > 0 && idx < vars_.size()) {
+      vars_.erase(vars_.begin() + idx);
     }
   }
   std::string to_string(size_t depth = 0) override;
@@ -528,7 +567,8 @@ public:
 
 // Top Level Nodes
 
-// A function declaration: contains the function name and its body (a statement tree).
+// A function declaration: contains the function name and its body (a statement
+// tree).
 class FuncDecl : public Node {
 private:
   std::string name_;
@@ -562,7 +602,8 @@ public:
 };
 
 // A compilation unit: the top-level IR node representing an entire source file.
-// Contains function declarations, string/data constants, and global data segments.
+// Contains function declarations, string/data constants, and global data
+// segments.
 class CompUnit : public Node {
 private:
   std::string name_;

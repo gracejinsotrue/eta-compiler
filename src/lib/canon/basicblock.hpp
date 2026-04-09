@@ -1,16 +1,16 @@
 #ifndef __CANON_BB_
 #define __CANON_BB_
 
-#include <string>
-#include <vector>
-#include <memory>
-#include <variant>
-#include <list>
 #include "ir/ir.hpp"
+#include <list>
+#include <memory>
+#include <string>
+#include <variant>
+#include <vector>
 
 namespace eta::canon {
 
-/** 
+/**
  * Invariants after `build_blocks`:
  *  - `label` is always non-empty.
  *  - `stmts` begins with `(LABEL label)`.
@@ -20,41 +20,47 @@ namespace eta::canon {
  *    [Label, Phi, Others, Terminator]
  */
 class BasicBlock {
-    std::string label_;
-    std::list<std::unique_ptr<ir::Stmt>> stmts_;
+  std::string label_;
+  std::list<std::unique_ptr<ir::Stmt>> stmts_;
 
-public:    
-    std::string to_string();
-    bool has_terminator() const {
-        return !stmts_.empty() && stmts_.back()->is_terminator();
+public:
+  std::string to_string();
+  bool has_terminator() const {
+    return !stmts_.empty() && stmts_.back()->is_terminator();
+  }
+
+  ir::Stmt *get_terminator() const {
+    if (has_terminator()) {
+      return stmts_.back().get();
     }
+    return nullptr;
+  }
 
-    ir::Stmt* get_terminator() const {
-        if(has_terminator()){
-            return stmts_.back().get();
-        }
-        return nullptr;
-    }
+  // Const reference to statements.
+  const std::list<std::unique_ptr<ir::Stmt>> &stmts() { return stmts_; }
+  // Bare reference to statements.
+  std::list<std::unique_ptr<ir::Stmt>> &give_stmt() { return stmts_; }
+  void set_label(std::string l) { label_ = l; }
+  std::string label() { return label_; }
+  std::list<std::unique_ptr<ir::Stmt>>::iterator begin() {
+    return stmts_.begin();
+  }
+  std::list<std::unique_ptr<ir::Stmt>>::iterator end() { return stmts_.end(); }
+  void push_back(std::unique_ptr<ir::Stmt> stm);
+  std::list<std::unique_ptr<ir::Stmt>>::iterator
+  insert(std::list<std::unique_ptr<ir::Stmt>>::iterator iter,
+         std::unique_ptr<ir::Stmt> stm);
+  std::list<std::unique_ptr<ir::Stmt>>::iterator
+  erase(std::list<std::unique_ptr<ir::Stmt>>::iterator pos) {
+    return stmts_.erase(pos);
+  }
+  bool empty() { return stmts_.empty(); }
 
-    //Const reference to statements.
-    const std::list<std::unique_ptr<ir::Stmt>>& stmts() { return stmts_; }
-    //Bare reference to statements.
-    std::list<std::unique_ptr<ir::Stmt>>& give_stmt() { return stmts_; }
-    void set_label(std::string l) { label_ = l; }
-    std::string label() { return label_; }
-    std::list<std::unique_ptr<ir::Stmt>>::iterator begin() { return stmts_.begin(); }
-    std::list<std::unique_ptr<ir::Stmt>>::iterator end() { return stmts_.end(); }
-    void push_back(std::unique_ptr<ir::Stmt> stm);
-    std::list<std::unique_ptr<ir::Stmt>>::iterator insert(std::list<std::unique_ptr<ir::Stmt>>::iterator iter, std::unique_ptr<ir::Stmt> stm);
-    std::list<std::unique_ptr<ir::Stmt>>::iterator erase(std::list<std::unique_ptr<ir::Stmt>>::iterator pos) { return stmts_.erase(pos); }
-    bool empty() { return stmts_.empty(); }
+  /* Check basic block invariant */
+  void check();
 
-    /* Check basic block invariant */
-    void check();
-
-    std::vector<ir::Phi*> phi_functions();
+  std::vector<ir::Phi *> phi_functions();
 };
-
 
 using BlockList = std::list<std::unique_ptr<BasicBlock>>;
 using StmList = std::list<std::unique_ptr<ir::Stmt>>;
@@ -65,7 +71,6 @@ using StmList = std::list<std::unique_ptr<ir::Stmt>>;
  */
 BlockList build_blocks(StmList stmts);
 
-
 /**
  * Convert a list of blocks to statements.
  * Important: the ownership of IR statements are transferred back to the caller.
@@ -74,11 +79,12 @@ BlockList build_blocks(StmList stmts);
  * as the fall through in absence of explicit control transfer.
  * Therefore, either ensure that every block has explicit control transfer, or
  * do not use this.
- * 
- * TODO: find ways to translate blocks to statement using the control flow graph instead.
+ *
+ * TODO: find ways to translate blocks to statement using the control flow graph
+ * instead.
  */
 StmList block_to_stmt(BlockList blocks);
 
-}
+} // namespace eta::canon
 
 #endif

@@ -28,7 +28,7 @@ class Visitor { // ir::Visitor
 public:
   virtual ~Visitor() = default;
 
-  //TODO: should these visits be public?
+  // TODO: should these visits be public?
   virtual void visit(Const &node) = 0;
   virtual void visit(Temp &node) = 0;
   virtual void visit(Mem &node) = 0;

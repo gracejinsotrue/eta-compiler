@@ -9,8 +9,8 @@
 // #include <cassert>
 
 // #ifndef NDEBUG
-//     #define BLOCK_CHECK(b) (b)->check();    
-//     #define SSA_CHECK(g) ssa::SSATransformer::validate_ssa(g);                                       
+//     #define BLOCK_CHECK(b) (b)->check();
+//     #define SSA_CHECK(g) ssa::SSATransformer::validate_ssa(g);
 // #else
 //   #define BLOCK_CHECK(b) ((void)0)
 //   #define SSA_CHECK(g) ((void)0)
@@ -33,8 +33,9 @@
 //     return all_vars;
 // }
 
-// using UseSite = std::unordered_map<std::string, std::unordered_set<ir::Stmt*>>;
-// using DefSite = std::unordered_map<std::string, ir::Stmt*>;
+// using UseSite = std::unordered_map<std::string,
+// std::unordered_set<ir::Stmt*>>; using DefSite =
+// std::unordered_map<std::string, ir::Stmt*>;
 // /* Returns [defsites, usesites].*/
 // //Todo: temporary O(n)
 // static std::pair<DefSite, UseSite> get_sites(BlockList& blocks){
@@ -52,7 +53,6 @@
 
 //     return {defsite, usesites};
 // }
-
 
 // /* This is a simple heuristic. */
 // static bool is_pure(ir::Stmt& stm){
@@ -73,7 +73,7 @@
 //  *  1. It defines some variable v.
 //  *  2. The variable has no other uses.
 //  *  3. The statement itself has no side effect.
-//  * 
+//  *
 //  * While some v has no uses and its def statement has no side effects:
 //  *  delete that def statement.
 // */
@@ -98,9 +98,8 @@
 //             if (dead_set.count(def_stmt)) continue;
 //             if(is_pure(*def_stmt)){
 //                 util::DefUseVisitor collector;
-//                 auto [_, uses] = collector.get_def_use(*def_stmt); //save used variables
-//                 dead_set.insert(def_stmt);
-//                 defsite.erase(v);
+//                 auto [_, uses] = collector.get_def_use(*def_stmt); //save
+//                 used variables dead_set.insert(def_stmt); defsite.erase(v);
 //                 for(std::string x : uses){
 //                     usesite[x].erase(def_stmt);
 //                     W.push_back(x);
@@ -124,11 +123,11 @@
 //     graph.update_def_use();
 // }
 
-
-// static std::unique_ptr<ir::Expr> fold_binop(ir::OpType op, size_t l, size_t r) {
+// static std::unique_ptr<ir::Expr> fold_binop(ir::OpType op, size_t l, size_t
+// r) {
 //     size_t result;
 //     switch (op) {
-//         //straightforward 
+//         //straightforward
 //     case ir::OpType::ADD:
 //         result = l + r;
 //         break;
@@ -141,27 +140,29 @@
 //     case ir::OpType::HMUL: {
 //         __int128 sl = static_cast<__int128>(static_cast<int64_t>(l));
 //         __int128 sr = static_cast<__int128>(static_cast<int64_t>(r));
-//         result = static_cast<uint64_t>(static_cast<__uint128_t>(sl * sr) >> 64);
-//         break;
+//         result = static_cast<uint64_t>(static_cast<__uint128_t>(sl * sr) >>
+//         64); break;
 //     }
 //     case ir::OpType::DIV:
 //         if (r == 0) {
-//             return ir::BinOp::make(ir::OpType::DIV, ir::Temp::make("_cf_divzero"), ir::Const::make(0));
+//             return ir::BinOp::make(ir::OpType::DIV,
+//             ir::Temp::make("_cf_divzero"), ir::Const::make(0));
 //         }
-//         if (static_cast<int64_t>(l) == INT64_MIN && static_cast<int64_t>(r) == -1) {
-//         result = l;
-//         } else {
-//         result = static_cast<uint64_t>(static_cast<int64_t>(l) / static_cast<int64_t>(r));
+//         if (static_cast<int64_t>(l) == INT64_MIN && static_cast<int64_t>(r)
+//         == -1) { result = l; } else { result =
+//         static_cast<uint64_t>(static_cast<int64_t>(l) /
+//         static_cast<int64_t>(r));
 //         }
 //         break;
 //     case ir::OpType::MOD:
 //         if (r == 0) {
-//             return ir::BinOp::make(ir::OpType::MOD, ir::Temp::make("_cf_divzero"), ir::Const::make(0));
+//             return ir::BinOp::make(ir::OpType::MOD,
+//             ir::Temp::make("_cf_divzero"), ir::Const::make(0));
 //         }
-//         if (static_cast<int64_t>(l) == INT64_MIN && static_cast<int64_t>(r) == -1) {
-//         result = 0;
-//         } else {
-//         result = static_cast<uint64_t>(static_cast<int64_t>(l) % static_cast<int64_t>(r));
+//         if (static_cast<int64_t>(l) == INT64_MIN && static_cast<int64_t>(r)
+//         == -1) { result = 0; } else { result =
+//         static_cast<uint64_t>(static_cast<int64_t>(l) %
+//         static_cast<int64_t>(r));
 //         }
 //         break;
 //     case ir::OpType::AND:
@@ -180,8 +181,8 @@
 //         if (r < 64) result = l >> r;
 //         break;
 //     case ir::OpType::ARSHIFT:
-//         if (r < 64) result = static_cast<uint64_t>(static_cast<int64_t>(l) >> r);
-//         break;
+//         if (r < 64) result = static_cast<uint64_t>(static_cast<int64_t>(l) >>
+//         r); break;
 //     case ir::OpType::EQ:
 //         result = (l == r) ? 1 : 0;
 //         break;
@@ -198,19 +199,19 @@
 //         result = (static_cast<int64_t>(l) > static_cast<int64_t>(r)) ? 1 : 0;
 //         break;
 //     case ir::OpType::LEQ:
-//         result = (static_cast<int64_t>(l) <= static_cast<int64_t>(r)) ? 1 : 0;
-//         break;
+//         result = (static_cast<int64_t>(l) <= static_cast<int64_t>(r)) ? 1 :
+//         0; break;
 //     case ir::OpType::GEQ:
-//         result = (static_cast<int64_t>(l) >= static_cast<int64_t>(r)) ? 1 : 0;
-//         break;
+//         result = (static_cast<int64_t>(l) >= static_cast<int64_t>(r)) ? 1 :
+//         0; break;
 //     default:
 //         throw std::runtime_error("Unsupported OpType");
 //     }
 //     return ir::Const::make(result);
 // }
 
-
-// // void copy_const_propagation(graph::BlockFlowGraph& graph, BlockList& blocks){
+// // void copy_const_propagation(graph::BlockFlowGraph& graph, BlockList&
+// blocks){
 // //     std::unordered_set<ir::Stmt *> dead_set;
 
 // //     auto [defsite, usesite] = get_sites(blocks);
@@ -228,40 +229,48 @@
 // //         if (!stm || dead_set.count(stm)) continue;
 // //         if(ir::Phi* phi = stm->get_phi()){ //const propagation
 // //             //S is v ← φ(c,c,...,c) for some constant c
-// //             //maybe able to save computation by saving progress in phi node itself.
+// //             //maybe able to save computation by saving progress in phi
+// node itself.
 // //             auto& operands = phi->vars_;
 // //             if (!phi->vars_.empty() && operands.front()->is_const()) {
-// //                 uint64_t expected = phi->vars_.front()->get_const()->value();
+// //                 uint64_t expected =
+// phi->vars_.front()->get_const()->value();
 // //                 bool all_same_const = std::all_of(
-// //                     phi->vars_.begin() + 1, 
-// //                     phi->vars_.end(), 
+// //                     phi->vars_.begin() + 1,
+// //                     phi->vars_.end(),
 // //                     [expected](const auto& v) {
-// //                         return v->is_const() && v->get_const()->value() == expected;
+// //                         return v->is_const() && v->get_const()->value() ==
+// expected;
 // //                     }
 // //                 );
 
 // //                 if (all_same_const) {
 // //                     // replace S by v ← c
-// //                     // simulate by marking phi as dead and insert new move before it.
+// //                     // simulate by marking phi as dead and insert new move
+// before it.
 // //                     auto new_stmt = ir::Move::make(
-// //                         ir::Temp::make(phi->dest_), 
+// //                         ir::Temp::make(phi->dest_),
 // //                         ir::Const::make(expected)
 // //                     );
 // //                     //keep the old one alive in memory.
-// //                     auto inserted = stm->parent().insert(stm->get_pos(), std::move(new_stmt));
+// //                     auto inserted = stm->parent().insert(stm->get_pos(),
+// std::move(new_stmt));
 // //                     worklist.push_back(inserted->get());
 // //                     dead_set.insert(phi);
 
-// //                     // std::cout << stm->to_string() << " phi const "<< std::endl;
+// //                     // std::cout << stm->to_string() << " phi const "<<
+// std::endl;
 // //                 }
 // //             }
-// //             else if(operands.size() == 1 && operands.front()->is_temp()){ // x ← φ(y)
+// //             else if(operands.size() == 1 && operands.front()->is_temp()){
+// // x ← φ(y)
 // //                 //copy propagation for phi with single operand.
 
 // //                 std::string dst = phi->dest_;
 // //                 std::string src = operands.front()->get_temp()->name();
 // //                 dead_set.insert(stm);
-// //                 // std::cout << stm->to_string() << " phi prop "<< std::endl;
+// //                 // std::cout << stm->to_string() << " phi prop "<<
+// std::endl;
 // //                 for(auto* user : usesite[dst]){
 // //                     if(!user || dead_set.count(user)) continue;
 // //                     util::RenameVisitor renamer; //reset internal fields.
@@ -274,7 +283,6 @@
 // //                     usesite[dst].clear();
 // //                 }
 
-
 // //             }
 // //         } else if (ir::Move* m = stm->get_move()){
 // //             ir::Expr& src = m->source();
@@ -286,7 +294,8 @@
 // //                 uint64_t con = src.get_const()->value();
 // //                 dead_set.insert(stm);
 
-// //                 // std::cout << stm->to_string() << " Const prop "<< std::endl;
+// //                 // std::cout << stm->to_string() << " Const prop "<<
+// std::endl;
 
 // //                 for(auto* user : usesite[tmp->name()]){
 // //                     if(!user || dead_set.count(user)) continue;
@@ -302,9 +311,13 @@
 // //                 std::string src_name = src.get_temp()->name();
 // //                 dead_set.insert(stm);
 
-// //                 // std::cout << stm->to_string() << " Copy prop "<< std::endl;
-// //                 // std::cout << std::to_string(src.get_temp()->is_special()) << "source special" << std::endl;
-// //                 // std::cout << std::to_string(dst.get_temp()->is_special()) << "dest special" << std::endl;
+// //                 // std::cout << stm->to_string() << " Copy prop "<<
+// std::endl;
+// //                 // std::cout <<
+// std::to_string(src.get_temp()->is_special()) << "source special" <<
+// std::endl;
+// //                 // std::cout <<
+// std::to_string(dst.get_temp()->is_special()) << "dest special" << std::endl;
 
 // //                 for(auto* user : usesite[tmp->name()]){
 // //                     if(!user || dead_set.count(user)) continue;
@@ -316,7 +329,7 @@
 // //                 if (tmp->name() != src_name){
 // //                     usesite[tmp->name()].clear();
 // //                 }
-// //             } 
+// //             }
 // //             else if(dst.is_temp() && src.is_binop()){ //constant folding
 // //                 ir::BinOp* binop = src.get_binop();
 // //                 auto op = binop->op_type();
@@ -325,19 +338,24 @@
 
 // //                 if(left.is_const() && right.is_const()){
 // //                     std::string dst_name = dst.get_temp()->name();
-// //                     auto folded = fold_binop(op, left.get_const()->value(), right.get_const()->value());
+// //                     auto folded = fold_binop(op,
+// left.get_const()->value(), right.get_const()->value());
 
-// //                     auto new_stmt = ir::Move::make(ir::Temp::make(dst_name), std::move(folded));
-// //                     auto inserted = stm->parent().insert(stm->get_pos(), std::move(new_stmt));
+// //                     auto new_stmt =
+// ir::Move::make(ir::Temp::make(dst_name), std::move(folded));
+// //                     auto inserted = stm->parent().insert(stm->get_pos(),
+// std::move(new_stmt));
 // //                     worklist.push_back(inserted->get());
 // //                     dead_set.insert(stm);
 
-// //                     // std::cout << stm->to_string() << " const fold "<< std::endl;
+// //                     // std::cout << stm->to_string() << " const fold "<<
+// std::endl;
 
 // //                 }
 // //             }
-// //         } 
-// //         else if(ir::CJump* cjump = stm->get_cjump()){ //constant conditions
+// //         }
+// //         else if(ir::CJump* cjump = stm->get_cjump()){ //constant
+// conditions
 // //             auto& guard = cjump->test();
 // //             if(!guard.is_binop()) continue;
 
@@ -347,68 +365,86 @@
 // //             auto& right = binop->right();
 
 // //             if(left.is_const() && right.is_const()){
-// //                 auto folded = fold_binop(op, left.get_const()->value(), right.get_const()->value());
+// //                 auto folded = fold_binop(op, left.get_const()->value(),
+// right.get_const()->value());
 
 // //                 if(ir::Const* cons = folded->get_const()){
 // //                     size_t parity = cons->value();
 // //                     auto tlabel = cjump->label_t();
 // //                     auto flabel = cjump->label_f().value();
 // //                     auto& this_block = cjump->parent();
-// //                     if(parity == 1){ //keep the true branch and remove false
+// //                     if(parity == 1){ //keep the true branch and remove
+// false
 // //                         //remove edge and adjust phi function
-// //                         graph::Node* this_node = graph.get_node(this_block);
+// //                         graph::Node* this_node =
+// graph.get_node(this_block);
 // //                         graph::Node* successor = graph.get_node(flabel);
 // //                         auto& preds = successor->pred();
 
 // //                         std::optional<size_t> arg_idx;
-// //                         auto it = std::find(preds.begin(), preds.end(), this_node);
+// //                         auto it = std::find(preds.begin(), preds.end(),
+// this_node);
 // //                         if (it != preds.end()) {
 // //                             arg_idx = std::distance(preds.begin(), it);
 // //                         }
 
+// //                         if(!arg_idx.has_value()) { throw
+// std::runtime_error("This node's is somehow not in successor's predecssor
+// list"); }
 
-// //                         if(!arg_idx.has_value()) { throw std::runtime_error("This node's is somehow not in successor's predecssor list"); }
-
-// //                         for(auto* phi : graph.get_block(*successor)->phi_functions()){
-// //                             phi->drop(arg_idx.value()); //this resizes vector, but remove_edge also resizes, so we are fine.
+// //                         for(auto* phi :
+// graph.get_block(*successor)->phi_functions()){
+// //                             phi->drop(arg_idx.value()); //this resizes
+// vector, but remove_edge also resizes, so we are fine.
 // //                         }
 // //                         graph.remove_edge(*this_node, *successor);
 
-// //                         auto new_stmt = ir::Jump::make(ir::Name::make(tlabel));
-// //                         auto inserted = stm->parent().insert(stm->get_pos(), std::move(new_stmt));
+// //                         auto new_stmt =
+// ir::Jump::make(ir::Name::make(tlabel));
+// //                         auto inserted =
+// stm->parent().insert(stm->get_pos(), std::move(new_stmt));
 // //                         worklist.push_back(inserted->get());
 // //                         dead_set.insert(stm);
-                        
-// //                     } else if(parity == 0){ //keep the false branch and remove true
-// //                         graph::Node* this_node = graph.get_node(this_block);
+
+// //                     } else if(parity == 0){ //keep the false branch and
+// remove true
+// //                         graph::Node* this_node =
+// graph.get_node(this_block);
 // //                         graph::Node* successor = graph.get_node(tlabel);
 // //                         auto& preds = successor->pred();
 
 // //                         std::optional<size_t> arg_idx;
-// //                         auto it = std::find(preds.begin(), preds.end(), this_node);
+// //                         auto it = std::find(preds.begin(), preds.end(),
+// this_node);
 // //                         if (it != preds.end()) {
 // //                             arg_idx = std::distance(preds.begin(), it);
 // //                         }
 
-// //                         if(!arg_idx.has_value()) { throw std::runtime_error("This node's is somehow not in successor's predecssor list"); }
+// //                         if(!arg_idx.has_value()) { throw
+// std::runtime_error("This node's is somehow not in successor's predecssor
+// list"); }
 
-// //                         for(auto* phi : graph.get_block(*successor)->phi_functions()){
-// //                             phi->drop(arg_idx.value()); //this resizes vector, but remove_edge also resizes, so we are fine.
+// //                         for(auto* phi :
+// graph.get_block(*successor)->phi_functions()){
+// //                             phi->drop(arg_idx.value()); //this resizes
+// vector, but remove_edge also resizes, so we are fine.
 // //                         }
 // //                         graph.remove_edge(*this_node, *successor);
 
-// //                         auto new_stmt = ir::Jump::make(ir::Name::make(flabel));
-// //                         auto inserted = stm->parent().insert(stm->get_pos(), std::move(new_stmt));
-// //                         worklist.push_back(inserted->get());  
+// //                         auto new_stmt =
+// ir::Jump::make(ir::Name::make(flabel));
+// //                         auto inserted =
+// stm->parent().insert(stm->get_pos(), std::move(new_stmt));
+// //                         worklist.push_back(inserted->get());
 // //                         dead_set.insert(stm);
 // //                     } else {
-// //                         std::runtime_error("CJump elimination failed as parity is number other than 0 or 1: " + parity);
+// //                         std::runtime_error("CJump elimination failed as
+// parity is number other than 0 or 1: " + parity);
 // //                     }
 // //                 }
 // //             }
 // //         }
 // //     }
-
 
 // //     //remove dead sets
 // //     for (auto& bb : blocks) {

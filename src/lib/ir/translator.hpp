@@ -42,7 +42,7 @@ private:
   size_t string_const_idx = 1;
   size_t label_idx = 0;
   size_t tempvar_idx = 0;
-  
+
   /** Creates a new unique tempvar based on tempvar_idx
    */
   std::unique_ptr<Temp> make_tempvar(std::optional<size_t> at_idx
@@ -92,7 +92,7 @@ private:
   std::unique_ptr<SSeq> generate_array(std::vector<ast::Expr *> elements);
 
   /** Handles arrays with a size, like x:int[67] or x:int[3][4].
-   * sizes is a vector of the size expressions for each dimension, 
+   * sizes is a vector of the size expressions for each dimension,
    * and dim is the current dimension (starting at 0)
    */
   void generate_sized_array_alloc(std::vector<ast::Expr *> &sizes, size_t dim);
@@ -100,7 +100,7 @@ private:
 public:
   IRTranslator(Context *context);
 
-  std::unique_ptr<CompUnit> translate(eta::ast::Program& prog);
+  std::unique_ptr<CompUnit> translate(eta::ast::Program &prog);
 
   void visit(ast::Num &node) override;
   void visit(ast::Bool &node) override;

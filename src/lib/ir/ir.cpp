@@ -82,8 +82,8 @@ std::string FuncDecl::to_string(size_t depth) {
 
 std::string Return::to_string(size_t depth) { return ADD_DEPTH("(RETURN)"); }
 
-std::string Return2::to_string(size_t depth) { return ADD_DEPTH(
-  std::format( "(RETURN {})", join(exprs(), " "))); 
+std::string Return2::to_string(size_t depth) {
+  return ADD_DEPTH(std::format("(RETURN {})", join(exprs(), " ")));
 }
 
 std::string SSeq::to_string(size_t depth) {
@@ -137,28 +137,24 @@ std::string CompUnit::to_string(size_t depth) {
                   funcs.empty() ? "" : "\n" + join(funcs, "\n", depth + 1)));
 }
 
-
 std::string ESeq::to_string(size_t depth) {
   // ESeq represents (stmt, expr). We print them on new lines for readability.
-  return ADD_DEPTH(std::format("(ESEQ\n{}\n{})", 
-                               stmt_->to_string(depth + 1), 
+  return ADD_DEPTH(std::format("(ESEQ\n{}\n{})", stmt_->to_string(depth + 1),
                                expr_->to_string(depth + 1)));
 }
 
 std::string ECall::to_string(size_t depth) {
   // ECall is printed as (CALL target arg1 arg2 ...)
-  return ADD_DEPTH(std::format("(CALL {}{})", 
-                               target_->to_string(), 
+  return ADD_DEPTH(std::format("(CALL {}{})", target_->to_string(),
                                args_.empty() ? "" : " " + join(args_, " ")));
 }
 
 std::string ExpStmt::to_string(size_t depth) {
-    return std::string(depth * 2, ' ') + "(EXP\n" + 
-           expr_->to_string(depth + 1) + "\n" + 
-           std::string(depth * 2, ' ') + ")";
+  return std::string(depth * 2, ' ') + "(EXP\n" + expr_->to_string(depth + 1)
+         + "\n" + std::string(depth * 2, ' ') + ")";
 }
 
-std::string Phi::to_string(size_t depth){
+std::string Phi::to_string(size_t depth) {
   return ADD_DEPTH(std::format("({} ← 𝜙({}))", dest_, join(vars_, ", ")));
 }
 
