@@ -1,25 +1,193 @@
 #include "tiler.hpp"
+#include "tile.hpp"
 
 namespace eta::codegen {
+using namespace eta::ir;
 
-void Tiler::visit(Const &node) {};
-void Tiler::visit(Temp &node) {};
-void Tiler::visit(Mem &node) {};
-void Tiler::visit(Name &node) {};
-void Tiler::visit(BinOp &node) {};
-void Tiler::visit(ESeq &node) {};
-void Tiler::visit(ECall &node) {};
-void Tiler::visit(ExpStmt &node) {};
-void Tiler::visit(Move &node) {};
-void Tiler::visit(CJump &node) {};
-void Tiler::visit(Jump &node) {};
-void Tiler::visit(Label &node) {};
-void Tiler::visit(Return &node) {};
-void Tiler::visit(Return2 &node) {};
-void Tiler::visit(SSeq &node) {};
-void Tiler::visit(SCall &node) {};
-void Tiler::visit(Phi &node) {};
-void Tiler::visit(FuncDecl &node) {};
-void Tiler::visit(Data &node) {};
-void Tiler::visit(CompUnit &node) {};
+std::string Tiler::munchExpr(ir::Expr* e){
+    Expr* e1 = nullptr; 
+    Expr* e2 = nullptr;
+    Const* c1 = nullptr;
+    Const* c2 = nullptr;
+    Temp* t = nullptr;
+
+    //[e1 + (e2 * i) + j] //there are 16 permutations lmfao
+    if (match(e, mem(
+                binop(OpType::ADD,
+                    binop(OpType::ADD, 
+                        expr(e1), 
+                        binop(OpType::MUL, expr(e2), const_(c1))
+                    ),
+                    const_(c2))))){
+        int64_t s = c1->value();
+        if (s == 1 || s == 2 || s == 4 || s == 8) {
+            std::string base_reg = munchExpr(e1);
+            std::string index_reg = munchExpr(e2);
+            
+            std::string dest_reg = VarGen::make_temp();
+
+            // AsmInstr(OpCode::MOV, {reg(dst)}, {mem(base, index, scale, disp)})
+            emit(AsmInstr(
+                OpCode::MOV, 
+                {reg(dest_reg)}, 
+                {mem(base_reg, index_reg, static_cast<uint8_t>(s), c2->value())}
+            ));
+
+            return dest_reg;
+        } 
+    }
+
+    // [e + i]
+    if (match(e, mem(binop(OpType::ADD, expr(e1), const_(c1))))) {
+        auto base_reg = munchExpr(e1);
+        auto dest_reg = VarGen::make_temp();
+        emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {mem(base_reg, c1->value())}));
+        return dest_reg;
+    }
+
+    // [i + e]
+    if (match(e, mem(binop(OpType::ADD, const_(c1), expr(e1))))){
+        auto base_reg = munchExpr(e1);
+        auto dest_reg = VarGen::make_temp();
+        emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {mem(base_reg, c1->value())}));
+        return dest_reg;
+    }
+
+    // [i]
+    if(match(e, mem(const_(c1)))){
+        int64_t absolute_address = c1->value();
+        auto dest_reg = VarGen::make_temp();
+        emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {mem("", absolute_address)}));
+        return dest_reg;
+    }
+
+    // [e]
+    if(match(e, mem(expr(e1)))){
+        auto base_reg = munchExpr(e1);
+        auto dest_reg = VarGen::make_temp();
+        emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {mem(base_reg)}));
+        return dest_reg;
+    }
+
+    // e + c
+    if(match(e, binop(OpType::ADD, expr(e1), const_(c1)))){
+        auto base_reg = munchExpr(e1);
+        auto dest_reg = VarGen::make_temp();
+        emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {reg(base_reg)}));
+        emit(AsmInstr(OpCode::ADD, {reg(dest_reg)}, {imm(c1->value())}));
+        return dest_reg;
+    }
+
+    if(match(e, binop(OpType::ADD, const_(c1), expr(e1)))){
+        auto base_reg = munchExpr(e1);
+        auto dest_reg = VarGen::make_temp();
+        emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {reg(base_reg)}));
+        emit(AsmInstr(OpCode::ADD, {reg(dest_reg)}, {imm(c1->value())}));
+        return dest_reg;
+    }
+
+    if(match(e, const_(c1))){
+        auto dest_reg = VarGen::make_temp();
+        emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {imm(c1->value())}));
+        return dest_reg;
+    }
+
+    if(match(e, binop(OpType::ADD, expr(e1), expr(e2)))){
+        auto b1 = munchExpr(e1);
+        auto b2 = munchExpr(e2);
+        auto dest_reg = VarGen::make_temp();
+        emit(AsmInstr(OpCode::LEA, {reg(dest_reg)}, {mem(b1,b2,1,0)}));
+        return dest_reg;
+    }
+
+    // c1 + e1 + c2 * e2 = lea t [t1 + t2 * c2 + c1]
+    if(match(e, binop(OpType::ADD, const_(c1), binop(OpType::ADD, expr(e1), binop(OpType::MUL, const_(c2), expr(e2)))))){
+        int64_t s = c2->value();
+        if (s == 1 || s == 2 || s == 4 || s == 8) {
+            auto b1 = munchExpr(e1);
+            auto b2 = munchExpr(e2);
+            auto r = VarGen::make_temp();
+            // Emit: LEA r, [b1 + b2 * s + c1]
+            emit(AsmInstr(OpCode::LEA, {reg(r)}, {mem(b1, b2, static_cast<uint8_t>(s), c1->value())}));
+            return r;
+        }
+    }
+
+    if(match(e, temp(t))){
+        return t->name();
+    }
+
+    
+    throw std::runtime_error("No tile matched!");
+}
+
+
+void Tiler::munchStmt(Stmt* s) {
+    Expr* dest_expr = nullptr; Expr* src_expr = nullptr;
+    Expr* cond_left = nullptr; Expr* cond_right = nullptr;
+
+    // 1. REGISTER STORE (Move to Temp)
+    // Matches: MOVE(TEMP(t), e)
+    Temp* t = nullptr;
+    if (match(s, move(temp(t), expr(src_expr)))) {
+        std::string src_reg = munchExpr(src_expr);
+        // We don't allocate a new temp here, we write directly to the target Temp!
+        emit(AsmInstr(OpCode::MOV, {reg(t->name())}, {reg(src_reg)}));
+        return;
+    }
+
+    // 2. MEMORY STORE 
+    // Matches: MOVE(MEM(dest_expr), src_expr)
+    if (match(s, move(mem(expr(dest_expr)), expr(src_expr)))) {
+        std::string addr_reg = munchExpr(dest_expr);
+        std::string val_reg = munchExpr(src_expr);
+        // Emits: MOV [addr_reg], val_reg
+        emit(AsmInstr(OpCode::MOV, {mem(addr_reg)}, {reg(val_reg)}));
+        return;
+    }
+
+    // 3. UNCONDITIONAL JUMP
+    // Matches: JUMP(l)
+    // Assuming you have a jump/name matcher. (e.g. JUMP(NAME("label")))
+    ir::Name* target_label = nullptr;
+    if (match(s, jump(name(target_label)))) { 
+        emit(AsmInstr(OpCode::JMP, {}, {}, target_label->name())); // Or however you store jump targets
+        return;
+    }
+
+    // 4. CONDITIONAL JUMP (CJump)
+    // Matches: CJUMP(op, left, right, true_label, false_label)
+    // x86-64 requires a CMP instruction followed by a Jump-if-Condition
+    ir::CJump* cjump = nullptr;
+    if (auto* cj = as<ir::CJump>(s)) { 
+        // 1. Evaluate the boolean expression into a register
+        std::string cond_reg = munchExpr(cj->test_ptr().get());
+
+        // 2. TEST the register against itself. 
+        // If cond_reg is 0, the Zero Flag (ZF) is set to 1.
+        // If cond_reg is 1, the Zero Flag (ZF) is set to 0.
+        emit(AsmInstr(OpCode::TEST, {reg(cond_reg)}, {reg(cond_reg)}));
+
+        // 3. Jump to the true label if it is NOT zero (JNE)
+        emit(AsmInstr(OpCode::JNE, {}, {}, cj->label_t()));
+        
+        // 4. Jump to the false label
+        // (Note: If your IR canonicalizer guarantees the false label 
+        // is the very next instruction, you can omit this JMP!)
+        // TODO: emit(AsmInstr(OpCode::JMP, {}, {}, cj->label_f()));
+        
+        return;
+    }
+
+    // 5. LABEL DECLARATION
+    // Matches: LABEL(l)
+    if (auto* lbl = as<ir::Label>(s)) {
+        // Assuming your Instruction variant supports raw Labels
+        emit(AsmLabel{lbl->name()}); 
+        return;
+    }
+
+    throw std::runtime_error("Munch failed: Unrecognized Statement!");
+}
+
 }

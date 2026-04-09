@@ -64,6 +64,19 @@ public:
   virtual std::string to_string(size_t depth = 0);
 };
 
+template<typename T>
+T* as(ir::Node* n) {
+    static_assert(std::is_base_of_v<ir::Node, T>);
+    return dynamic_cast<T*>(n);
+};
+
+template<typename T>
+T* as(ir::Node& n) {
+    static_assert(std::is_base_of_v<ir::Node, T>);
+    return dynamic_cast<T*>(&n);
+};
+
+
 // Base class for all IR expressions (nodes that produce a value).
 class Expr : public Node {
 public:
@@ -273,6 +286,7 @@ public:
 
   void set_left(std::unique_ptr<Expr> l){ left_ = std::move(l); }
   void set_right(std::unique_ptr<Expr> r){ right_ = std::move(r); }
+  void swap_left_right() { auto tmp = std::move(left_); left_ = std::move(right_); right_ = std::move(tmp);}
 
   bool is_binop() const override { return true; }
   BinOp* get_binop() override { return this; }
