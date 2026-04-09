@@ -42,8 +42,24 @@ void ConstantFolder::visit(BinOp &node) {
   // both children must be Const to fold
   auto *lc = dynamic_cast<Const *>(&node.left());
   auto *rc = dynamic_cast<Const *>(&node.right());
-  if (!lc || !rc)
-    return; 
+  if (!lc || !rc) {
+
+  // Swaps Binop operands so that the constant is always on the right.
+  //i can't do auto op = node.op_type() and use op instead for some reason.
+  bool commutative = (node.op_type() == OpType::ADD || 
+            node.op_type() == OpType::MUL || 
+            node.op_type() == OpType::AND || 
+            node.op_type() == OpType::OR  || 
+            node.op_type() == OpType::XOR);
+
+  if (commutative) {
+    if (as<Const>(&node.left()) && !as<Const>(&node.right())) {
+      //std::cout << "swap" <<std::endl;
+      node.swap_left_right(); 
+    }
+  }
+    return;
+  } 
 // return without setting replacement_ b/c we could not fold the node
 
   uint64_t l = lc->value();
