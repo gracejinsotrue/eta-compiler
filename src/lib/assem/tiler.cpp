@@ -88,12 +88,14 @@ std::string Tiler::munchExpr(ir::Expr* e){
         return dest_reg;
     }
 
+    //c
     if(match(e, const_(c1))){
         auto dest_reg = VarGen::make_temp();
         emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {imm(c1->value())}));
         return dest_reg;
     }
 
+    //e1 + e2
     if(match(e, binop(OpType::ADD, expr(e1), expr(e2)))){
         auto b1 = munchExpr(e1);
         auto b2 = munchExpr(e2);
@@ -128,6 +130,7 @@ std::string Tiler::munchExpr(ir::Expr* e){
 }
 
 
+//TODO: add more tiles.
 void Tiler::munchStmt(Stmt* s) {
     Expr* dest_expr = nullptr; Expr* src_expr = nullptr;
 
