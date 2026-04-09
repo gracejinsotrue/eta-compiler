@@ -12,22 +12,10 @@ std::string Tiler::munchExpr(ir::Expr *e) {
   Temp *t = nullptr;
 
   //[e1 + (e2 * i) + j]
-  if (match(e, mem(binop(OpType::ADD,
-                         binop(OpType::ADD, expr(e1),
-                               binop(OpType::MUL, expr(e2), const_(c1))),
-                         const_(c2))))
-      || match(e, mem(binop(OpType::ADD,
-                            binop(OpType::ADD,
-                                  binop(OpType::MUL, expr(e2), const_(c1)),
-                                  expr(e1)),
-                            const_(c2))))
-      || match(e, mem(binop(OpType::ADD, expr(e1),
-                            binop(OpType::ADD,
-                                  binop(OpType::MUL, expr(e2), const_(c1)),
-                                  const_(c2)))))
-      || match(e,
-               mem(binop(OpType::ADD, binop(OpType::MUL, expr(e2), const_(c1)),
-                         binop(OpType::ADD, expr(e1), const_(c2)))))) {
+  if (match(e, mem(binop(OpType::ADD, binop(OpType::ADD, expr(e1), binop(OpType::MUL, expr(e2), const_(c1))), const_(c2))))
+      || match(e, mem(binop(OpType::ADD, binop(OpType::ADD,binop(OpType::MUL, expr(e2), const_(c1)),expr(e1)),const_(c2))))
+      || match(e, mem(binop(OpType::ADD, expr(e1),binop(OpType::ADD,binop(OpType::MUL, expr(e2), const_(c1)),const_(c2)))))
+      || match(e, mem(binop(OpType::ADD, binop(OpType::MUL, expr(e2), const_(c1)), binop(OpType::ADD, expr(e1), const_(c2)))))) {
     int64_t s = c1->value();
     if (s == 1 || s == 2 || s == 4 || s == 8) {
       std::string base_reg = munchExpr(e1);
@@ -76,11 +64,8 @@ std::string Tiler::munchExpr(ir::Expr *e) {
   }
 
   // [e1 + e2*c]
-  if (match(e, mem(binop(OpType::ADD, expr(e1),
-                         binop(OpType::MUL, expr(e2), const_(c1)))))
-      || match(e,
-               mem(binop(OpType::ADD, binop(OpType::MUL, expr(e2), const_(c1)),
-                         expr(e1))))) {
+  if (match(e, mem(binop(OpType::ADD, expr(e1), binop(OpType::MUL, expr(e2), const_(c1)))))
+      || match(e, mem(binop(OpType::ADD, binop(OpType::MUL, expr(e2), const_(c1)), expr(e1))))) {
     int64_t s = c1->value();
     if (s == 1 || s == 2 || s == 4 || s == 8) {
       auto b1 = munchExpr(e1);
@@ -118,21 +103,10 @@ std::string Tiler::munchExpr(ir::Expr *e) {
   }
 
   // c1 + e1 + c2 * e2 = lea t [t1 + t2 * c2 + c1]
-  if (match(e, (binop(OpType::ADD,
-                      binop(OpType::ADD, expr(e1),
-                            binop(OpType::MUL, expr(e2), const_(c1))),
-                      const_(c2))))
-      || match(e,
-               (binop(OpType::ADD,
-                      binop(OpType::ADD,
-                            binop(OpType::MUL, expr(e2), const_(c1)), expr(e1)),
-                      const_(c2))))
-      || match(
-          e, (binop(OpType::ADD, expr(e1),
-                    binop(OpType::ADD, binop(OpType::MUL, expr(e2), const_(c1)),
-                          const_(c2)))))
-      || match(e, (binop(OpType::ADD, binop(OpType::MUL, expr(e2), const_(c1)),
-                         binop(OpType::ADD, expr(e1), const_(c2)))))) {
+  if (match(e, (binop(OpType::ADD, binop(OpType::ADD, expr(e1), binop(OpType::MUL, expr(e2), const_(c1))), const_(c2))))
+      || match(e, (binop(OpType::ADD,binop(OpType::ADD,binop(OpType::MUL, expr(e2), const_(c1)), expr(e1)),const_(c2))))
+      || match(e, (binop(OpType::ADD, expr(e1),binop(OpType::ADD, binop(OpType::MUL, expr(e2), const_(c1)),const_(c2)))))
+      || match(e, (binop(OpType::ADD, binop(OpType::MUL, expr(e2), const_(c1)), binop(OpType::ADD, expr(e1), const_(c2)))))) {
     int64_t s = c2->value();
     if (s == 1 || s == 2 || s == 4 || s == 8) {
       auto b1 = munchExpr(e1);

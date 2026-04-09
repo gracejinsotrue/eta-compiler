@@ -131,8 +131,8 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       std::unique_ptr<eta::ir::CompUnit> hir
           = ir_translator.translate(*ast_root);
 
-      eta::ir::QuadrupleVisitor quad;
-      quad.quadruple(*hir);
+      // eta::ir::QuadrupleVisitor quad;
+      // quad.quadruple(*hir);
 
       eta::canon::Linearizer canon;
       auto lir = canon.linearize(*hir);
@@ -251,7 +251,6 @@ std::ofstream create_ofstream(const std::filesystem::path &base,
  * Note that main owns all the streams!!
  */
 int main(int argc, char **argv) {
-
   // run_java_interpreter(ETA_JAVA_INTERPRETER, "./temp/out/gcd.ir");
   // return 0;
 
