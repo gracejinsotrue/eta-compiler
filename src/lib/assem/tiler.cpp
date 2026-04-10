@@ -390,6 +390,52 @@ std::string Tiler::munchExpr(ir::Expr *e) {
     return dest_reg;
   }
 
+  // GT
+  //  e1> c
+
+  if (match(e, binop(OpType::GT, expr(e1), const_(c1)))) {
+    auto t1 = munchExpr(e1);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {imm(c1->value())}));
+    emit(AsmInstr(OpCode::SETG, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
+  // e1>e2
+
+  if (match(e, binop(OpType::GT, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {reg(t2)}));
+    emit(AsmInstr(OpCode::SETG, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
+  // LEQ
+  //  e1 <= c
+  if (match(e, binop(OpType::LEQ, expr(e1), const_(c1)))) {
+    auto t1 = munchExpr(e1);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {imm(c1->value())}));
+    emit(AsmInstr(OpCode::SETLE, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
+  // e1 <= e2
+  if (match(e, binop(OpType::LEQ, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {reg(t2)}));
+    emit(AsmInstr(OpCode::SETLE, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
   throw std::runtime_error("No tile matched!");
 }
 
@@ -460,9 +506,9 @@ void Tiler::munchStmt(Stmt *s) {
     return;
   }
 
-  //TODO: this is temporary.
-  if(auto *ret = as<ir::Return2>(s)){
-    if(!ret->exprs().empty()){
+  // TODO: this is temporary.
+  if (auto *ret = as<ir::Return2>(s)) {
+    if (!ret->exprs().empty()) {
       auto e1 = munchExpr(ret->exprs()[0].get());
       emit(AsmInstr{OpCode::MOV, {reg("rax")}, {reg(e1)}});
     }
@@ -471,7 +517,8 @@ void Tiler::munchStmt(Stmt *s) {
     return;
   }
 
-  throw std::runtime_error("Munch failed: Unrecognized Statement!" + s->to_string());
+  throw std::runtime_error("Munch failed: Unrecognized Statement!"
+                           + s->to_string());
 }
 
 } // namespace eta::codegen

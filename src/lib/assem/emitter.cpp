@@ -113,7 +113,7 @@ std::string Emitter::build_instr(const AsmInstr &instr) {
 }
 
 std::generator<const std::string> Emitter::build() {
-  co_yield directive("file", location_t::get_filename_by_id(file_id, false));
+  co_yield directive("file", std::format("\"{}\"", location_t::get_filename_by_id(file_id, false)));
   co_yield directive("intel_syntax", "noprefix");
   co_yield directive("text");
 
