@@ -15,8 +15,16 @@ private:
   /// Build the assembly code and output it via a generator
   std::generator<const std::string> build();
 
+  static std::string directive(const std::string &command);
+  template <typename First, typename... Args>
+  static std::string directive(const std::string &command, First &&first,
+                               Args &&...rest);
+
+  static std::string op_tostring(const OpCode &op);
+  static std::string build_instr(const AsmInstr &instr);
+
 public:
-  Emitter(std::unique_ptr<AsmUnit> unit) : unit(std::move(unit)){};
+  Emitter(std::unique_ptr<AsmUnit> unit) : unit(std::move(unit)) {};
 
   /// Emit generated assembly code into the target stream
   void write(std::ostream out);
