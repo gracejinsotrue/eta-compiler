@@ -62,12 +62,12 @@ enum class OpCode {
 
 struct RegOper {
   std::string name;
-  std::string to_string() { return name; }
+  std::string to_string() const { return name; }
 };
 
 struct ImmOper {
   int64_t imm;
-  std::string to_string() { return std::to_string(imm); }
+  std::string to_string() const { return std::to_string(imm); }
 };
 
 // Memory operand: [base + index*scale + disp]
@@ -77,7 +77,7 @@ struct MemOper {
   std::optional<RegOper> index;
   uint8_t scale;
   int64_t disp;
-  std::string to_string() {
+  std::string to_string() const {
     std::string res = "[";
     if (!base.name.empty()) {
       res += base.name;

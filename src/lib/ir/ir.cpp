@@ -5,25 +5,13 @@
 #include <ranges>
 #include <sstream>
 
-template <typename T>
-concept JoinableElement = std::constructible_from<std::string, T>
-                          || std::integral<T> || requires(T t) {
-                               { *t } -> std::convertible_to<std::string>;
-                             } || requires(T t) {
-                               {
-                                 t->to_string(0)
-                               } -> std::convertible_to<std::string>;
-                             };
-template <typename R>
-concept Joinable
-    = std::ranges::random_access_range<R> && std::ranges::sized_range<R>
-      && JoinableElement<std::ranges::range_value_t<R>>;
+namespace eta::ir {
 
 /** Join a vector-like object whose elements can be directly
  * converted to a string, or can be converted to a string
  * when dereferenced. */
 template <Joinable R>
-std::string join(R &&iterable, std::string delim = ",", size_t depth = 0) {
+std::string join(R &&iterable, std::string delim, size_t depth) {
   std::ostringstream os;
   for (size_t i = 0; i < iterable.size(); i++) {
     if (i > 0)
@@ -42,8 +30,6 @@ std::string join(R &&iterable, std::string delim = ",", size_t depth = 0) {
   }
   return os.str();
 };
-
-namespace eta::ir {
 
 #define ADD_DEPTH(e) std::string(depth * 2, ' ') + e
 
