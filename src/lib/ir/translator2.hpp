@@ -161,7 +161,8 @@ private:
   std::unique_ptr<Stmt> C_trans(ast::Expr &e, std::string t, std::string f);
   std::unique_ptr<Stmt> array_alloc(std::string outer_length,
                                     std::string outer_ptr,
-                                    ast::ArrayAnnotation &ann);
+                                    const std::vector<std::string>& dim_temps,
+                                    size_t dim_idx);
   inline std::unique_ptr<eta::ir::Expr> trans_expr(ast::Node &node) {
     // the param has to be ast expr, but our ast is weird, so sometimes it's
     // node but take
