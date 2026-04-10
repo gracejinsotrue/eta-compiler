@@ -8,6 +8,7 @@ tests=(
     "../shared/tests/pa2_ta" 
     "../shared/tests/pa3-custom"  
     "../shared/tests/pa4-custom"
+    "../shared/tests/pa4_ta"
 )
 
 for TEST in "${tests[@]}"; do
