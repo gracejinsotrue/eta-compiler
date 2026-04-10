@@ -10,7 +10,7 @@ const std::string _MALLOC = "_eta_alloc";
 namespace eta::ir {
 using enum OpType;
 
-IRTranslator::IRTranslator(Context *context) : ctx_(context) {};
+IRTranslator::IRTranslator(Context *context) : ctx_(context){};
 
 std::unique_ptr<eta::ir::CompUnit>
 IRTranslator::translate(eta::ast::Program &node) {

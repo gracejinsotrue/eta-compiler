@@ -12,10 +12,22 @@ std::string Tiler::munchExpr(ir::Expr *e) {
   Temp *t = nullptr;
 
   //[e1 + (e2 * i) + j]
-  if (match(e, mem(binop(OpType::ADD, binop(OpType::ADD, expr(e1), binop(OpType::MUL, expr(e2), const_(c1))), const_(c2))))
-      || match(e, mem(binop(OpType::ADD, binop(OpType::ADD,binop(OpType::MUL, expr(e2), const_(c1)),expr(e1)),const_(c2))))
-      || match(e, mem(binop(OpType::ADD, expr(e1),binop(OpType::ADD,binop(OpType::MUL, expr(e2), const_(c1)),const_(c2)))))
-      || match(e, mem(binop(OpType::ADD, binop(OpType::MUL, expr(e2), const_(c1)), binop(OpType::ADD, expr(e1), const_(c2)))))) {
+  if (match(e, mem(binop(OpType::ADD,
+                         binop(OpType::ADD, expr(e1),
+                               binop(OpType::MUL, expr(e2), const_(c1))),
+                         const_(c2))))
+      || match(e, mem(binop(OpType::ADD,
+                            binop(OpType::ADD,
+                                  binop(OpType::MUL, expr(e2), const_(c1)),
+                                  expr(e1)),
+                            const_(c2))))
+      || match(e, mem(binop(OpType::ADD, expr(e1),
+                            binop(OpType::ADD,
+                                  binop(OpType::MUL, expr(e2), const_(c1)),
+                                  const_(c2)))))
+      || match(e,
+               mem(binop(OpType::ADD, binop(OpType::MUL, expr(e2), const_(c1)),
+                         binop(OpType::ADD, expr(e1), const_(c2)))))) {
     int64_t s = c1->value();
     if (s == 1 || s == 2 || s == 4 || s == 8) {
       std::string base_reg = munchExpr(e1);
@@ -64,8 +76,11 @@ std::string Tiler::munchExpr(ir::Expr *e) {
   }
 
   // [e1 + e2*c]
-  if (match(e, mem(binop(OpType::ADD, expr(e1), binop(OpType::MUL, expr(e2), const_(c1)))))
-      || match(e, mem(binop(OpType::ADD, binop(OpType::MUL, expr(e2), const_(c1)), expr(e1))))) {
+  if (match(e, mem(binop(OpType::ADD, expr(e1),
+                         binop(OpType::MUL, expr(e2), const_(c1)))))
+      || match(e,
+               mem(binop(OpType::ADD, binop(OpType::MUL, expr(e2), const_(c1)),
+                         expr(e1))))) {
     int64_t s = c1->value();
     if (s == 1 || s == 2 || s == 4 || s == 8) {
       auto b1 = munchExpr(e1);
@@ -102,11 +117,85 @@ std::string Tiler::munchExpr(ir::Expr *e) {
     return dest_reg;
   }
 
+  /// e1 - e2
+  // dst < dst - src
+  // e1 - e2
+  if (match(e, binop(OpType::SUB, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::SUB, {reg(dest)}, {reg(t2)}));
+    return dest;
+  }
+  // e1 * e2
+
+  if (match(e, binop(OpType::MUL, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::IMUL, {reg(dest)}, {reg(t2)}));
+    return dest;
+  }
+
+  // e1 & e2
+  if (match(e, binop(OpType::AND, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::AND, {reg(dest)}, {reg(t2)}));
+    return dest;
+  }
+
+  // e1 | e2
+  if (match(e, binop(OpType::OR, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::OR, {reg(dest)}, {reg(t2)}));
+    return dest;
+  }
+
+  // e1 ^ e2
+  if (match(e, binop(OpType::XOR, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::XOR, {reg(dest)}, {reg(t2)}));
+    return dest;
+  }
+
+  // e1 *>> e2
+  if (match(e, binop(OpType::HMUL, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    emit(AsmInstr(OpCode::MOV, {reg("rax")}, {reg(t1)}));
+    emit(AsmInstr(OpCode::IMUL, {}, {reg(t2)})); // rdx:rax = rax * t2
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg("rdx")}));
+    return dest;
+  }
+
   // c1 + e1 + c2 * e2 = lea t [t1 + t2 * c2 + c1]
-  if (match(e, (binop(OpType::ADD, binop(OpType::ADD, expr(e1), binop(OpType::MUL, expr(e2), const_(c1))), const_(c2))))
-      || match(e, (binop(OpType::ADD,binop(OpType::ADD,binop(OpType::MUL, expr(e2), const_(c1)), expr(e1)),const_(c2))))
-      || match(e, (binop(OpType::ADD, expr(e1),binop(OpType::ADD, binop(OpType::MUL, expr(e2), const_(c1)),const_(c2)))))
-      || match(e, (binop(OpType::ADD, binop(OpType::MUL, expr(e2), const_(c1)), binop(OpType::ADD, expr(e1), const_(c2)))))) {
+  if (match(e, (binop(OpType::ADD,
+                      binop(OpType::ADD, expr(e1),
+                            binop(OpType::MUL, expr(e2), const_(c1))),
+                      const_(c2))))
+      || match(e,
+               (binop(OpType::ADD,
+                      binop(OpType::ADD,
+                            binop(OpType::MUL, expr(e2), const_(c1)), expr(e1)),
+                      const_(c2))))
+      || match(
+          e, (binop(OpType::ADD, expr(e1),
+                    binop(OpType::ADD, binop(OpType::MUL, expr(e2), const_(c1)),
+                          const_(c2)))))
+      || match(e, (binop(OpType::ADD, binop(OpType::MUL, expr(e2), const_(c1)),
+                         binop(OpType::ADD, expr(e1), const_(c2)))))) {
     int64_t s = c2->value();
     if (s == 1 || s == 2 || s == 4 || s == 8) {
       auto b1 = munchExpr(e1);
