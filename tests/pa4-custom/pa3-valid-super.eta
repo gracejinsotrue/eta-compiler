@@ -1,0 +1,1094 @@
+use io
+use conv
+use C
+use C2
+use io
+use A
+use A
+use io
+use conv
+use AB
+use BC
+use BC
+use AB
+use conv
+use io
+use multiple_decl_lib
+use multiple_decl_lib2
+use io
+use conv
+
+// ===== BEGIN ack.eta =====
+pa3_ack_usage() {
+    println("Please specify the input size")
+}
+
+pa3_ack_main(args:int[][]) {
+    n: int = 11
+    r: int = pa3_ack_Ack(2, n)
+    
+    print("pa3_ack_Ack(2,")
+    print(unparseInt(n))
+    print("): ")
+    print(unparseInt(r))
+    println("")
+}
+
+pa3_ack_Ack(m:int, n:int):int {
+    if (m == 0) { return n+1 }
+    else if (n == 0) { return pa3_ack_Ack(m-1, 1) }
+    else { return pa3_ack_Ack(m-1, pa3_ack_Ack(m, n-1)) }
+}
+// ===== END ack.eta =====
+
+// ===== BEGIN add-chars.eta =====
+pa3_add_chars_f() {
+    x : int = '6' + '7';
+}
+// ===== END add-chars.eta =====
+
+// ===== BEGIN c.eta =====
+pa3_c_c() {
+    // pa3_c_c has been declared multiple trailing_comma_test
+}
+// ===== END c.eta =====
+
+// ===== BEGIN double-x.eta =====
+pa3_double_x_func() {
+    x:int = 3
+    x, x = 3, 5
+}
+// ===== END double-x.eta =====
+
+// ===== BEGIN else-leak-scope.eta =====
+pa3_else_leak_scope_f () {
+    if (true) {
+
+    }
+    else {
+        x:int
+    }
+    x:int
+}
+// ===== END else-leak-scope.eta =====
+
+// ===== BEGIN empty-array-2d-adding-lit.eta =====
+pa3_empty_array_2d_adding_lit_foo() {
+    x: int[][] = {{}, {}, {}} + {{}}
+    y: bool[][] = {{}, {}, {}} + {{}}
+}
+
+// Valid Eta Program
+// ===== END empty-array-2d-adding-lit.eta =====
+
+// ===== BEGIN empty-array-2d-literal.eta =====
+pa3_empty_array_2d_literal_foo() {
+    x: int[][] = {{}, {}}
+    y: bool[][] = {{}, {}}
+}
+
+// Valid Eta Program
+// ===== END empty-array-2d-literal.eta =====
+
+// ===== BEGIN empty-array-function.eta =====
+pa3_empty_array_function_f(x :int[]) {
+
+}
+
+
+pa3_empty_array_function_foo() {
+    pa3_empty_array_function_f({})
+
+}
+// ===== END empty-array-function.eta =====
+
+// ===== BEGIN empty_arr.eta =====
+pa3_empty_arr_sixseven() {
+    a:bool[] = {}
+}
+// ===== END empty_arr.eta =====
+
+// ===== BEGIN empty_arr_3d.eta =====
+pa3_empty_arr_3d_sixseven() {
+    a:bool[][][] = {{{}}}
+    b:bool[][][] = {{{}}, {{}}}
+}
+
+//empty array literal {{{}}} has type any[][][]
+// ===== END empty_arr_3d.eta =====
+
+// ===== BEGIN ex01.eta =====
+pa3_ex01_main(args: int[][]) {
+  print("Hello, Worl\x{64}!\n")
+  c3po: int = 'x' + 47;
+  r2d2: int = c3po // No Han Solo
+}
+// ===== END ex01.eta =====
+
+// ===== BEGIN if-else-scopes.eta =====
+pa3_if_else_scopes_f () {
+    if (true) {
+        x:int
+    }
+    else {
+        x:int
+    }
+    x:int
+}
+// ===== END if-else-scopes.eta =====
+
+// ===== BEGIN if-leak-scope.eta =====
+pa3_if_leak_scope_f () {
+    if (true) {
+        x:int
+    }
+    else {
+        x:int
+    }
+    x:int
+}
+// ===== END if-leak-scope.eta =====
+
+// ===== BEGIN int-max.eta =====
+pa3_int_max_f() {
+    x:int = 9223372036854775807
+}
+// ===== END int-max.eta =====
+
+// ===== BEGIN int-min.eta =====
+pa3_int_min_f() {
+    x:int = -9223372036854775808
+}
+// ===== END int-min.eta =====
+
+// ===== BEGIN interfaces.eta =====
+pa3_interfaces_a() {
+    
+}
+// ===== END interfaces.eta =====
+
+// ===== BEGIN kitchen_sink.eta =====
+// =====================================================================
+// kitchen_sink.eta — A valid Eta program exercising every edge case
+// =====================================================================
+
+
+// ----- Half of the lobal declarations with various initializers (others defined at very bottom) -----
+pa3_kitchen_sink_g_int: int = 42
+pa3_kitchen_sink_g_neg: int = -9223372036854775808     // INT64_MIN: extreme negative bound
+pa3_kitchen_sink_g_max: int = 9223372036854775807      // INT64_MAX: extreme positive bound
+pa3_kitchen_sink_g_zero: int = 0
+pa3_kitchen_sink_g_bool_t: bool = true
+pa3_kitchen_sink_g_bool_f: bool = false
+pa3_kitchen_sink_g_char: int = 'A'
+
+
+// ----- Procedures (no return type) -----
+
+// Empty procedure — simplest possible function
+pa3_kitchen_sink_noop() {}
+
+// Procedure with a single param
+pa3_kitchen_sink_consume_int(x: int) {}
+
+// Procedure with many params
+pa3_kitchen_sink_consume_many(a: int, b: bool, c: int[], d: bool[], e: int[][]) {}
+
+// Procedure that calls other procedures
+pa3_kitchen_sink_chain() {
+    pa3_kitchen_sink_noop()
+    pa3_kitchen_sink_consume_int(42)
+    pa3_kitchen_sink_consume_many(1, true, {}, {}, {{}})
+}
+
+// ----- Functions (with return types) -----
+
+// Single return
+pa3_kitchen_sink_identity(x: int): int { return x }
+
+// Multiple return values
+pa3_kitchen_sink_swap(a: int, b: int): int, int { return b, a }
+
+// Return 3 values
+pa3_kitchen_sink_triple(x: int): int, int, int { return x, x, x }
+
+// Return 4 values
+pa3_kitchen_sink_quadruple(x: int): int, int, int, int { return x, x, x, x}
+
+
+
+// ----- Recursive and mutually recursive functions -----
+
+// Forward reference: pa3_kitchen_sink_even calls pa3_kitchen_sink_odd, which is defined later
+pa3_kitchen_sink_even(n: int): bool {
+    if (n == 0) {return true}
+    return pa3_kitchen_sink_odd(n - 1)
+}
+
+pa3_kitchen_sink_odd(n: int): bool {
+    if (n == 0) {return false}
+    return pa3_kitchen_sink_even(n - 1)
+}
+
+// Classic recursive function
+pa3_kitchen_sink_factorial(n: int): int {
+    if (n <= 1) {return 1}
+    return n * pa3_kitchen_sink_factorial(n - 1)
+}
+
+// ----- Arithmetic edge cases -----
+pa3_kitchen_sink_arithmetic_stress() {
+    // Basic arithmetic
+    a: int = 1 + 2
+    b: int = 10 - 3
+    c: int = 4 * 5
+    d: int = 20 / 4
+    e: int = 17 % 5
+
+    // High multiply
+    f: int = 100 *>> 200
+
+    // Unary minus on expressions
+    g: int = -(1 + 2)
+    h: int = -a
+    i: int = -(-a)
+
+    // Nested arithmetic
+    j: int = (1 + 2) * (3 - 4) / (5 % 3)
+
+    // INT64_MIN as expression: -(max+1) but via literal
+    k: int = -9223372036854775808
+
+    // INT64_MAX
+    l: int = 9223372036854775807
+
+    // Zero in all positions
+    m: int = 0 + 0
+    n: int = 0 * 999
+    o: int = 0 / 1
+    p: int = 0 % 7
+}
+
+// ----- Boolean expression edge cases -----
+pa3_kitchen_sink_boolean_stress() {
+    a: bool = true & false
+    b: bool = true | false
+    c: bool = !true
+    d: bool = !!true
+    e: bool = !!!false
+    f: bool = (true & false) | (true & true)
+    g: bool = !(true | false) & !(false & true)
+
+    // Comparisons produce bools
+    h: bool = 1 < 2
+    i: bool = 2 <= 2
+    j: bool = 3 > 2
+    k: bool = 3 >= 3
+    l: bool = 1 == 1
+    m: bool = 1 != 2
+
+    // Bool equality
+    n: bool = true == false
+    o: bool = true != false
+
+    // Nested comparisons in boolean context
+    p: bool = (1 < 2) & (3 > 1) | (5 == 5)
+}
+
+// ----- Array edge cases -----
+pa3_kitchen_sink_array_stress() {
+    // Empty arrays with various declared types
+    a: int[] = {}
+    b: bool[] = {}
+    c: int[][] = {{}}
+    d: bool[][] = {{}}
+    e: int[][][] = {{{}}}
+
+    // Empty nested arrays
+    f: int[][] = {{}}
+    g: int[][] = {{}, {}}
+    h: int[][] = {{}, {}, {}}
+    i: int[][][] = {{{}}}
+    j: int[][][] = {{{}}, {{}}}
+    k: int[][][] = {{{}, {}}, {{}}}
+
+    // Non-empty arrays
+    l: int[] = {1, 2, 3, 4, 5}
+    m: bool[] = {true, false, true}
+
+    // Array concatenation
+    n: int[] = {1, 2} + {3, 4}
+    o: int[] = {} + {1}
+    p: int[] = {1} + {}
+    q: int[] = {} + {}
+
+    // Multi-dim concatenation with empties
+    r: int[][] = {{1}} + {{}}
+    s: int[][] = {{}} + {{2}}
+    t: int[][] = {{}} + {{}}
+
+    // Array equality
+    u: bool = {1, 2} == {1, 2}
+    v: bool = {1} != {2}
+    w: bool = {} == {}
+    x: bool = {true} == {true}
+    y: bool = ({1} + {2}) == {1, 2}
+
+    // Length
+    z: int = length({1, 2, 3})
+    len2: int = length({})
+    len3: int = length("hello")
+    len4: int = length({{}, {}})
+
+    // Subscript
+    elem: int = {10, 20, 30}[0]
+    elem2: int = {10, 20, 30}[1 + 1]
+    row: int[] = {{1, 2}, {3, 4}}[0]
+    cell: int = {{1, 2}, {3, 4}}[0][1]
+}
+
+// ----- String and character edge cases -----
+pa3_kitchen_sink_string_stress() {
+    // Strings are int[]
+    s: int[] = "hello"
+    t: int[] = ""
+    u: int[] = "hello" + " " + "world"
+
+    // String concatenation with array literal
+    v: int[] = "pa3_kitchen_sink_ab" + {99}
+
+    // Characters are int
+    c: int = 'a'
+    d: int = '\n'
+    e: int = '\t'
+    f: int = '\\'
+    g: int = '\''
+    h: int = '\"'
+    i: int = '\0'
+    j: int = '\x{0}'
+    k: int = '\x{41}'
+    l: int = '\x{10FFFF}'  // max valid Unicode scalar
+
+    // Character arithmetic (chars are ints)
+    m: int = 'a' + 1
+    n: int = 'z' - 'a'
+    o: bool = 'a' < 'b'
+    p: bool = 'A' == 'A'
+    q: bool = 'a' != 'A'
+}
+
+// ----- Assignment edge cases -----
+pa3_kitchen_sink_assignment_stress() {
+    // Simple variable init
+    x: int = 1
+
+    pa3_kitchen_sink_ab()
+
+    // Re-assignment to existing variable
+    x = 2
+    x = x + 1
+
+    // Multi-assignment: pa3_kitchen_sink_swap
+    a: int = 10
+    b: int = 20
+    a, b = b, a
+
+    // Multi-assignment with function call
+    c: int, d: int = pa3_kitchen_sink_swap(1, 2)
+
+    // Multi-assign from pa3_kitchen_sink_triple
+    e: int, f: int, g: int = pa3_kitchen_sink_triple(7)
+
+    // Discard with _
+    _ = pa3_kitchen_sink_identity(5)
+
+    // Discard one of multi-return
+    h: int, _ = pa3_kitchen_sink_swap(1, 2)
+    _, i: int = pa3_kitchen_sink_swap(3, 4)
+
+    // Double discard — both sides are _
+    _, _ = pa3_kitchen_sink_swap(1, 2)
+    _, _ = 1, 2
+
+    // Array element assignment
+    arr: int[] = {1, 2, 3}
+    arr[0] = 99
+    arr[length(arr) - 1] = 0
+
+    // Multi-dim array element assignment
+    mat: int[][] = {{1, 2}, {3, 4}}
+    mat[0] = {10, 20}
+    mat[0][1] = 42
+
+    // Assign from function call to array element
+    arr[0] = pa3_kitchen_sink_identity(7)
+
+    // Mixed declarations and assignments in multi-assign
+    j: int, k: int = 100, 200
+
+    // f("hello")[0] used as lvalue (function call result subscripted then assigned)
+    pa3_kitchen_sink_make_2d()[0][0] = 42
+
+    // Subscript on array literal as expression (not lvalue)
+    sub1: int = {10, 20, 30}[0]
+    sub2: int = {}[0]
+}
+
+// ----- All permutations of LHS destination kinds in multi-assign -----
+// d ::= x:t (DeclNode) | x (IdLvalNode) | e1[e2] (SubscriptLvalNode) | _ (wildcard)
+pa3_kitchen_sink_lhs_permutation_stress() {
+    arr: int[] = {1, 2, 3}
+    v: int = 0
+
+    a: int, b: int = 1, 2
+    c: int, v = 3, 4
+    v, d: int = 5, 6
+    _, e: int = pa3_kitchen_sink_swap(7, 8)
+    f: int, _ = pa3_kitchen_sink_swap(9, 10)
+    g: int, h: int, i: int = pa3_kitchen_sink_triple(11)
+    arr[0] = g
+    arr[1] = h
+    arr[2] = i
+}
+
+// ----- Procedure if/else return edge cases -----
+pa3_kitchen_sink_proc_if_return() {
+    if (true) {
+        return
+    } else {
+        return
+    }
+}
+
+pa3_kitchen_sink_proc_nested_if_return() {
+    if (true) {
+        if (false) {
+            return
+        } else {
+            return
+        }
+    } else {
+        return
+    }
+}
+
+// ----- Declarations in various statement contexts -----
+pa3_kitchen_sink_decl_in_contexts() {
+    // Declaration in if block
+    if (true) {
+        x: int = 1
+    }
+
+    // Declaration in else block
+    if (false) {
+        y: int = 1
+    } else {
+        z: int = 2
+    }
+
+    // Declaration in while block
+    while (false) {
+        w: int = 3
+    }
+
+    // Multi-assign in if block
+    if (true) {
+        a: int, b: int = 1, 2
+    }
+
+    // Multi-assign in else block
+    if (false) {
+        c: int = 0
+    } else {
+        d: int, e: int = pa3_kitchen_sink_swap(1, 2)
+    }
+
+    // Multi-assign in while block
+    while (false) {
+        f: int, g: int = 3, 4
+    }
+
+    // Sequence of statements after declarations in blocks
+    if (true) {
+        x: int = 1
+        y: int = x + 1
+        z: int = y + x
+    }
+
+    while (false) {
+        a: int = 10
+        b: int = a * 2
+        c: int = a + b
+    }
+
+    // Nested if inside while with declarations
+    while (false) {
+        if (true) {
+            p: int = 1
+            q: int = p
+        } else {
+            r: int = 2
+            s: int = r
+        }
+    }
+}
+
+// ----- Scoping edge cases -----
+pa3_kitchen_sink_scoping_stress() {
+    // Block scoping: inner block can see outer variables
+    x: int = 1
+    {
+        y: int = x + 1
+        {
+            z: int = y + x
+        }
+    }
+
+    // After block, outer variables still visible
+    a: int = x
+
+    // if-else branches get their own scopes
+    if (true) {
+        b: int = 1
+    } else {
+        b: int = 2   // same name OK — different branch scopes
+    }
+
+    // Nested if-else
+    if (true) {
+        if (false) {
+            c: int = 1
+        } else {
+            c: int = 2
+        }
+    }
+
+    // Deeply nested blocks
+    {{{{{ d: int = 42;  pa3_kitchen_sink_ab() }}}}}
+
+    // Variable declared in block is gone after block
+    {
+        e: int = 10
+    }
+    e: int = 20   // OK: previous 'e' is out of scope
+}
+
+// ----- Control flow edge cases -----
+
+// Function where every path returns
+pa3_kitchen_sink_all_paths_return(x: int): int {
+    if (x > 0) {
+        pa3_kitchen_sink_ab()
+        return 1
+    } else {
+        pa3_kitchen_sink_ab()
+        return -1
+    }
+}
+
+// Nested if-else all returning
+pa3_kitchen_sink_nested_returns(a: bool, b: bool): int {
+    if (a) {
+        if (b) {
+            return 1
+        } else {
+            pa3_kitchen_sink_ab()
+            return 2
+        }
+    } else {
+        if (b) {
+            return 3
+        } else {
+            return 4
+        }
+    }
+}
+
+// Return from a while body (void propagation)
+pa3_kitchen_sink_return_in_while(): int {
+    while (true) {
+        pa3_kitchen_sink_ab()
+        return 42
+    }
+    pa3_kitchen_sink_ab()
+    return 4
+}
+
+// If-else where both branches are void → whole if is void
+pa3_kitchen_sink_guaranteed_return(x: int): int {
+    y: int = x * 2
+    if (y > 0) {
+        return y
+    } else {
+        return -y
+    }
+    // return 4 would be illegal
+}
+
+// Procedure with explicit empty return
+pa3_kitchen_sink_explicit_return_proc() {
+    return
+}
+
+// Procedure with no return (implicit)
+pa3_kitchen_sink_implicit_return_proc() {
+    x: int = 42
+}
+
+// ----- While loops -----
+pa3_kitchen_sink_while_stress() {
+    i: int = 0
+    while (i < 10) {
+        i = i + 1
+    }
+
+    // While with complex condition
+    a: int = 100
+    b: int = 200
+    while (a > 0 & b > 0) {
+        a = a - 1
+        b = b - 2
+    }
+
+    // Nested while
+    x: int = 0
+    while (x < 5) {
+        y: int = 0
+        while (y < 5) {
+            y = y + 1
+        }
+        x = x + 1
+    }
+}
+
+// ----- Function call as expression in various positions -----
+pa3_kitchen_sink_call_expression_stress() {
+    // In arithmetic
+    a: int = pa3_kitchen_sink_identity(1) + pa3_kitchen_sink_identity(2)
+    b: int = pa3_kitchen_sink_identity(3) * pa3_kitchen_sink_identity(4)
+    c: int = -pa3_kitchen_sink_identity(5)
+
+    // In comparison
+    d: bool = pa3_kitchen_sink_identity(1) < pa3_kitchen_sink_identity(2)
+    e: bool = pa3_kitchen_sink_identity(1) == pa3_kitchen_sink_identity(1)
+
+    // In array literal
+    f: int[] = {pa3_kitchen_sink_identity(1), pa3_kitchen_sink_identity(2), pa3_kitchen_sink_identity(3)}
+
+    // In array subscript index
+    g: int[] = {10, 20, 30}
+    h: int = g[pa3_kitchen_sink_identity(0)]
+
+    // As function argument
+    i: int = pa3_kitchen_sink_identity(pa3_kitchen_sink_identity(pa3_kitchen_sink_identity(42)))
+
+    // In boolean expression
+    j: bool = pa3_kitchen_sink_negate(true) & pa3_kitchen_sink_negate(false)
+    k: bool = pa3_kitchen_sink_negate(pa3_kitchen_sink_negate(true))
+
+    // Function call result used in concatenation
+    l: int[] = pa3_kitchen_sink_make_array() + pa3_kitchen_sink_make_array()
+    m: int[] = pa3_kitchen_sink_make_empty_int() + {1, 2, 3}
+    n: int[] = {1, 2, 3} + pa3_kitchen_sink_make_empty_int()
+
+    // Length of function call result
+    o: int = length(pa3_kitchen_sink_make_array())
+    p: int = length("test")
+    q: int = length(pa3_kitchen_sink_make_empty_int())
+
+    // Subscript on function call result
+    r: int = pa3_kitchen_sink_make_array()[0]
+    s: int[] = pa3_kitchen_sink_make_2d()[0]
+    t: int = pa3_kitchen_sink_make_2d()[0][0]
+}
+
+// ----- Semicolons are optional -----
+pa3_kitchen_sink_semicolon_stress() {
+    x: int = 1;
+    y: int = 2
+    z: int = x + y;
+    pa3_kitchen_sink_noop();
+    pa3_kitchen_sink_noop()
+    pa3_kitchen_sink_consume_int(z);
+    pa3_kitchen_sink_consume_int(z)
+    return;
+}
+
+// ----- Mixed global/function ordering -----
+pa3_kitchen_sink_g_between: int = 99
+
+pa3_kitchen_sink_another_func(): int { return pa3_kitchen_sink_g_between }
+
+pa3_kitchen_sink_g_after: int = -1
+
+// ----- Functions using globals -----
+pa3_kitchen_sink_use_globals(): int {
+    a: int = pa3_kitchen_sink_g_int + pa3_kitchen_sink_g_neg + pa3_kitchen_sink_g_max + pa3_kitchen_sink_g_zero
+    b: bool = pa3_kitchen_sink_g_bool_t & pa3_kitchen_sink_g_bool_f
+    c: int = pa3_kitchen_sink_g_char
+    return a + c
+}
+
+// ----- Stress: deeply nested expressions -----
+pa3_kitchen_sink_deep_expr(): int {
+    return ((((((((1 + 2) * 3) - 4) / 1) % 100) + 50) * 2) - 1)
+}
+
+// ----- Stress: long pa3_kitchen_sink_chain of if-else -----
+pa3_kitchen_sink_classify(x: int): int {
+    if (x < 0) {
+        return -1
+    } else if (x == 0) {
+        return 0
+    } else {
+        return 1
+    }
+}
+
+// This tests that an interface function declaration is available in different scopes
+pa3_kitchen_sink_using_interface() {
+    // pa3_kitchen_sink_ab() and pa3_kitchen_sink_bc() are declared from interface files
+
+    if true pa3_kitchen_sink_ab()
+    else pa3_kitchen_sink_ab()
+    
+    if true pa3_kitchen_sink_bc()
+    else pa3_kitchen_sink_bc()
+
+    if true {
+        pa3_kitchen_sink_bc()
+        pa3_kitchen_sink_ab()
+    }
+    else {
+        pa3_kitchen_sink_bc()
+        pa3_kitchen_sink_ab()
+    }
+
+    while true pa3_kitchen_sink_ab()
+    while true {
+        pa3_kitchen_sink_bc()
+        pa3_kitchen_sink_ab()
+    }
+    while true pa3_kitchen_sink_bc()
+}
+
+// ----- Trailing commas in array literals -----
+pa3_kitchen_sink_trailing_comma_test() {
+    a: int[] = {1, 2, 3,}
+    b: int[][] = {{1,}, {2,},}
+}
+
+// ----- Block as statement -----
+pa3_kitchen_sink_block_as_statement() {
+    x: int = 1
+    {
+        y: int = 2
+    }
+    {
+        y: int = 3   // OK: previous y out of scope
+    }
+    {}                // empty block
+    {{}}              // nested empty blocks
+    {{{}}}
+}
+
+// ----- Reuse names across sibling scopes -----
+pa3_kitchen_sink_sibling_scopes() {
+    y : int;
+    {
+        y = 3
+        x: int = 1
+    }
+    {
+        y = 3
+        x: bool = true    // OK: different scope, different type pa3_kitchen_sink_even
+    }
+    {
+        y = 3
+        x: int[] = {1, 2}
+    }
+    {
+        y = 3
+        x: int[][] = {{}}
+    }
+}
+
+// ----- Array init with sized dimensions -----
+pa3_kitchen_sink_sized_arrays() {
+    a: int[10]
+    b: int[5][]
+    c: int[3][4]
+    d: bool[2]
+    e: bool[1][]
+    n: int = 7
+    f: int[n]
+    g: int[n + 1][]
+    h: int[pa3_kitchen_sink_identity(3)]
+}
+
+// ----- Multi-return used in all valid positions -----
+pa3_kitchen_sink_multi_return_stress() {
+    // Both captured
+    a: int, b: int = pa3_kitchen_sink_swap(1, 2)
+
+    // One discarded
+    c: int, _ = pa3_kitchen_sink_swap(3, 4)
+    _, d: int = pa3_kitchen_sink_swap(5, 6)
+
+    // All three captured from pa3_kitchen_sink_triple
+    e: int, f: int, g: int = pa3_kitchen_sink_triple(9)
+
+    // Two discarded from pa3_kitchen_sink_triple
+    h: int, _, _ = pa3_kitchen_sink_triple(10)
+    _, i: int, _ = pa3_kitchen_sink_triple(11)
+    _, _, j: int = pa3_kitchen_sink_triple(12)
+
+    // Existing variables in multi-assign with call
+    x: int = 0
+    y: int = 0
+    x, y = pa3_kitchen_sink_swap(100, 200)
+}
+
+// ----- Eta program entry point -----
+pa3_kitchen_sink_main(args: int[][]) {
+    // Use io library
+    print("Kitchen sink test: ")
+
+    // Use conv library
+    n: int, ok: bool = parseInt("42")
+    if (ok) {
+        s: int[] = unparseInt(n)
+        println(s)
+    }
+
+    // Call everything to make sure it all typechecks
+    pa3_kitchen_sink_noop()
+    pa3_kitchen_sink_consume_int(1)
+    pa3_kitchen_sink_consume_many(1, true, {}, {}, {{}})
+    pa3_kitchen_sink_chain()
+
+    r: int = pa3_kitchen_sink_identity(42)
+    a: int, b: int = pa3_kitchen_sink_swap(1, 2)
+    x: int, y: int, z: int = pa3_kitchen_sink_triple(7)
+    bl: bool = pa3_kitchen_sink_negate(false)
+    arr: int[] = pa3_kitchen_sink_make_array()
+    mat: int[][] = pa3_kitchen_sink_make_2d()
+    empty: int[] = pa3_kitchen_sink_make_empty_int()
+    empty2: int[][] = pa3_kitchen_sink_make_empty_2d()
+
+    ev: bool = pa3_kitchen_sink_even(4)
+    od: bool = pa3_kitchen_sink_odd(3)
+    fac: int = pa3_kitchen_sink_factorial(10)
+
+    pa3_kitchen_sink_arithmetic_stress()
+    pa3_kitchen_sink_boolean_stress()
+    pa3_kitchen_sink_array_stress()
+    pa3_kitchen_sink_string_stress()
+    pa3_kitchen_sink_assignment_stress()
+    pa3_kitchen_sink_scoping_stress()
+    pa3_kitchen_sink_while_stress()
+    pa3_kitchen_sink_call_expression_stress()
+    pa3_kitchen_sink_semicolon_stress()
+
+    rv: int = pa3_kitchen_sink_all_paths_return(1)
+    nr: int = pa3_kitchen_sink_nested_returns(true, false)
+    rw: int = pa3_kitchen_sink_return_in_while()
+    gr: int = pa3_kitchen_sink_guaranteed_return(5)
+    pa3_kitchen_sink_explicit_return_proc()
+    pa3_kitchen_sink_implicit_return_proc()
+
+    ug: int = pa3_kitchen_sink_use_globals()
+    de: int = pa3_kitchen_sink_deep_expr()
+    cl: int = pa3_kitchen_sink_classify(42)
+
+    pa3_kitchen_sink_trailing_comma_test()
+    pa3_kitchen_sink_block_as_statement()
+    pa3_kitchen_sink_sibling_scopes()
+    pa3_kitchen_sink_sized_arrays()
+    pa3_kitchen_sink_multi_return_stress()
+
+    af: int = pa3_kitchen_sink_another_func()
+
+    println("All edge cases passed type checking!")
+}
+
+
+
+// ----- Second half of the lobal declarations with various initializers (others defined at very top) -----
+pa3_kitchen_sink_g_newline: int = '\n'
+pa3_kitchen_sink_g_tab: int = '\t'
+pa3_kitchen_sink_g_backslash: int = '\\'
+pa3_kitchen_sink_g_null_char: int = '\0'
+pa3_kitchen_sink_g_unicode: int = '\x{41}'            // 'A' via unicode escape
+pa3_kitchen_sink_g_arr: int[]
+pa3_kitchen_sink_g_arr2: int[][]
+pa3_kitchen_sink_g_bool_arr: bool[]
+
+
+// ------ Some more functions! ------ //
+// Boolean function
+pa3_kitchen_sink_negate(b: bool): bool { return !b }
+
+// Array-returning function
+pa3_kitchen_sink_make_array(): int[] { return {1, 2, 3} }
+
+// Multi-dimensional array return
+pa3_kitchen_sink_make_2d(): int[][] { return {{1, 2}, {3, 4}} }
+
+// Function returning empty array (typed as any[], compatible with int[])
+pa3_kitchen_sink_make_empty_int(): int[] { return {} }
+
+// Function returning empty 2d array
+pa3_kitchen_sink_make_empty_2d(): int[][] { return {{}} }
+// ===== END kitchen_sink.eta =====
+
+// ===== BEGIN multi-assign.eta =====
+pa3_multi_assign_f () : int {
+    return 4;
+}
+
+pa3_multi_assign_func() {
+    x:int, y:int, z:int = 3, pa3_multi_assign_f(), 5;
+}
+// ===== END multi-assign.eta =====
+
+// ===== BEGIN multidimensional-array.eta =====
+pa3_multidimensional_array_main() {
+    a: int[][]
+    b: int[3][4]
+    a = b
+    c: int[3][]
+    c[0] = b[0]; c[1] = b[1]; c[2] = b[2]
+    d: int[][] = {{1, 0}, {0, 1}}
+    // Example from Section 4 of Eta Language Spec
+}
+// ===== END multidimensional-array.eta =====
+
+// ===== BEGIN multiple_decl_src.eta =====
+pa3_multiple_decl_src_foo(){
+    pa3_multiple_decl_src_add("x");
+}
+// ===== END multiple_decl_src.eta =====
+
+// ===== BEGIN mutual_recursion.eta =====
+pa3_mutual_recursion_hello(){
+    pa3_mutual_recursion_bye();
+}
+
+pa3_mutual_recursion_bye(){
+    pa3_mutual_recursion_hello();
+}
+// ===== END mutual_recursion.eta =====
+
+// ===== BEGIN nested_func.eta =====
+pa3_nested_func_foo(){
+    pa3_nested_func_foo() { // Procedure call, then block lol
+        x : int = 3;
+    }
+
+    return;
+}
+// ===== END nested_func.eta =====
+
+// ===== BEGIN primes.eta =====
+// Self-verifying. Output removed so it can
+// successfully compare against empty file.
+
+pa3_primes_gcd(a:int, b:int):int {
+    while (a != 0) {
+        if (a<b) b = b - a
+        else a = a - b
+    }
+    return b
+}
+
+pa3_primes_isprime(n:int):bool {
+    i:int = 2
+    while (i*i <= n) {
+        if (pa3_primes_gcd(i, n) != 1) {
+            return false
+        }
+        i = i+1
+    }
+    return true
+}
+
+pa3_primes_largestprime(max:int):int {
+    a:int = 1
+    largest:int = 1
+    while (a < max) {
+      if (pa3_primes_isprime(a)) largest = a
+      a = a+1
+    }
+    return largest
+}
+
+pa3_primes_main(args:int[][]) {
+    print("Largest prime less than 1,000 is " + unparseInt(pa3_primes_largestprime(1000)))
+}
+// ===== END primes.eta =====
+
+// ===== BEGIN procedure-no-return.eta =====
+pa3_procedure_no_return_f() {
+
+    x:int = 67
+}
+// ===== END procedure-no-return.eta =====
+
+// ===== BEGIN procedure-return.eta =====
+pa3_procedure_return_f() {
+
+    x:int = 67
+    return;
+}
+// ===== END procedure-return.eta =====
+
+// ===== BEGIN sixseven.eta =====
+pa3_sixseven_sixseven(){
+    a: bool[]= {}
+}
+// ===== END sixseven.eta =====
+
+// ===== BEGIN valid-simple.eta =====
+pa3_valid_simple_foo() {
+    x:int = 42
+    y:bool = true
+    return
+}
+// ===== END valid-simple.eta =====
+
+// ===== BEGIN while-no-braces.eta =====
+pa3_while_no_braces_g() { 
+    while true 
+        y:int = 3
+    y:int
+}
+// ===== END while-no-braces.eta =====
+
+
+// ===== BEGIN master main =====
+main(args: int[][]) {
+    // Only call helpers that terminate and do not require external implementations.
+    pa3_add_chars_f()
+    pa3_double_x_func()
+    pa3_else_leak_scope_f()
+    pa3_empty_array_2d_adding_lit_foo()
+    pa3_empty_array_2d_literal_foo()
+    pa3_empty_array_function_foo()
+    pa3_empty_arr_sixseven()
+    pa3_empty_arr_3d_sixseven()
+    pa3_if_else_scopes_f()
+    pa3_if_leak_scope_f()
+    pa3_int_max_f()
+    pa3_int_min_f()
+    pa3_interfaces_a()
+    pa3_c_c()
+    pa3_multi_assign_func()
+    pa3_multidimensional_array_main()
+    pa3_procedure_no_return_f()
+    pa3_procedure_return_f()
+    pa3_sixseven_sixseven()
+    pa3_valid_simple_foo()
+    println("pa3 valid super file ok")
+}
+// ===== END master main =====

@@ -1,13 +1,11 @@
+// WARNING: This program requires extra heap memory for the IR simulator
+
 use io
 use conv
 
 // Global configuration
 width: int = 20
 height: int = 10
-
-// We use two grids to avoid overwriting the current state while calculating the next
-grid1: int[10][20]
-grid2: int[10][20]
 
 // Initializes a simple "Glider" pattern
 init_glider(grid: int[][]) {
@@ -63,6 +61,9 @@ render(grid: int[][]) {
 
 main(args: int[][]) {
     println("=== Eta: Conway's Game of Life ===")
+    
+    grid1: int[height][width]
+    grid2: int[height][width]
     
     // Initialize first generation
     init_glider(grid1)

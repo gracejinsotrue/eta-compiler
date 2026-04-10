@@ -1,0 +1,121 @@
+use io
+use conv
+
+walk(level: int) {
+    println("walk-start")
+    i: int = 0
+    while i < level {
+        {
+            {
+                print("frame ")
+            }
+            println(unparseInt(i))
+
+            if i == 0 {
+                {
+                    println("zero-enter")
+                    if false {
+                        println("ERROR-zero")
+                    } else {
+                        {
+                            j: int = 0
+                            while j < 2 {
+                                {
+                                    if j == 0 {
+                                        println("zero-left")
+                                    } else {
+                                        println("zero-right")
+                                    }
+                                }
+                                j = j + 1
+                            }
+                        }
+                    }
+                    println("zero-exit")
+                }
+            } else {
+                if i == 1 {
+                    {
+                        println("one-enter")
+                        {
+                            if level > 2 {
+                                {
+                                    println("one-deep-true")
+                                }
+                            } else {
+                                {
+                                    println("one-deep-false")
+                                }
+                            }
+                        }
+                        println("one-exit")
+                    }
+                } else {
+                    {
+                        println("many-enter")
+                        {
+                            k: int = i
+                            while k > 0 {
+                                {
+                                    if k % 2 == 0 {
+                                        print("even ")
+                                        println(unparseInt(k))
+                                    } else {
+                                        print("odd ")
+                                        println(unparseInt(k))
+                                    }
+                                }
+                                k = k - 1
+                            }
+                        }
+                        println("many-exit")
+                    }
+                }
+            }
+        }
+        i = i + 1
+    }
+    println("walk-end")
+}
+
+score(n: int): int {
+    result: int = 0
+    {
+        if n < 0 {
+            {
+                result = 0 - 1
+            }
+        } else {
+            {
+                if n < 3 {
+                    {
+                        result = n + 10
+                    }
+                } else {
+                    {
+                        if n < 6 {
+                            {
+                                result = n * 2
+                            }
+                        } else {
+                            {
+                                result = n + 100
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return result
+}
+
+main(args: int[][]) {
+    println("start")
+    walk(3)
+    println(unparseInt(score(-1)))
+    println(unparseInt(score(2)))
+    println(unparseInt(score(5)))
+    println(unparseInt(score(8)))
+    println("done")
+}

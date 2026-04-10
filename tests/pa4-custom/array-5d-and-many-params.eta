@@ -1,0 +1,90 @@
+use io
+use conv
+
+sum12(a1: int, a2: int, a3: int, a4: int, a5: int, a6: int,
+      a7: int, a8: int, a9: int, a10: int, a11: int, a12: int): int {
+    return a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9 + a10 + a11 + a12
+}
+
+mix12(a1: int, a2: int, a3: int, a4: int, a5: int, a6: int,
+      a7: int, a8: int, a9: int, a10: int, a11: int, a12: int): int {
+    return a1 * 100000 + a2 * 10000 + a3 * 1000 + a4 * 100 + a5 * 10 + a6
+        + a7 + a8 + a9 + a10 + a11 + a12
+}
+
+main(args: int[][]) {
+    println("=== 5D ===")
+    grid: int[2][2][2][2][2]
+    println(unparseInt(length(grid)))
+    println(unparseInt(length(grid[0])))
+    println(unparseInt(length(grid[0][0])))
+    println(unparseInt(length(grid[0][0][0])))
+    println(unparseInt(length(grid[0][0][0][0])))
+
+    i: int = 0
+    total: int = 0
+    count: int = 0
+    while i < 2 {
+        j: int = 0
+        while j < 2 {
+            k: int = 0
+            while k < 2 {
+                l: int = 0
+                while l < 2 {
+                    m: int = 0
+                    while m < 2 {
+                        // Unique value per element, depends on all indices.
+                        v: int = mix12(i, j, k, l, m, 9, 8, 7, 6, 5, 4, 3)
+                        grid[i][j][k][l][m] = v
+                        total = total + v
+                        count = count + 1
+                        m = m + 1
+                    }
+                    l = l + 1
+                }
+                k = k + 1
+            }
+            j = j + 1
+        }
+        i = i + 1
+    }
+
+    println(unparseInt(count))
+    println(unparseInt(total))
+
+    // Spot checks from different branches in the index space.
+    println(unparseInt(grid[0][0][0][0][0]))
+    println(unparseInt(grid[0][1][1][0][1]))
+    println(unparseInt(grid[1][0][1][1][0]))
+    println(unparseInt(grid[1][1][1][1][1]))
+
+    // Verify that every element is accessible by walking all 32 again.
+    walkSum: int = 0
+    i = 0
+    while i < 2 {
+        j: int = 0
+        while j < 2 {
+            k: int = 0
+            while k < 2 {
+                l: int = 0
+                while l < 2 {
+                    m: int = 0
+                    while m < 2 {
+                        walkSum = walkSum + grid[i][j][k][l][m]
+                        m = m + 1
+                    }
+                    l = l + 1
+                }
+                k = k + 1
+            }
+            j = j + 1
+        }
+        i = i + 1
+    }
+    println(unparseInt(walkSum))
+
+    println("=== 12 PARAMS ===")
+    println(unparseInt(sum12(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)))
+    println(unparseInt(sum12(12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1)))
+    println(unparseInt(mix12(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)))
+}

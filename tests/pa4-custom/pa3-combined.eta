@@ -1,0 +1,470 @@
+use io
+use conv
+
+// =====================================================================
+// pa3-combined.eta
+// Combined valid Eta programs from:
+//   - tests/pa3-custom (excluding kitchen_sink)
+//   - eth/tests/pa3
+// For use with the IR simulator (pa4)
+// =====================================================================
+
+// ===== BEGIN pa3-custom/ack.eta =====
+c_ack_Ack(m:int, n:int):int {
+    if (m == 0) { return n+1 }
+    else if (n == 0) { return c_ack_Ack(m-1, 1) }
+    else { return c_ack_Ack(m-1, c_ack_Ack(m, n-1)) }
+}
+c_ack_run() {
+    n: int = 11
+    r: int = c_ack_Ack(2, n)
+    print("Ack(2,")
+    print(unparseInt(n))
+    print("): ")
+    print(unparseInt(r))
+    println("")
+}
+// ===== END pa3-custom/ack.eta =====
+
+// ===== BEGIN pa3-custom/add-chars.eta =====
+c_add_f() {
+    x: int = '6' + '7'
+}
+// ===== END pa3-custom/add-chars.eta =====
+
+// ===== BEGIN pa3-custom/c.eta (interfaces C, C2 inlined — test: multiple interface declarations) =====
+c_c_c() {
+    // function body for the multiple-interface-declaration test
+}
+// ===== END pa3-custom/c.eta =====
+
+// ===== BEGIN pa3-custom/double-x.eta =====
+c_dx_func() {
+    x:int = 3
+    x, x = 3, 5
+}
+// ===== END pa3-custom/double-x.eta =====
+
+// ===== BEGIN pa3-custom/else-leak-scope.eta =====
+c_els_f() {
+    if (true) {
+    }
+    else {
+        x:int
+    }
+    x:int
+}
+// ===== END pa3-custom/else-leak-scope.eta =====
+
+// ===== BEGIN pa3-custom/empty-array-2d-adding-lit.eta =====
+c_ea2a_foo() {
+    x: int[][] = {{}, {}, {}} + {{}}
+    y: bool[][] = {{}, {}, {}} + {{}}
+}
+// ===== END pa3-custom/empty-array-2d-adding-lit.eta =====
+
+// ===== BEGIN pa3-custom/empty-array-2d-literal.eta =====
+c_ea2l_foo() {
+    x: int[][] = {{}, {}}
+    y: bool[][] = {{}, {}}
+}
+// ===== END pa3-custom/empty-array-2d-literal.eta =====
+
+// ===== BEGIN pa3-custom/empty-array-function.eta =====
+c_eaf_f(x: int[]) {
+}
+c_eaf_foo() {
+    c_eaf_f({})
+}
+// ===== END pa3-custom/empty-array-function.eta =====
+
+// ===== BEGIN pa3-custom/empty_arr.eta =====
+c_earr_test() {
+    a: bool[] = {}
+}
+// ===== END pa3-custom/empty_arr.eta =====
+
+// ===== BEGIN pa3-custom/empty_arr_3d.eta =====
+c_earr3d_test() {
+    a: bool[][][] = {{{}}}
+    b: bool[][][] = {{{}}, {{}}}
+}
+// ===== END pa3-custom/empty_arr_3d.eta =====
+
+// ===== BEGIN pa3-custom/ex01.eta =====
+c_ex01_run() {
+    print("Hello, Worl\x{64}!\n")
+    c3po: int = 'x' + 47
+    r2d2: int = c3po
+}
+// ===== END pa3-custom/ex01.eta =====
+
+// ===== BEGIN pa3-custom/if-else-scopes.eta =====
+c_ies_f() {
+    if (true) {
+        x:int
+    }
+    else {
+        x:int
+    }
+    x:int
+}
+// ===== END pa3-custom/if-else-scopes.eta =====
+
+// ===== BEGIN pa3-custom/if-leak-scope.eta =====
+c_ils_f() {
+    if (true) {
+        x:int
+    }
+    else {
+        x:int
+    }
+    x:int
+}
+// ===== END pa3-custom/if-leak-scope.eta =====
+
+// ===== BEGIN pa3-custom/int-max.eta =====
+c_imax_f() {
+    x:int = 9223372036854775807
+}
+// ===== END pa3-custom/int-max.eta =====
+
+// ===== BEGIN pa3-custom/int-min.eta =====
+c_imin_f() {
+    x:int = -9223372036854775808
+}
+// ===== END pa3-custom/int-min.eta =====
+
+// ===== BEGIN pa3-custom/interfaces.eta (use A twice — inlined, tests repeated interface use) =====
+c_ia_a() {
+}
+// ===== END pa3-custom/interfaces.eta =====
+
+// ===== BEGIN pa3-custom/multi-assign.eta =====
+c_ma_f(): int {
+    return 4
+}
+c_ma_func() {
+    x:int, y:int, z:int = 3, c_ma_f(), 5
+}
+// ===== END pa3-custom/multi-assign.eta =====
+
+// ===== BEGIN pa3-custom/multidimensional-array.eta =====
+c_mda_main() {
+    a: int[][]
+    b: int[3][4]
+    a = b
+    c: int[3][]
+    c[0] = b[0]; c[1] = b[1]; c[2] = b[2]
+    d: int[][] = {{1, 0}, {0, 1}}
+}
+// ===== END pa3-custom/multidimensional-array.eta =====
+
+// ===== BEGIN pa3-custom/multiple_decl_src.eta (interface add inlined) =====
+c_mds_add(x: int[]) {
+    // inlined from multiple_decl_lib/multiple_decl_lib2 interfaces
+}
+c_mds_foo() {
+    c_mds_add("x")
+}
+// ===== END pa3-custom/multiple_decl_src.eta =====
+
+// ===== BEGIN pa3-custom/mutual_recursion.eta (defined but NOT called — infinite loop) =====
+c_mr_hello() {
+    c_mr_bye()
+}
+c_mr_bye() {
+    c_mr_hello()
+}
+// ===== END pa3-custom/mutual_recursion.eta =====
+
+// ===== BEGIN pa3-custom/nested_func.eta (defined but NOT called — infinite recursion) =====
+c_nf_foo() {
+    c_nf_foo() {
+        x: int = 3
+    }
+    return
+}
+// ===== END pa3-custom/nested_func.eta =====
+
+// ===== BEGIN pa3-custom/primes.eta =====
+c_primes_gcd(a:int, b:int):int {
+    while (a != 0) {
+        if (a<b) b = b - a
+        else a = a - b
+    }
+    return b
+}
+c_primes_isprime(n:int):bool {
+    i:int = 2
+    while (i*i <= n) {
+        if (c_primes_gcd(i, n) != 1) {
+            return false
+        }
+        i = i+1
+    }
+    return true
+}
+c_primes_largestprime(max:int):int {
+    a:int = 1
+    largest:int = 1
+    while (a < max) {
+        if (c_primes_isprime(a)) largest = a
+        a = a+1
+    }
+    return largest
+}
+c_primes_run() {
+    println("Largest prime less than 1,000 is " + unparseInt(c_primes_largestprime(1000)))
+}
+// ===== END pa3-custom/primes.eta =====
+
+// ===== BEGIN pa3-custom/procedure-no-return.eta =====
+c_pnr_f() {
+    x:int = 67
+}
+// ===== END pa3-custom/procedure-no-return.eta =====
+
+// ===== BEGIN pa3-custom/procedure-return.eta =====
+c_pr_f() {
+    x:int = 67
+    return
+}
+// ===== END pa3-custom/procedure-return.eta =====
+
+// ===== BEGIN pa3-custom/sixseven.eta =====
+c_ss_sixseven() {
+    a: bool[] = {}
+}
+// ===== END pa3-custom/sixseven.eta =====
+
+// ===== BEGIN pa3-custom/valid-simple.eta =====
+c_vs_foo() {
+    x:int = 42
+    y:bool = true
+    return
+}
+// ===== END pa3-custom/valid-simple.eta =====
+
+// ===== BEGIN pa3-custom/while-no-braces.eta (defined but NOT called — while true loops forever) =====
+c_wnb_g() {
+    while true
+        y:int = 3
+    y:int
+}
+// ===== END pa3-custom/while-no-braces.eta =====
+
+
+// ===== BEGIN eth/tests/pa3/arrayinit2-full.eta =====
+e_ai2_gcd(a:int, b:int):int {
+    while (a != 0) {
+        if (a<b) b = b - a
+        else a = a - b
+    }
+    return b
+}
+e_ai2_foo() {
+    n: int = e_ai2_gcd(10, 2)
+    a: int[n]
+    while (n > 0) {
+        n = n - 1
+        a[n] = n
+    }
+}
+// ===== END eth/tests/pa3/arrayinit2-full.eta =====
+
+// ===== BEGIN eth/tests/pa3/ex02.eta =====
+// (ex01 omitted — already covered by pa3-custom/ex01.eta above)
+e_ex02_foo(): bool, int {
+    expr: int = 1 - 2 * 3 * -4 * 5
+    pred: bool = true & true | false
+    if (expr <= 47) { }
+    else pred = !pred
+    if (pred) { expr = 59 }
+    return pred, expr
+}
+e_ex02_bar() {
+    _, i: int = e_ex02_foo()
+    b: int[i][]
+    b[0] = {1, 0}
+}
+// ===== END eth/tests/pa3/ex02.eta =====
+
+// ===== BEGIN eth/tests/pa3/ex03.eta =====
+e_ex03_valid(): int[] {
+    return "Valid Eta Program"
+}
+// ===== END eth/tests/pa3/ex03.eta =====
+
+// ===== BEGIN eth/tests/pa3/ex09.eta =====
+e_ex09_foo() {
+    _ = 2
+}
+// ===== END eth/tests/pa3/ex09.eta =====
+
+// ===== BEGIN eth/tests/pa3/gcd.eta =====
+e_gcd_gcd(a:int, b:int):int {
+    while (a != 0) {
+        if (a<b) b = b - a
+        else a = a - b
+    }
+    return b
+}
+// ===== END eth/tests/pa3/gcd.eta =====
+
+// ===== BEGIN eth/tests/pa3/insertionsort.eta =====
+e_sort_sort(a: int[]) {
+    i:int = 0
+    n:int = length(a)
+    while (i < n) {
+        j:int = i
+        while (j > 0) {
+            if (a[j-1] > a[j]) {
+                swap:int = a[j]
+                a[j] = a[j-1]
+                a[j-1] = swap
+            }
+            j = j-1
+        }
+        i = i+1
+    }
+}
+// ===== END eth/tests/pa3/insertionsort.eta =====
+
+// ===== BEGIN eth/tests/pa3/mdarrays.eta =====
+e_mda_foo() {
+    a: int[][]
+    b: int[3][4]
+    a = b
+    c: int[3][]
+    c[0] = b[0]; c[1] = b[1]; c[2] = b[2]
+    d: int[][] = {{1, 0}, {0, 1}}
+}
+// ===== END eth/tests/pa3/mdarrays.eta =====
+
+// ===== BEGIN eth/tests/pa3/more-multi-assign.eta =====
+e_mma_foo(): int, int, bool {
+    return 1, 2, true
+}
+e_mma_run() {
+    x:int[] = {1,2,3}
+    y:int
+    z:bool
+    x[2], y, z = 1, 2, false
+    x[1], b:int, z = e_mma_foo()
+}
+// ===== END eth/tests/pa3/more-multi-assign.eta =====
+
+// ===== BEGIN eth/tests/pa3/ratadd-full.eta =====
+e_ra_gcd(a:int, b:int):int {
+    while (a != 0) {
+        if (a<b) b = b - a
+        else a = a - b
+    }
+    return b
+}
+e_ra_ratadd(p1:int, q1:int, p2:int, q2:int): int, int {
+    g:int = e_ra_gcd(q1, q2)
+    p3:int = p1*(q2/g) + p2*(q1/g)
+    return p3, q1/g*q2
+}
+// ===== END eth/tests/pa3/ratadd-full.eta =====
+
+// ===== BEGIN eth/tests/pa3/ratadduse-full.eta =====
+e_rau_gcd(a:int, b:int):int {
+    while (a != 0) {
+        if (a<b) b = b - a
+        else a = a - b
+    }
+    return b
+}
+e_rau_ratadd(p1:int, q1:int, p2:int, q2:int): int, int {
+    g:int = e_rau_gcd(q1, q2)
+    p3:int = p1*(q2/g) + p2*(q1/g)
+    return p3, q1/g*q2
+}
+e_rau_foo() {
+    p:int, q:int = e_rau_ratadd(2, 5, 1, 3)
+    _, q':int = e_rau_ratadd(1, 2, 1, 3)
+}
+// ===== END eth/tests/pa3/ratadduse-full.eta =====
+
+// ===== BEGIN eth/tests/pa3/simple-multi.eta =====
+e_sm_hi(): int, bool, int {
+    return 1, true, 3
+}
+e_sm_run() {
+    x:int[] = {1,2,3}
+    y:bool
+    x[1], y, c:int = e_sm_hi()
+}
+// ===== END eth/tests/pa3/simple-multi.eta =====
+
+// ===== BEGIN eth/tests/pa3/spec1-full.eta =====
+e_spec1_f(i:int): bool, int {
+    return i < 2, i + 2
+}
+e_spec1_foo() {
+    x:int = 2
+    z:int
+    b: bool, i:int = e_spec1_f(x)
+    s: int[] = "Hello"
+}
+// ===== END eth/tests/pa3/spec1-full.eta =====
+
+// ===== BEGIN eth/tests/pa3/spec3.eta =====
+e_spec3_foo() {
+    s: int[] = "Hello" + {13, 10}
+}
+// ===== END eth/tests/pa3/spec3.eta =====
+
+
+// ===== BEGIN master main =====
+main(args: int[][]) {
+    // --- Output-producing calls ---
+    c_ex01_run()       // prints: Hello, World!
+    c_ack_run()        // prints: Ack(2,11): 25
+    c_primes_run()     // prints: Largest prime less than 1,000 is 997
+
+    // --- pa3-custom: silent calls ---
+    c_add_f()
+    c_c_c()
+    c_dx_func()
+    c_els_f()
+    c_ea2a_foo()
+    c_ea2l_foo()
+    c_eaf_foo()
+    c_earr_test()
+    c_earr3d_test()
+    c_ies_f()
+    c_ils_f()
+    c_imax_f()
+    c_imin_f()
+    c_ia_a()
+    c_ma_func()
+    c_mda_main()
+    c_mds_foo()
+    c_pnr_f()
+    c_pr_f()
+    c_ss_sixseven()
+    c_vs_foo()
+    // NOTE: c_mr_hello, c_mr_bye, c_nf_foo, c_wnb_g not called (infinite loops)
+
+    // --- eth/tests/pa3: silent calls ---
+    e_ai2_foo()
+    e_ex02_bar()
+    _ = e_ex03_valid()
+    e_ex09_foo()
+    _ = e_gcd_gcd(12, 8)
+    arr: int[] = {5, 3, 1, 4, 2}
+    e_sort_sort(arr)
+    e_mda_foo()
+    e_mma_run()
+    e_rau_foo()
+    e_sm_run()
+    e_spec1_foo()
+    e_spec3_foo()
+
+    println("pa3 combined ok")
+}
+// ===== END master main =====
