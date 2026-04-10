@@ -84,6 +84,7 @@ inline std::string Emitter::op_tostring(OpCode op) {
     case OpCode::MOVZX: return "movzx";
     case OpCode::INC: return "inc";
     case OpCode::DEC: return "dec";  
+    default: return "unknown";
   };
 }
 //clang-format on
