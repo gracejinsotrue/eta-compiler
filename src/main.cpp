@@ -11,6 +11,8 @@
 #include <unistd.h>
 #include <vector>
 
+#include "assem/emitter.hpp"
+#include "assem/tiler.hpp"
 #include "ast/ast.hpp"
 #include "ast/printer.hpp"
 #include "canon/basicblock.hpp"
@@ -29,7 +31,6 @@
 #include "parser.tab.hpp"
 #include "ssa/ssa_transformer.hpp"
 #include "typechecker.hpp"
-#include "assem/tiler.hpp"
 
 namespace ExitCode {
 constexpr int Success = 0;
@@ -190,8 +191,10 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       ir_out << lir->to_string() << std::endl;
 
       eta::codegen::Tiler tiler;
-      
       auto asm_unit = tiler.tile(*lir);
+      eta::codegen::Emitter emitter(file_id, std::move(asm_unit));
+      // emitter.write(std::cout);
+      emitter.write(asm_out);
     }
 
   } catch (const FileNotFoundError &e) {

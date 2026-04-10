@@ -1,35 +1,8 @@
 #include "ir.hpp"
-#include "canon/basicblock.hpp"
-#include <concepts>
 #include <format>
 #include <ranges>
-#include <sstream>
 
 namespace eta::ir {
-
-/** Join a vector-like object whose elements can be directly
- * converted to a string, or can be converted to a string
- * when dereferenced. */
-template <Joinable R>
-std::string join(R &&iterable, std::string delim, size_t depth) {
-  std::ostringstream os;
-  for (size_t i = 0; i < iterable.size(); i++) {
-    if (i > 0)
-      os << delim;
-    if constexpr (std::constructible_from<std::string, decltype(iterable[i])>) {
-      os << std::string(iterable[i]);
-    } else if constexpr (std::integral<
-                             std::remove_cvref_t<decltype(iterable[i])>>) {
-      os << std::to_string(iterable[i]);
-    } else if constexpr (requires { iterable[i]->to_string(0); }) {
-      os << iterable[i]->to_string(depth);
-    } else if constexpr (requires { *iterable[i]; }) {
-      if (iterable[i])
-        os << std::string(*iterable[i]);
-    }
-  }
-  return os.str();
-};
 
 #define ADD_DEPTH(e) std::string(depth * 2, ' ') + e
 
