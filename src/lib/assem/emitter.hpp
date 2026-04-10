@@ -19,7 +19,7 @@ public:
   Emitter(std::unique_ptr<AsmUnit> unit) : unit(std::move(unit)) {};
 
   /// Emit generated assembly code into the target stream
-  void emit(std::ostream out);
+  void write(std::ostream out);
 };
 
 } // namespace eta::codegen
