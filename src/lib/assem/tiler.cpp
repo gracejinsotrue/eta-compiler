@@ -436,6 +436,29 @@ std::string Tiler::munchExpr(ir::Expr *e) {
     return dest;
   }
 
+  // GEQ:
+
+  // e1 >= c
+  if (match(e, binop(OpType::GEQ, expr(e1), const_(c1)))) {
+    auto t1 = munchExpr(e1);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {imm(c1->value())}));
+    emit(AsmInstr(OpCode::SETGE, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
+  // e1 >= e2
+  if (match(e, binop(OpType::GEQ, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {reg(t2)}));
+    emit(AsmInstr(OpCode::SETGE, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
   throw std::runtime_error("No tile matched!");
 }
 
