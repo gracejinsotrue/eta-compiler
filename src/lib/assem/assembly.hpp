@@ -62,12 +62,12 @@ enum class OpCode {
 
 struct RegOper {
   std::string name;
-  std::string to_string() { return name; }
+  std::string to_string() const { return name; }
 };
 
 struct ImmOper {
   int64_t imm;
-  std::string to_string() { return std::to_string(imm); }
+  std::string to_string() const { return std::to_string(imm); }
 };
 
 // Memory operand: [base + index*scale + disp]
@@ -77,7 +77,7 @@ struct MemOper {
   std::optional<RegOper> index;
   uint8_t scale;
   int64_t disp;
-  std::string to_string() {
+  std::string to_string() const {
     std::string res = "[";
     if (!base.name.empty()) {
       res += base.name;
@@ -134,10 +134,10 @@ struct AsmLabel {
 using Instruction = std::variant<AsmInstr, AsmLabel>;
 class AsmFunction {
 public:
-  Frame frame;
+  std::string name_;
   std::vector<Instruction> instrs;
   size_t num_temps = 0; // filled in by register allocator
-  std::string name() const { return frame.name; }
+  std::string name() const { return name_; }
 };
 
 // Abstract assembly for a full compilation unit
@@ -145,7 +145,6 @@ struct AsmUnit {
   std::vector<AsmFunction> functions;
   // data segments: (label, values)
   std::vector<std::pair<std::string, std::vector<uint64_t>>> data;
-  std::vector<std::pair<std::string, std::vector<uint64_t>>> constants;
 };
 
 // Factory

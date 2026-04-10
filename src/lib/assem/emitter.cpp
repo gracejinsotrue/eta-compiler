@@ -1,8 +1,8 @@
 #include "assem/frame.hpp"
 #include <assem/emitter.hpp>
-#include <format>
 #include <generator>
 #include <iomanip>
+#include <ir/ir.hpp>
 #include <ostream>
 #include <sstream>
 #include <type_traits>
@@ -18,15 +18,15 @@ template <class... Ts> struct overloaded : Ts... {
 };
 template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
 
-std::string directive(const std::string &command) {
+inline std::string Emitter::directive(const std::string &command) {
   std::ostringstream s;
   s << "." << command << std::endl;
   return s.str();
 }
 
 template <typename First, typename... Args>
-std::string directive(const std::string &command, First &&first,
-                      Args &&...rest) {
+std::string Emitter::directive(const std::string &command, First &&first,
+                               Args &&...rest) {
   static_assert((std::is_convertible_v<First, std::string>)
                     && (std::is_convertible_v<Args, std::string> && ...),
                 "input must be all strings");
@@ -34,7 +34,30 @@ std::string directive(const std::string &command, First &&first,
   s << std::setw(7) << std::left << ("." + command) << " " << first;
   ((s << ", " << std::string(rest)), ...);
   s << std::endl;
-  return s.str();
+  return INDENT + s.str();
+}
+
+std::string Emitter::build_instr(const AsmInstr &instr) {
+  std::ostringstream s;
+  if (instr.comment.has_value()) {
+    s << INDENT << ";" << *instr.comment << std::endl;
+  }
+  s << std::setw(7) << std::left << op_tostring(instr.op) << " ";
+  std::vector<std::string> str_operands;
+  auto update_operands = [&str_operands](std::vector<Operand> ops) -> void {
+    for (const auto &o : ops) {
+      str_operands.emplace_back(std::visit(
+          overloaded{
+              [](const RegOper &operand) { return operand.to_string(); },
+              [](const ImmOper &operand) { return operand.to_string(); },
+              [](const MemOper &operand) { return operand.to_string(); }},
+          o));
+    }
+  };
+  update_operands(instr.dst_operands);
+  update_operands(instr.src_operands);
+  s << eta::ir::join(str_operands) << std::endl;
+  return INDENT + s.str();
 }
 
 std::generator<const std::string> Emitter::build() {
@@ -44,6 +67,7 @@ std::generator<const std::string> Emitter::build() {
 
   // build data headers idk what this looks like yet
   for (const auto &data : unit->data) {
+    auto a = data; // TODO: no more
     // do something i dont knowwwwwwwwwwwwwwwww
   }
   // build global & function decls
@@ -59,9 +83,7 @@ std::generator<const std::string> Emitter::build() {
                        return i.to_string();
                      },
                      [](const AsmInstr &i) -> const std::string {
-                       return INDENT
-                              + std::string(
-                                  "THIS IS MY INSTRUCTION ok awesome");
+                       return build_instr(i);
                      }},
           instr);
     }
@@ -70,7 +92,8 @@ std::generator<const std::string> Emitter::build() {
 
 void Emitter::write(std::ostream out) {
   for (const auto &line : build()) {
-    out << line << std::endl;
+    out << line;
   }
+  out << std::endl;
 }
 } // namespace eta::codegen
