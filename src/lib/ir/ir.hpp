@@ -126,7 +126,7 @@ private:
   uint64_t value_;
 
 public:
-  Const(uint64_t value) : value_(value) {};
+  Const(uint64_t value) : value_(value){};
   uint64_t value() { return value_; }
   std::string to_string(size_t depth = 0) override;
   bool is_const() const override { return true; }
@@ -146,7 +146,7 @@ private:
 
 public:
   Temp(std::string name, bool special = false)
-      : name_(name), special_(special) {};
+      : name_(name), special_(special){};
   std::string &name() { return name_; }
   void change_name(std::string to) { name_ = to; }
   bool is_temp() const override { return true; }
@@ -166,7 +166,7 @@ private:
   std::unique_ptr<Expr> expr_;
 
 public:
-  Mem(std::unique_ptr<Expr> expr) : expr_(std::move(expr)) {};
+  Mem(std::unique_ptr<Expr> expr) : expr_(std::move(expr)){};
   Expr &expr() { return *expr_; }
   // expr ptr returns reference so folding can swap the node out if needed
   std::unique_ptr<Expr> &expr_ptr() { return expr_; }
@@ -187,7 +187,7 @@ private:
   std::string name_;
 
 public:
-  Name(std::string name) : name_(name) {};
+  Name(std::string name) : name_(name){};
   std::string name() { return name_; }
   std::string to_string(size_t depth = 0) override;
   bool is_name() const override { return true; }
@@ -293,7 +293,7 @@ private:
 
 public:
   BinOp(OpType op_type, std::unique_ptr<Expr> left, std::unique_ptr<Expr> right)
-      : op_type_(op_type), left_(std::move(left)), right_(std::move(right)) {};
+      : op_type_(op_type), left_(std::move(left)), right_(std::move(right)){};
   OpType op_type() { return op_type_; }
   Expr &left() { return *left_; }
   Expr &right() { return *right_; }
@@ -350,7 +350,7 @@ private:
 public:
   ECall(std::unique_ptr<Expr> target, std::vector<std::unique_ptr<Expr>> args,
         uint64_t rets)
-      : target_(std::move(target)), args_(std::move(args)), n_rets_(rets) {};
+      : target_(std::move(target)), args_(std::move(args)), n_rets_(rets){};
   Expr &target() { return *target_; }
   std::unique_ptr<Expr> &target_ptr() { return target_; }
   std::vector<std::unique_ptr<Expr>> &args() { return args_; }
@@ -411,7 +411,7 @@ private:
   std::string name_;
 
 public:
-  Label(std::string name) : name_(name) {};
+  Label(std::string name) : name_(name){};
   std::string name() { return name_; }
   bool is_label() const { return true; }
   Label *get_label() { return this; }
@@ -433,7 +433,7 @@ private:
 public:
   CJump(std::unique_ptr<Expr> test, std::string label_t,
         std::optional<std::string> label_f)
-      : test_(std::move(test)), label_t_(label_t), label_f_(label_f) {};
+      : test_(std::move(test)), label_t_(label_t), label_f_(label_f){};
   Expr &test() {
     return *test_;
   } // ts stores conditional expression to determine which branch to jump to
@@ -478,7 +478,7 @@ public:
 // A return statement: exits the current function.
 class Return : public Stmt {
 public:
-  Return() {};
+  Return(){};
   std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };
@@ -488,9 +488,9 @@ private:
   std::vector<std::unique_ptr<Expr>> exprs_;
 
 public:
-  Return2() {};
+  Return2(){};
   Return2(std::vector<std::unique_ptr<Expr>> exprs)
-      : exprs_(std::move(exprs)) {};
+      : exprs_(std::move(exprs)){};
   std::string to_string(size_t depth = 0) override;
   std::vector<std::unique_ptr<Expr>> &exprs() { return exprs_; };
   bool is_terminator() const override { return true; };
@@ -507,10 +507,10 @@ private:
   std::vector<std::unique_ptr<Stmt>> stmts_;
 
 public:
-  SSeq(std::vector<std::unique_ptr<Stmt>> stmts) : stmts_(std::move(stmts)) {};
+  SSeq(std::vector<std::unique_ptr<Stmt>> stmts) : stmts_(std::move(stmts)){};
   SSeq(std::list<std::unique_ptr<Stmt>> stmts)
       : stmts_(std::make_move_iterator(stmts.begin()),
-               std::make_move_iterator(stmts.end())) {};
+               std::make_move_iterator(stmts.end())){};
   std::vector<std::unique_ptr<Stmt>> &stmts() { return stmts_; }
   std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
@@ -623,7 +623,7 @@ public:
         functions_(
             std::unordered_map<std::string, std::unique_ptr<FuncDecl>>()),
         constants_(std::unordered_map<std::string, Data>()),
-        data_(std::unordered_map<std::string, Data>()) {};
+        data_(std::unordered_map<std::string, Data>()){};
   std::string name() { return name_; }
   decltype(functions_) &functions() { return functions_; }
   decltype(data_) &data() { return data_; }

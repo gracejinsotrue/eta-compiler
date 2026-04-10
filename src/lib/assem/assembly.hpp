@@ -121,20 +121,23 @@ struct AsmInstr {
            std::optional<std::string> cmt = std::nullopt)
       : op(op), src_operands(std::move(src)), dst_operands(std::move(dst)),
         comment(std::move(cmt)) {}
+
+  std::string to_string();
 };
 
 struct AsmLabel {
   std::string name;
-  std::string to_string() { return name + ":"; }
+  std::string to_string() const { return name + ":"; }
 };
 
 // Abstract assembly for one function
 using Instruction = std::variant<AsmInstr, AsmLabel>;
-struct AsmFunction {
+class AsmFunction {
+public:
   Frame frame;
   std::vector<Instruction> instrs;
   size_t num_temps = 0; // filled in by register allocator
-  std::string name() { return frame.name; }
+  std::string name() const { return frame.name; }
 };
 
 // Abstract assembly for a full compilation unit

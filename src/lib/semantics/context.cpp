@@ -5,7 +5,7 @@ namespace eta {
 
 Context::Context(Context *parent)
     : table(std::unordered_map<std::string, IType *>()),
-      parent_(std::move(parent)) {};
+      parent_(std::move(parent)){};
 
 Context *Context::make_child() {
   auto child = std::make_unique<Context>(this);
