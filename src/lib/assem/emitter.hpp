@@ -16,7 +16,7 @@ private:
   std::generator<const std::string> build();
 
 public:
-  Emitter(std::unique_ptr<AsmUnit> unit) : unit(std::move(unit)) {};
+  Emitter(std::unique_ptr<AsmUnit> unit) : unit(std::move(unit)){};
 
   /// Emit generated assembly code into the target stream
   void write(std::ostream out);

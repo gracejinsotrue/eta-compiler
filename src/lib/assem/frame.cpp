@@ -25,6 +25,17 @@ const TempList Frame::get_implicit_defs(OpCode op) {
   switch (op) {
   case OpCode::IDIV:
     return {"rax", "rdx"};
+
+  case OpCode::IMUL:
+    return {"rax", "rdx"};
+
+    //  for shifts the allocator needs to know that rcx gets clobbored
+
+  case OpCode::SHL:
+  case OpCode::SHR:
+  case OpCode::SAR:
+    return {"rcx"};
+
   case OpCode::CQO:
     return {"rdx"};
   case OpCode::CALL:

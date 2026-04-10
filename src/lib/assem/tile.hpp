@@ -30,7 +30,7 @@ struct ExprTile {
 
 // Matchers.
 // Each function, which we call "matcher", returns a lambda.
-// Matcher returns true if an IR Node n can be down casted
+// Lambda returns true if an IR Node n can be down casted
 // into a subclass IR node. As a side effect, it places the
 // pointer to that IR node inside the given argument `ir::Expr*& out`.
 // Otherwise, it returns false.

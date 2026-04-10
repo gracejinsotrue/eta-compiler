@@ -117,7 +117,132 @@ std::string Tiler::munchExpr(ir::Expr *e) {
     return dest_reg;
   }
 
-  // c1 + e1 + c2 * e2 = lea t [t1 + t2 * c2 + c1]
+  /// e1 - e2
+  // dst < dst - src
+  // e1 - e2
+  if (match(e, binop(OpType::SUB, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::SUB, {reg(dest)}, {reg(t2)}));
+    return dest;
+  }
+  // e1 * e2
+
+  if (match(e, binop(OpType::MUL, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::IMUL, {reg(dest)}, {reg(t2)}));
+    return dest;
+  }
+
+  // e1 & e2
+  if (match(e, binop(OpType::AND, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::AND, {reg(dest)}, {reg(t2)}));
+    return dest;
+  }
+
+  // e1 | e2
+  if (match(e, binop(OpType::OR, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::OR, {reg(dest)}, {reg(t2)}));
+    return dest;
+  }
+
+  // e1 ^ e2
+  if (match(e, binop(OpType::XOR, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::XOR, {reg(dest)}, {reg(t2)}));
+    return dest;
+  }
+
+  // e1 *>> e2
+  if (match(e, binop(OpType::HMUL, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    emit(AsmInstr(OpCode::MOV, {reg("rax")}, {reg(t1)}));
+    emit(AsmInstr(OpCode::IMUL, {}, {reg(t2)})); // rdx:rax = rax * t2
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg("rdx")}));
+    return dest;
+  }
+  // shifts
+  // shifts require low byte of rcx.
+  // the allocator needs to know that rcx gets clobbored
+
+  // e1 << e2
+  if (match(e, binop(OpType::LSHIFT, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::MOV, {reg("rcx")}, {reg(t2)}));
+    emit(AsmInstr(OpCode::SHL, {reg(dest)}, {reg("rcx")}));
+    return dest;
+  }
+
+  // e1 >> e2 logical
+  if (match(e, binop(OpType::RSHIFT, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::MOV, {reg("rcx")}, {reg(t2)}));
+    emit(AsmInstr(OpCode::SHR, {reg(dest)}, {reg("rcx")}));
+    return dest;
+  }
+
+  // e1 >> e2 arithmetic
+  if (match(e, binop(OpType::ARSHIFT, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::MOV, {reg("rcx")}, {reg(t2)}));
+    emit(AsmInstr(OpCode::SAR, {reg(dest)}, {reg("rcx")}));
+    return dest;
+  }
+
+  // DIV
+  // e1 / e2
+  if (match(e, binop(OpType::DIV, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    emit(AsmInstr(OpCode::MOV, {reg("rax")}, {reg(t1)}));
+    emit(AsmInstr(OpCode::CQO, {}));
+    emit(AsmInstr(OpCode::IDIV, {}, {reg(t2)}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
+  // MOD
+  // e1%e2
+
+  if (match(e, binop(OpType::MOD, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    emit(AsmInstr(OpCode::MOV, {reg("rax")}, {reg(t1)}));
+    emit(AsmInstr(OpCode::CQO, {}));
+    emit(AsmInstr(OpCode::IDIV, {}, {reg(t2)}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg("rdx")}));
+    return dest;
+  }
+  //  c1 + e1 + c2 * e2 = lea t [t1 + t2 * c2 + c1]
   if (match(e, (binop(OpType::ADD,
                       binop(OpType::ADD, expr(e1),
                             binop(OpType::MUL, expr(e2), const_(c1))),
