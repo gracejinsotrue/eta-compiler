@@ -1,13 +1,13 @@
 #ifndef __CODEGEN_ASSEMBLY_HPP__
 #define __CODEGEN_ASSEMBLY_HPP__
 
-#include <cstdint>
-#include <string>
-#include <vector>
-#include <optional>
-#include <variant>
-#include <unordered_set>
 #include "frame.hpp"
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <unordered_set>
+#include <variant>
+#include <vector>
 
 namespace eta::codegen {
 using TempList = std::vector<std::string>;
@@ -77,20 +77,21 @@ struct MemOper {
   std::optional<RegOper> index;
   uint8_t scale;
   int64_t disp;
-  std::string to_string() { 
+  std::string to_string() {
     std::string res = "[";
     if (!base.name.empty()) {
       res += base.name;
     }
-    
+
     if (index.has_value()) {
-      if (!base.name.empty()) res += " + ";
+      if (!base.name.empty())
+        res += " + ";
       res += index.value().name;
       if (scale > 1) {
         res += "*" + std::to_string(scale);
       }
     }
-    
+
     if (disp != 0) {
       if (disp > 0 && (!base.name.empty() || index.has_value())) {
         res += " + ";
@@ -99,7 +100,7 @@ struct MemOper {
       }
       res += std::to_string(std::abs(disp));
     }
-    
+
     res += "]";
     return res;
   }
@@ -115,10 +116,12 @@ struct AsmInstr {
   TempList def();
   TempList use();
 
-  AsmInstr(OpCode op, std::vector<Operand> dst = {}, std::vector<Operand> src = {}, std::optional<std::string> cmt = std::nullopt)
-      : op(op), src_operands(std::move(src)), dst_operands(std::move(dst)), comment(std::move(cmt)) {}
+  AsmInstr(OpCode op, std::vector<Operand> dst = {},
+           std::vector<Operand> src = {},
+           std::optional<std::string> cmt = std::nullopt)
+      : op(op), src_operands(std::move(src)), dst_operands(std::move(dst)),
+        comment(std::move(cmt)) {}
 };
-
 
 struct AsmLabel {
   std::string name;
@@ -142,26 +145,23 @@ struct AsmUnit {
   std::vector<std::pair<std::string, std::vector<uint64_t>>> constants;
 };
 
+// Factory
+inline Operand reg(std::string name) { return RegOper{std::move(name)}; }
 
-//Factory
-inline Operand reg(std::string name) {
-      return RegOper{std::move(name)};
-    }
+inline Operand imm(int64_t val) { return ImmOper{val}; }
 
-    inline Operand imm(int64_t val) {
-      return ImmOper{val};
-    }
-
-    // [base + disp]
-    inline Operand mem(std::string base, int64_t disp = 0) {
-        return MemOper{ RegOper{std::move(base)}, std::nullopt, 1, disp };
-    }
-
-    // [base + index*scale + disp]
-    inline Operand mem(std::string base, std::string index, uint8_t scale, int64_t disp = 0) {
-        return MemOper{ RegOper{std::move(base)}, RegOper{std::move(index)}, scale, disp };
-    }
-
+// [base + disp]
+inline Operand mem(std::string base, int64_t disp = 0) {
+  return MemOper{RegOper{std::move(base)}, std::nullopt, 1, disp};
 }
+
+// [base + index*scale + disp]
+inline Operand mem(std::string base, std::string index, uint8_t scale,
+                   int64_t disp = 0) {
+  return MemOper{RegOper{std::move(base)}, RegOper{std::move(index)}, scale,
+                 disp};
+}
+
+} // namespace eta::codegen
 
 #endif

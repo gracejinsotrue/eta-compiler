@@ -3,32 +3,32 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
-#include <memory>
 #include <list>
+#include <memory>
 #include <string>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <vector>
 
-#include "exceptions.hpp"
-#include "lexer.hpp"
-#include "libcache.hpp"
-#include "parser.tab.hpp"
 #include "ast/ast.hpp"
 #include "ast/printer.hpp"
-#include "typechecker.hpp"
-#include "ir/constant_folder.hpp"
-#include "ir/ir.hpp"
-#include "ir/translator2.hpp"
-#include "ir/quadruple.hpp"
 #include "canon/basicblock.hpp"
 #include "canon/linearizer.hpp"
 #include "canon/trace.hpp"
+#include "exceptions.hpp"
 #include "graph/blockflowgraph.hpp"
-#include "ssa/ssa_transformer.hpp"
+#include "ir/constant_folder.hpp"
+#include "ir/ir.hpp"
+#include "ir/quadruple.hpp"
+#include "ir/translator2.hpp"
+#include "lexer.hpp"
+#include "libcache.hpp"
 #include "optim/copy_prop_visitor.hpp"
 #include "optim/dead_code_eliminator.hpp"
+#include "parser.tab.hpp"
+#include "ssa/ssa_transformer.hpp"
+#include "typechecker.hpp"
 
 namespace ExitCode {
 constexpr int Success = 0;
@@ -71,17 +71,16 @@ void run_java_interpreter(std::string script_path, std::string ir_file) {
     free(arg_ir);
     _exit(EXIT_FAILURE);
   } else if (int status; waitpid(pid, &status, 0) == -1) {
-      perror("waitpid failed");
+    perror("waitpid failed");
   }
 }
-
 
 /**
  * Executes complete compilation steps.
  */
 void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
-         std::ostream &parse_out, std::ostream &type_out, std::ostream &ir_out, std::ostream &asm_out,
-         const bool is_eta, const bool disable_opt) {
+         std::ostream &parse_out, std::ostream &type_out, std::ostream &ir_out,
+         std::ostream &asm_out, const bool is_eta, const bool disable_opt) {
 
   eta::Lexer lexer0{file_id, input, lexer_out, true, is_eta, false};
   eta::BisonParser::semantic_type dummy;
@@ -112,7 +111,7 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
   try {
     int res = parser.parse();
 
-    if (res != 0){
+    if (res != 0) {
       std::cerr << "Parser returned nonzero" << std::endl;
       return;
     }
@@ -129,7 +128,8 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
 
     if (ast_root) {
       eta::ir::IRTranslator ir_translator(checker.context());
-      std::unique_ptr<eta::ir::CompUnit> hir = ir_translator.translate(*ast_root);
+      std::unique_ptr<eta::ir::CompUnit> hir
+          = ir_translator.translate(*ast_root);
 
       eta::ir::QuadrupleVisitor quad;
       quad.quadruple(*hir);
@@ -142,9 +142,9 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       | Temporary Code: demonstrates graph printing. |
       ------------------------------------------------
       */
-      // Note: we generally don't want main() to loop over the CompUnit's subtrees.
-      // This is just an example.
-      for(auto& [name, decl] : lir->functions()){
+      // Note: we generally don't want main() to loop over the CompUnit's
+      // subtrees. This is just an example.
+      for (auto &[name, decl] : lir->functions()) {
         std::ofstream start_out;
         std::ofstream dom_out;
         std::ofstream frontier_out;
@@ -154,12 +154,12 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
         std::ofstream unphi{"./ssa-test/" + name + "-unphi.dot"};
 
         auto body = std::move(decl->body_ptr());
-        auto seq = dynamic_cast<eta::ir::SSeq*>(body.get());
-        std::vector<std::unique_ptr<eta::ir::Stmt>> linear_stmts = std::move(seq->stmts());
+        auto seq = dynamic_cast<eta::ir::SSeq *>(body.get());
+        std::vector<std::unique_ptr<eta::ir::Stmt>> linear_stmts
+            = std::move(seq->stmts());
         std::list<std::unique_ptr<eta::ir::Stmt>> lst(
             std::make_move_iterator(linear_stmts.begin()),
-            std::make_move_iterator(linear_stmts.end())
-        );
+            std::make_move_iterator(linear_stmts.end()));
         auto blocks = eta::canon::build_blocks(std::move(lst));
 
         eta::graph::BlockFlowGraph graph(blocks);
@@ -174,7 +174,8 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
         graph.print(phi_out);
         ssa.un_phi(graph);
         graph.print(unphi);
-        decl->body_ptr() = std::make_unique<eta::ir::SSeq>(eta::canon::block_to_stmt(std::move(blocks)));
+        decl->body_ptr() = std::make_unique<eta::ir::SSeq>(
+            eta::canon::block_to_stmt(std::move(blocks)));
       }
 
       eta::canon::TraceScheduler scheduler;
@@ -212,10 +213,13 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
   }
 }
 
-std::ifstream open_ifstream(const std::filesystem::path& base, const std::filesystem::path& file){
+std::ifstream open_ifstream(const std::filesystem::path &base,
+                            const std::filesystem::path &file) {
   std::filesystem::path full = base / file;
-  if (!std::filesystem::exists(full) || !std::filesystem::is_regular_file(full)) {
-    throw std::runtime_error("Error: Source file does not exist: " + full.string());
+  if (!std::filesystem::exists(full)
+      || !std::filesystem::is_regular_file(full)) {
+    throw std::runtime_error("Error: Source file does not exist: "
+                             + full.string());
   }
 
   std::ifstream stream{full};
@@ -226,12 +230,14 @@ std::ifstream open_ifstream(const std::filesystem::path& base, const std::filesy
   return stream;
 }
 
-std::ofstream create_ofstream(const std::filesystem::path& base, const std::filesystem::path& file, const std::string ext){
+std::ofstream create_ofstream(const std::filesystem::path &base,
+                              const std::filesystem::path &file,
+                              const std::string ext) {
   std::filesystem::path full = base / file;
   full.replace_extension(ext);
 
   std::filesystem::create_directories(full.parent_path());
-  
+
   std::ofstream stream{full};
   if (!stream.is_open()) {
     throw std::runtime_error("Error: Could not open file: " + full.string());
@@ -239,7 +245,6 @@ std::ofstream create_ofstream(const std::filesystem::path& base, const std::file
 
   return stream;
 }
-
 
 /**
  * Initialize all the file streams and run appropriate functions.
@@ -258,7 +263,7 @@ int main(int argc, char **argv) {
       argv[i] = const_cast<char *>("--sourcepath");
     } else if (arg == "-libpath") {
       argv[i] = const_cast<char *>("--libpath");
-    } else if (arg == "-taget"){
+    } else if (arg == "-taget") {
       argv[i] = const_cast<char *>("--target");
     }
   }
@@ -277,7 +282,8 @@ int main(int argc, char **argv) {
 
   std::filesystem::path out_path{"."};
   app.add_option("-D", out_path,
-                 "Specify where to place generated diagnostic files. Default: current directory");
+                 "Specify where to place generated diagnostic files. Default: "
+                 "current directory");
 
   std::vector<std::filesystem::path> src_files;
   app.add_option("src_files", src_files, "Source files (.eta or .eti)")
@@ -317,12 +323,15 @@ int main(int argc, char **argv) {
       ->check(CLI::ExistingFile);
 
   std::filesystem::path asm_path{"."};
-  app.add_option("-d", asm_path, "Path to store assembly files. Default: path where compiler is run." );
+  app.add_option(
+      "-d", asm_path,
+      "Path to store assembly files. Default: path where compiler is run.");
 
-
-  std::string target_os = "linux"; //not used anywhere yet.
-  app.add_option("--target", target_os, "Specify the operating system for which to generate code (linux, windows, macos)")
-   ->check(CLI::IsMember({"linux", "windows", "macos"}));
+  std::string target_os = "linux"; // not used anywhere yet.
+  app.add_option("--target", target_os,
+                 "Specify the operating system for which to generate code "
+                 "(linux, windows, macos)")
+      ->check(CLI::IsMember({"linux", "windows", "macos"}));
 
   CLI11_PARSE(app, argc, argv);
 
@@ -338,7 +347,6 @@ int main(int argc, char **argv) {
     std::filesystem::path filename = src_file.filename();
     const bool is_eta = src_file.extension().string() == ".eta";
     uint16_t id = eta::location_t::register_file(filename.string());
-
 
     std::ofstream lexer_ofs, parser_ofs, type_ofs, ir_ofs, asm_ofs, devnull;
     std::filesystem::path irgen_file;
@@ -357,7 +365,7 @@ int main(int argc, char **argv) {
       irgen_file.replace_extension(".ir");
     }
 
-    if(is_eta){
+    if (is_eta) {
       asm_ofs = create_ofstream(asm_path, src_file, ".s");
     }
 
@@ -367,7 +375,8 @@ int main(int argc, char **argv) {
     std::ostream &ir_out = (irgen || irrun) ? ir_ofs : devnull;
     std::ostream &asm_out = (is_eta) ? asm_ofs : devnull;
 
-    run(id, ifs, lex_out, parse_out, type_out, ir_out, asm_out, is_eta, disable_opt);
+    run(id, ifs, lex_out, parse_out, type_out, ir_out, asm_out, is_eta,
+        disable_opt);
 
     if (irrun) {
       ir_out.flush();

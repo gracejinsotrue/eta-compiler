@@ -32,12 +32,12 @@ public:
   void visit(ECall &node) override;
 
   // statement nodes
-  void visit(ExpStmt &node) override {node.expr().accept(*this);}
-  void visit(Move &node) override;   // fold child on dest and source
-  void visit(CJump &node) override;  // fold_ child on test
-  void visit(Jump &node) override;   // no op. target is always just a name
-  void visit(Label &node) override;  // no op
-  void visit(Return &node) override; // no op
+  void visit(ExpStmt &node) override { node.expr().accept(*this); }
+  void visit(Move &node) override;    // fold child on dest and source
+  void visit(CJump &node) override;   // fold_ child on test
+  void visit(Jump &node) override;    // no op. target is always just a name
+  void visit(Label &node) override;   // no op
+  void visit(Return &node) override;  // no op
   void visit(Return2 &node) override; // no op
   void visit(SSeq &node) override;
   void visit(SCall &node) override;

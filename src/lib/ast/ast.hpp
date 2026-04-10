@@ -159,8 +159,9 @@ static inline  std::string unop_tostring(UnOp op) {
 };
 // clang-format on
 
-// Example: -x, !flag, length(arr) 
-// Note: length(arr) is represented as a UnaryExpr with op_ = LENGTH and operand_ = arr
+// Example: -x, !flag, length(arr)
+// Note: length(arr) is represented as a UnaryExpr with op_ = LENGTH and
+// operand_ = arr
 class UnaryExpr : public Expr {
 private:
   UnOp op_;
@@ -237,7 +238,7 @@ class BoolAnnotation : public Annotation {
 
 // Example: int[], bool[], int[5], int[][] (nested arrays)
 /*
-int[5][8] = 
+int[5][8] =
 ArrayAnnotation(
   ArrayAnnotation(
       inner = IntAnnot,
@@ -447,9 +448,9 @@ public:
   Id &id() { return *id_; }
   WITH_ACCEPT()
 };
-// Note: Decl is used for both function parameters and local variable declarations
-// Example: x: int, arr: int[], y: bool, z: int[5] 
-// (function parameters and local variable declarations)
+// Note: Decl is used for both function parameters and local variable
+// declarations Example: x: int, arr: int[], y: bool, z: int[5] (function
+// parameters and local variable declarations)
 class Decl : public Stmt {
 private:
   std::unique_ptr<Id> id_;
