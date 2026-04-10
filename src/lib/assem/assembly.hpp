@@ -134,10 +134,10 @@ struct AsmLabel {
 using Instruction = std::variant<AsmInstr, AsmLabel>;
 class AsmFunction {
 public:
-  std::string name_;
+  Frame frame;
   std::vector<Instruction> instrs;
   size_t num_temps = 0; // filled in by register allocator
-  std::string name() const { return name_; }
+  std::string name() const { return frame.name; }
 };
 
 // Abstract assembly for a full compilation unit

@@ -38,7 +38,7 @@ public:
       auto* seq = dynamic_cast<eta::ir::SSeq *>(&body);
       std::vector<std::unique_ptr<eta::ir::Stmt>>& linear_stmts = seq->stmts();
       auto ilist = munch(linear_stmts);
-      codegen::AsmFunction func = {.name_ = name, .instrs=std::move(ilist)};
+      codegen::AsmFunction func = {.frame = {name}, .instrs=std::move(ilist)};
       root->functions.push_back(std::move(func));
     }
 
