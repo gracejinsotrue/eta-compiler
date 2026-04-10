@@ -29,6 +29,7 @@
 #include "parser.tab.hpp"
 #include "ssa/ssa_transformer.hpp"
 #include "typechecker.hpp"
+#include "assem/tiler.hpp"
 
 namespace ExitCode {
 constexpr int Success = 0;
@@ -187,6 +188,10 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       }
 
       ir_out << lir->to_string() << std::endl;
+
+      eta::codegen::Tiler tiler;
+      
+      auto asm_unit = tiler.tile(*lir);
     }
 
   } catch (const FileNotFoundError &e) {

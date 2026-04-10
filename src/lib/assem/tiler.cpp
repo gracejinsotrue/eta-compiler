@@ -194,7 +194,6 @@ std::string Tiler::munchExpr(ir::Expr *e) {
     return dest;
   }
 
-
   // e1 * e2
   if (match(e, binop(OpType::MUL, expr(e1), expr(e2)))) {
     auto t1 = munchExpr(e1);
@@ -204,8 +203,6 @@ std::string Tiler::munchExpr(ir::Expr *e) {
     emit(AsmInstr(OpCode::IMUL, {reg(dest)}, {reg(t2)}));
     return dest;
   }
-
-
 
   // ----------------------
   // | Logical Operations |
@@ -398,7 +395,18 @@ void Tiler::munchStmt(Stmt *s) {
     return;
   }
 
-  throw std::runtime_error("Munch failed: Unrecognized Statement!");
+  //TODO: this is temporary.
+  if(auto *ret = as<ir::Return2>(s)){
+    if(!ret->exprs().empty()){
+      auto e1 = munchExpr(ret->exprs()[0].get());
+      emit(AsmInstr{OpCode::MOV, {reg("rax")}, {reg(e1)}});
+    }
+    emit(AsmInstr{OpCode::LEAVE, {}, {}});
+    emit(AsmInstr{OpCode::RET, {}, {}});
+    return;
+  }
+
+  throw std::runtime_error("Munch failed: Unrecognized Statement!" + s->to_string());
 }
 
 } // namespace eta::codegen
