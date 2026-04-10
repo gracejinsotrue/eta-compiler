@@ -26,6 +26,8 @@ enum class OpCode;
 namespace eta::codegen {
 struct Frame : public TempMap {
 
+  Frame(std::string n) : name(n) {}
+
   std::string name;   // function name
   int frame_size = 0; // total bytes allocated, finalized after coloring
 

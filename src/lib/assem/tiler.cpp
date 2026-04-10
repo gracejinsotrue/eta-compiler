@@ -4,6 +4,7 @@
 namespace eta::codegen {
 using namespace eta::ir;
 
+/* Note: you need to order pattern matches from complex to simple. */
 std::string Tiler::munchExpr(ir::Expr *e) {
   Expr *e1 = nullptr;
   Expr *e2 = nullptr;
@@ -11,6 +12,10 @@ std::string Tiler::munchExpr(ir::Expr *e) {
   Const *c2 = nullptr;
   Temp *t = nullptr;
 
+  // -------------------
+  // | Mem expressions |
+  // -------------------
+  // note: scale can only be 1,2,4,8.
   //[e1 + (e2 * i) + j]
   if (match(e, mem(binop(OpType::ADD,
                          binop(OpType::ADD, expr(e1),
@@ -42,37 +47,16 @@ std::string Tiler::munchExpr(ir::Expr *e) {
     }
   }
 
-  // [e + i]
-  if (match(e, mem(binop(OpType::ADD, expr(e1), const_(c1))))
-      || match(e, mem(binop(OpType::ADD, const_(c1), expr(e1))))) {
-    auto base_reg = munchExpr(e1);
-    auto dest_reg = VarGen::make_temp();
-    emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {mem(base_reg, c1->value())}));
-    return dest_reg;
-  }
-
-  // [i + e]
-  if (match(e, mem(binop(OpType::ADD, const_(c1), expr(e1))))) {
-    auto base_reg = munchExpr(e1);
-    auto dest_reg = VarGen::make_temp();
-    emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {mem(base_reg, c1->value())}));
-    return dest_reg;
-  }
-
-  // [i]
-  if (match(e, mem(const_(c1)))) {
-    int64_t absolute_address = c1->value();
-    auto dest_reg = VarGen::make_temp();
-    emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {mem("", absolute_address)}));
-    return dest_reg;
-  }
-
-  // [e]
-  if (match(e, mem(expr(e1)))) {
-    auto base_reg = munchExpr(e1);
-    auto dest_reg = VarGen::make_temp();
-    emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {mem(base_reg)}));
-    return dest_reg;
+  // [e1 * c1 + c2]
+  if (match(e, mem(binop(OpType::ADD, binop(OpType::MUL, expr(e1), const_(c1)),
+                         const_(c2))))) {
+    int64_t s = c1->value();
+    if (s == 2 || s == 4 || s == 8) { // NOT 1 — no base+scale=1 without base
+      auto r = munchExpr(e1);
+      auto dest = VarGen::make_temp();
+      emit(AsmInstr(OpCode::MOV, {reg(dest)}, {mem("", r, s, c2->value())}));
+      return dest;
+    }
   }
 
   // [e1 + e2*c]
@@ -92,32 +76,44 @@ std::string Tiler::munchExpr(ir::Expr *e) {
     }
   }
 
-  // e + c
-  if (match(e, binop(OpType::ADD, expr(e1), const_(c1)))
-      || match(e, binop(OpType::ADD, const_(c1), expr(e1)))) {
+  // [e + i]
+  if (match(e, mem(binop(OpType::ADD, expr(e1), const_(c1))))
+      || match(e, mem(binop(OpType::ADD, const_(c1), expr(e1))))) {
     auto base_reg = munchExpr(e1);
     auto dest_reg = VarGen::make_temp();
-    emit(AsmInstr(OpCode::LEA, {reg(dest_reg)}, {mem(base_reg, c1->value())}));
+    emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {mem(base_reg, c1->value())}));
     return dest_reg;
   }
 
-  // c
-  if (match(e, const_(c1))) {
+  // [i + e] -- redundant
+  // if (match(e, mem(binop(OpType::ADD, const_(c1), expr(e1))))) {
+  //   auto base_reg = munchExpr(e1);
+  //   auto dest_reg = VarGen::make_temp();
+  //   emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {mem(base_reg,
+  //   c1->value())})); return dest_reg;
+  // }
+
+  // [i]
+  if (match(e, mem(const_(c1)))) {
+    int64_t absolute_address = c1->value();
     auto dest_reg = VarGen::make_temp();
-    emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {imm(c1->value())}));
+    emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {mem("", absolute_address)}));
     return dest_reg;
   }
 
-  // e1 + e2
-  if (match(e, binop(OpType::ADD, expr(e1), expr(e2)))) {
-    auto b1 = munchExpr(e1);
-    auto b2 = munchExpr(e2);
+  // [e]
+  if (match(e, mem(expr(e1)))) {
+    auto base_reg = munchExpr(e1);
     auto dest_reg = VarGen::make_temp();
-    emit(AsmInstr(OpCode::LEA, {reg(dest_reg)}, {mem(b1, b2, 1, 0)}));
+    emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {mem(base_reg)}));
     return dest_reg;
   }
 
-  // c1 + e1 + c2 * e2 = lea t [t1 + t2 * c2 + c1]
+  // -------------
+  // | Additions |
+  // -------------
+
+  //  e1 + c1 * e2 + c2 = lea t [t1 + t2 * c1 + c2]
   if (match(e, (binop(OpType::ADD,
                       binop(OpType::ADD, expr(e1),
                             binop(OpType::MUL, expr(e2), const_(c1))),
@@ -145,8 +141,299 @@ std::string Tiler::munchExpr(ir::Expr *e) {
     }
   }
 
+  // e + c
+  if (match(e, binop(OpType::ADD, expr(e1), const_(c1)))) {
+    auto base_reg = munchExpr(e1);
+    auto dest_reg = VarGen::make_temp();
+    emit(AsmInstr(OpCode::LEA, {reg(dest_reg)}, {mem(base_reg, c1->value())}));
+    return dest_reg;
+  }
+
+  // e1 + e2 -- most general case.
+  if (match(e, binop(OpType::ADD, expr(e1), expr(e2)))) {
+    auto b1 = munchExpr(e1);
+    auto b2 = munchExpr(e2);
+    auto dest_reg = VarGen::make_temp();
+    emit(AsmInstr(OpCode::LEA, {reg(dest_reg)}, {mem(b1, b2, 1, 0)}));
+    return dest_reg;
+  }
+
+  // ---------------
+  // | Subtraction |
+  // ---------------
+
+  // e1 - c;
+  if (match(e, binop(OpType::SUB, expr(e1), const_(c1)))) {
+    auto t1 = munchExpr(e1);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::SUB, {reg(dest)}, {imm(c1->value())}));
+    return dest;
+  }
+
+  // e1 - e2
+  if (match(e, binop(OpType::SUB, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::SUB, {reg(dest)}, {reg(t2)}));
+    return dest;
+  }
+
+  // ------------------
+  // | Multiplication |
+  // ------------------
+
+  // e1 * c
+  if (match(e, binop(OpType::MUL, expr(e1), const_(c1)))) {
+    auto t1 = munchExpr(e1);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::IMUL, {reg(dest)}, {reg(t1), imm(c1->value())}));
+    return dest;
+  }
+
+  // e1 * e2
+  if (match(e, binop(OpType::MUL, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::IMUL, {reg(dest)}, {reg(t2)}));
+    return dest;
+  }
+
+  // ----------------------
+  // | Logical Operations |
+  // ----------------------
+
+  // e1 & e2
+  if (match(e, binop(OpType::AND, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::AND, {reg(dest)}, {reg(t2)}));
+    return dest;
+  }
+
+  // e1 | e2
+  if (match(e, binop(OpType::OR, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::OR, {reg(dest)}, {reg(t2)}));
+    return dest;
+  }
+
+  // e1 ^ e2
+  if (match(e, binop(OpType::XOR, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::XOR, {reg(dest)}, {reg(t2)}));
+    return dest;
+  }
+
+  // e1 *>> e2
+  if (match(e, binop(OpType::HMUL, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    emit(AsmInstr(OpCode::MOV, {reg("rax")}, {reg(t1)}));
+    emit(AsmInstr(OpCode::IMUL, {}, {reg(t2)})); // rdx:rax = rax * t2
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg("rdx")}));
+    return dest;
+  }
+  // shifts
+  // shifts require low byte of rcx.
+  // the allocator needs to know that rcx gets clobbored
+
+  // e1 << e2
+  if (match(e, binop(OpType::LSHIFT, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::MOV, {reg("rcx")}, {reg(t2)}));
+    emit(AsmInstr(OpCode::SHL, {reg(dest)}, {reg("rcx")}));
+    return dest;
+  }
+
+  // e1 >> e2 logical
+  if (match(e, binop(OpType::RSHIFT, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::MOV, {reg("rcx")}, {reg(t2)}));
+    emit(AsmInstr(OpCode::SHR, {reg(dest)}, {reg("rcx")}));
+    return dest;
+  }
+
+  // e1 >> e2 arithmetic
+  if (match(e, binop(OpType::ARSHIFT, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::MOV, {reg("rcx")}, {reg(t2)}));
+    emit(AsmInstr(OpCode::SAR, {reg(dest)}, {reg("rcx")}));
+    return dest;
+  }
+
+  // DIV
+  // e1 / e2
+  if (match(e, binop(OpType::DIV, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    emit(AsmInstr(OpCode::MOV, {reg("rax")}, {reg(t1)}));
+    emit(AsmInstr(OpCode::CQO, {}));
+    emit(AsmInstr(OpCode::IDIV, {}, {reg(t2)}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
+  // MOD
+  // e1%e2
+
+  if (match(e, binop(OpType::MOD, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    emit(AsmInstr(OpCode::MOV, {reg("rax")}, {reg(t1)}));
+    emit(AsmInstr(OpCode::CQO, {}));
+    emit(AsmInstr(OpCode::IDIV, {}, {reg(t2)}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg("rdx")}));
+    return dest;
+  }
+
+  // ----------------------
+  // | Comparisons
+  // ----------------------
+
+  // EQ
+  // temp := SRC1 − SignExtend(SRC2);
+  // e1 == c
+
+  // cmp accepts immediate on the right side so skip loading constant into
+  // register
+
+  if (match(e, binop(OpType::EQ, expr(e1), const_(c1)))) {
+    auto t1 = munchExpr(e1);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {imm(c1->value())}));
+    emit(AsmInstr(OpCode::SETE, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
+  // e1==e2
+  if (match(e, binop(OpType::EQ, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {reg(t2)}));
+    emit(AsmInstr(OpCode::SETE, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
+  // NEQ
+  // same as eq but opposite bit of the same flag
+
+  // e1 != c
+  if (match(e, binop(OpType::NEQ, expr(e1), const_(c1)))) {
+    auto t1 = munchExpr(e1);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {imm(c1->value())}));
+    emit(AsmInstr(OpCode::SETNE, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
+  // e1 != e2
+  if (match(e, binop(OpType::NEQ, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {reg(t2)}));
+    emit(AsmInstr(OpCode::SETNE, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
+  // LT
+  // e1 < c
+
+  if (match(e, binop(OpType::LT, expr(e1), const_(c1)))) {
+    auto t1 = munchExpr(e1);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {imm(c1->value())}));
+    emit(AsmInstr(OpCode::SETL, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
+  // Base cases (for completeness)
   if (match(e, temp(t))) {
     return t->name();
+  }
+
+  // c
+  if (match(e, const_(c1))) {
+    auto dest_reg = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {imm(c1->value())}));
+    return dest_reg;
+  }
+
+  // GT
+  //  e1> c
+
+  if (match(e, binop(OpType::GT, expr(e1), const_(c1)))) {
+    auto t1 = munchExpr(e1);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {imm(c1->value())}));
+    emit(AsmInstr(OpCode::SETG, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
+  // e1>e2
+
+  if (match(e, binop(OpType::GT, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {reg(t2)}));
+    emit(AsmInstr(OpCode::SETG, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
+  // LEQ
+  //  e1 <= c
+  if (match(e, binop(OpType::LEQ, expr(e1), const_(c1)))) {
+    auto t1 = munchExpr(e1);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {imm(c1->value())}));
+    emit(AsmInstr(OpCode::SETLE, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
+  // e1 <= e2
+  if (match(e, binop(OpType::LEQ, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {reg(t2)}));
+    emit(AsmInstr(OpCode::SETLE, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
   }
 
   throw std::runtime_error("No tile matched!");
@@ -219,7 +506,19 @@ void Tiler::munchStmt(Stmt *s) {
     return;
   }
 
-  throw std::runtime_error("Munch failed: Unrecognized Statement!");
+  // TODO: this is temporary.
+  if (auto *ret = as<ir::Return2>(s)) {
+    if (!ret->exprs().empty()) {
+      auto e1 = munchExpr(ret->exprs()[0].get());
+      emit(AsmInstr{OpCode::MOV, {reg("rax")}, {reg(e1)}});
+    }
+    emit(AsmInstr{OpCode::LEAVE, {}, {}});
+    emit(AsmInstr{OpCode::RET, {}, {}});
+    return;
+  }
+
+  throw std::runtime_error("Munch failed: Unrecognized Statement!"
+                           + s->to_string());
 }
 
 } // namespace eta::codegen

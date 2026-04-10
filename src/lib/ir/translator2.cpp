@@ -10,7 +10,7 @@ const std::string _MALLOC = "_eta_alloc";
 namespace eta::ir {
 using enum OpType;
 
-IRTranslator::IRTranslator(Context *context) : ctx_(context) {};
+IRTranslator::IRTranslator(Context *context) : ctx_(context){};
 
 std::unique_ptr<eta::ir::CompUnit>
 IRTranslator::translate(eta::ast::Program &node) {
@@ -402,26 +402,35 @@ void IRTranslator::visit(ast::Decl &node) {
     // JUMP(NAME(guard))
 
     if (arr_ann->has_size()) {
-      std::string tn = VarGen::make_temp();
-      std::string tm = VarGen::make_temp();
+      std::vector<std::unique_ptr<Stmt>> stmts;
+      std::vector<std::string> dim_temps;
 
-      auto size_expr = trans_expr(arr_ann->size());
+      // 1. Evaluate all dimensions left-to-right BEFORE any loops
+      ast::ArrayAnnotation* curr_ann = arr_ann;
+      while (curr_ann && curr_ann->has_size()) {
+        std::string tn = VarGen::make_temp();
+        dim_temps.push_back(tn);
+        
+        auto size_expr = trans_expr(curr_ann->size());
+        stmts.push_back(mov(temp(tn), std::move(size_expr)));
+
+        curr_ann = dynamic_cast<ast::ArrayAnnotation*>(&curr_ann->inner_annotation());
+      }
+
+
+      std::string tn = dim_temps[0];
+      std::string tm = VarGen::make_temp();
 
       std::vector<std::unique_ptr<Expr>> malloc_args;
       malloc_args.push_back(add(mul(temp(tn), const_(_BYTE_)), const_(_BYTE_)));
 
-      std::vector<std::unique_ptr<Stmt>> stmts;
-      stmts.push_back(mov(temp(tn), std::move(size_expr)));
       stmts.push_back(
           mov(temp(tm), ecall(name(_MALLOC), std::move(malloc_args), 1)));
       stmts.push_back(mov(mem(temp(tm)), temp(tn)));
       stmts.push_back(mov(temp(xname), add(temp(tm), const_(_BYTE_))));
 
-      if (auto *inner = dynamic_cast<ast::ArrayAnnotation *>(
-              &arr_ann->inner_annotation())) {
-        if (inner->has_size()) {
-          stmts.push_back(array_alloc(tn, xname, *inner));
-        }
+      if (dim_temps.size() > 1) {
+        stmts.push_back(array_alloc(tn, xname, dim_temps, 1));
       }
 
       result_ = seq(std::move(stmts));
@@ -434,9 +443,10 @@ void IRTranslator::visit(ast::Decl &node) {
 
 std::unique_ptr<Stmt> IRTranslator::array_alloc(std::string outer_length,
                                                 std::string outer_ptr,
-                                                ast::ArrayAnnotation &ann) {
+                                                const std::vector<std::string>& dim_temps,
+                                                size_t dim_idx) {
   std::string counter = VarGen::make_temp();
-  std::string inner_length = VarGen::make_temp();
+  std::string inner_length = dim_temps[dim_idx];
   std::string inner_ptr = VarGen::make_temp();
   std::string inner_base = VarGen::make_temp();
 
@@ -455,9 +465,9 @@ std::unique_ptr<Stmt> IRTranslator::array_alloc(std::string outer_length,
 
   stmts.push_back(label(loop));
 
-  // --- size expression (per iteration) ---
-  auto size_expr = trans_expr(ann.size());
-  stmts.push_back(mov(temp(inner_length), std::move(size_expr)));
+  // --- size expression (per iteration): outdated to avoid repeated function call ---
+  // auto size_expr = trans_expr(ann.size());
+  // stmts.push_back(mov(temp(inner_length), std::move(size_expr)));
 
   // --- malloc ---
   std::vector<std::unique_ptr<Expr>> malloc_args;
@@ -480,11 +490,8 @@ std::unique_ptr<Stmt> IRTranslator::array_alloc(std::string outer_length,
           temp(inner_base)));
 
   // --- recursive allocation ---
-  if (auto *inner_ann
-      = dynamic_cast<ast::ArrayAnnotation *>(&ann.inner_annotation())) {
-    if (inner_ann->has_size()) {
-      stmts.push_back(array_alloc(inner_length, inner_base, *inner_ann));
-    }
+  if (dim_idx + 1 < dim_temps.size()) {
+      stmts.push_back(array_alloc(inner_length, inner_base, dim_temps, dim_idx + 1));
   }
 
   // counter++

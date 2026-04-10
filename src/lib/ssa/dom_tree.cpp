@@ -169,8 +169,8 @@ void DominatorTree::print_frontiers(std::ofstream &out) {
             [](Node *a, Node *b) { return a->key() < b->key(); });
 
   // Table Header
-  out << std::left << std::setw(20) << "Node"
-      << "| Dominance Frontier (DF)" << std::endl;
+  out << std::left << std::setw(20) << "Node" << "| Dominance Frontier (DF)"
+      << std::endl;
   out << std::string(20, '-') << "|" << std::string(30, '-') << std::endl;
 
   for (const auto &node : sorted) {

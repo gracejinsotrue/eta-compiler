@@ -14,16 +14,16 @@ lex.yy.cc
 **/ethScript.results
 
 # eta ignores
-*.eta*
-*.eti*
-*.lexed*
-*.parsed*
-*.typed*
-*.ir*
-*.s*
-*.dot*
-*.png*
-*.frontier*
+*.eta
+*.eti
+*.lexed
+*.parsed
+*.typed
+*.ir
+*.s
+*.dot
+*.png
+*.frontier
 
 
 etac

@@ -30,6 +30,44 @@ namespace eta::ir {
 #define WITH_ACCEPT_IR()                                                       \
   void accept(Visitor &visitor) override { visitor.visit(*this); }
 
+template <typename T>
+concept JoinableElement = std::constructible_from<std::string, T>
+                          || std::integral<T> || requires(T t) {
+                               { *t } -> std::convertible_to<std::string>;
+                             } || requires(T t) {
+                               {
+                                 t->to_string(0)
+                               } -> std::convertible_to<std::string>;
+                             };
+template <typename R>
+concept Joinable
+    = std::ranges::random_access_range<R> && std::ranges::sized_range<R>
+      && JoinableElement<std::ranges::range_value_t<R>>;
+
+/** Join a vector-like object whose elements can be directly
+ * converted to a string, or can be converted to a string
+ * when dereferenced. */
+template <Joinable R>
+std::string join(R &&iterable, std::string delim = ",", size_t depth = 0) {
+  std::ostringstream os;
+  for (size_t i = 0; i < iterable.size(); i++) {
+    if (i > 0)
+      os << delim;
+    if constexpr (std::constructible_from<std::string, decltype(iterable[i])>) {
+      os << std::string(iterable[i]);
+    } else if constexpr (std::integral<
+                             std::remove_cvref_t<decltype(iterable[i])>>) {
+      os << std::to_string(iterable[i]);
+    } else if constexpr (requires { iterable[i]->to_string(0); }) {
+      os << iterable[i]->to_string(depth);
+    } else if constexpr (requires { *iterable[i]; }) {
+      if (iterable[i])
+        os << std::string(*iterable[i]);
+    }
+  }
+  return os.str();
+};
+
 class Node {
 public:
   virtual ~Node() = default;

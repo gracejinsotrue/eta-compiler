@@ -58,7 +58,7 @@ std::unique_ptr<IType> Bool::clone() const { return Bool::make(); }
 
 // Array
 Array::Array(std::unique_ptr<IType> element_type)
-    : element_type_(std::move(element_type)) {};
+    : element_type_(std::move(element_type)){};
 std::string Array::to_string() const {
   return std::format("{}[]", element_type_->to_string());
 }
@@ -98,7 +98,7 @@ std::unique_ptr<IType> Any::unify(const IType &other) const {
 
 // Tuple
 Tuple::Tuple(std::vector<std::unique_ptr<IType>> element_types)
-    : element_types_(std::move(element_types)) {};
+    : element_types_(std::move(element_types)){};
 std::string Tuple::to_string() const {
   return std::format("({})", ::join(element_types()));
 }

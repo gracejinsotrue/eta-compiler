@@ -11,6 +11,8 @@
 #include <unistd.h>
 #include <vector>
 
+#include "assem/emitter.hpp"
+#include "assem/tiler.hpp"
 #include "ast/ast.hpp"
 #include "ast/printer.hpp"
 #include "canon/basicblock.hpp"
@@ -131,8 +133,8 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       std::unique_ptr<eta::ir::CompUnit> hir
           = ir_translator.translate(*ast_root);
 
-      eta::ir::QuadrupleVisitor quad;
-      quad.quadruple(*hir);
+      // eta::ir::QuadrupleVisitor quad;
+      // quad.quadruple(*hir);
 
       eta::canon::Linearizer canon;
       auto lir = canon.linearize(*hir);
@@ -144,39 +146,39 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       */
       // Note: we generally don't want main() to loop over the CompUnit's
       // subtrees. This is just an example.
-      for (auto &[name, decl] : lir->functions()) {
-        std::ofstream start_out;
-        std::ofstream dom_out;
-        std::ofstream frontier_out;
-        std::ofstream phi_out{"./ssa-test/" + name + "phi.dot"};
-        std::ofstream unphi_out;
-        std::ofstream dead_out;
-        std::ofstream unphi{"./ssa-test/" + name + "-unphi.dot"};
+      // for (auto &[name, decl] : lir->functions()) {
+      //   std::ofstream start_out;
+      //   std::ofstream dom_out;
+      //   std::ofstream frontier_out;
+      //   std::ofstream phi_out{"./ssa-test/" + name + "phi.dot"};
+      //   std::ofstream unphi_out;
+      //   std::ofstream dead_out;
+      //   std::ofstream unphi{"./ssa-test/" + name + "-unphi.dot"};
 
-        auto body = std::move(decl->body_ptr());
-        auto seq = dynamic_cast<eta::ir::SSeq *>(body.get());
-        std::vector<std::unique_ptr<eta::ir::Stmt>> linear_stmts
-            = std::move(seq->stmts());
-        std::list<std::unique_ptr<eta::ir::Stmt>> lst(
-            std::make_move_iterator(linear_stmts.begin()),
-            std::make_move_iterator(linear_stmts.end()));
-        auto blocks = eta::canon::build_blocks(std::move(lst));
+      //   auto body = std::move(decl->body_ptr());
+      //   auto seq = dynamic_cast<eta::ir::SSeq *>(body.get());
+      //   std::vector<std::unique_ptr<eta::ir::Stmt>> linear_stmts
+      //       = std::move(seq->stmts());
+      //   std::list<std::unique_ptr<eta::ir::Stmt>> lst(
+      //       std::make_move_iterator(linear_stmts.begin()),
+      //       std::make_move_iterator(linear_stmts.end()));
+      //   auto blocks = eta::canon::build_blocks(std::move(lst));
 
-        eta::graph::BlockFlowGraph graph(blocks);
-        eta::ssa::SSATransformer ssa;
-        ssa.transform(graph, blocks);
-        eta::optim::DeadCodeEliminator dce(graph, blocks);
-        dce.eliminate_dead_code();
+      //   eta::graph::BlockFlowGraph graph(blocks);
+      //   eta::ssa::SSATransformer ssa;
+      //   ssa.transform(graph, blocks);
+      //   eta::optim::DeadCodeEliminator dce(graph, blocks);
+      //   dce.eliminate_dead_code();
 
-        eta::optim::Propagator pp(graph, blocks);
-        pp.copy_const_propagation();
+      //   eta::optim::Propagator pp(graph, blocks);
+      //   pp.copy_const_propagation();
 
-        graph.print(phi_out);
-        ssa.un_phi(graph);
-        graph.print(unphi);
-        decl->body_ptr() = std::make_unique<eta::ir::SSeq>(
-            eta::canon::block_to_stmt(std::move(blocks)));
-      }
+      //   graph.print(phi_out);
+      //   ssa.un_phi(graph);
+      //   graph.print(unphi);
+      //   decl->body_ptr() = std::make_unique<eta::ir::SSeq>(
+      //   eta::canon::block_to_stmt(std::move(blocks)));
+      // }
 
       eta::canon::TraceScheduler scheduler;
       scheduler.trace_schedule(*lir);
@@ -187,6 +189,13 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
       }
 
       ir_out << lir->to_string() << std::endl;
+
+      eta::codegen::Tiler tiler;
+      auto asm_unit = tiler.tile(*lir);
+      
+      eta::codegen::Emitter emitter(file_id, std::move(asm_unit));
+      // emitter.write(std::cout);
+      emitter.write(asm_out);
     }
 
   } catch (const FileNotFoundError &e) {
@@ -251,7 +260,6 @@ std::ofstream create_ofstream(const std::filesystem::path &base,
  * Note that main owns all the streams!!
  */
 int main(int argc, char **argv) {
-
   // run_java_interpreter(ETA_JAVA_INTERPRETER, "./temp/out/gcd.ir");
   // return 0;
 
