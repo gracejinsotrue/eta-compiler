@@ -33,12 +33,13 @@ public:
       root->data.push_back({val.name(), val.data()});
     };
 
-    for(auto& [name, decl] : comp.functions()){
+    for(auto& [og_name, decl] : comp.functions()){
       auto& body = decl->body();
       auto* seq = dynamic_cast<eta::ir::SSeq *>(&body);
       std::vector<std::unique_ptr<eta::ir::Stmt>>& linear_stmts = seq->stmts();
       auto ilist = munch(linear_stmts);
-      codegen::AsmFunction func = {.frame = {name}, .instrs=std::move(ilist)};
+      codegen::AsmFunction func = {.frame = {decl->name()}, .instrs=std::move(ilist)};
+      std::cout << decl->name() << std::endl;
       root->functions.push_back(std::move(func));
     }
 

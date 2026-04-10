@@ -192,6 +192,7 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
 
       eta::codegen::Tiler tiler;
       auto asm_unit = tiler.tile(*lir);
+      
       eta::codegen::Emitter emitter(file_id, std::move(asm_unit));
       // emitter.write(std::cout);
       emitter.write(asm_out);
