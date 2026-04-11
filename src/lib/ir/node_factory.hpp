@@ -23,7 +23,7 @@ inline std::unique_ptr<Expr> temp_(temp::Temp tmp) {
   return std::make_unique<eta::ir::Temp>(tmp);
 }
 
-inline std::unique_ptr<Expr> name(const std::string &n) {
+inline std::unique_ptr<Expr> name(temp::Label n) {
   return std::make_unique<eta::ir::Name>(n);
 }
 

@@ -9,7 +9,7 @@ std::optional<temp::Label> TraceScheduler::jump_target_label(Jump &jump) {
   // In our lowered IR, jump destinations should be symbolic labels (NAME).
   // We keep this helper defensive so unexpected destinations do not crash.
   if (auto *name = dynamic_cast<Name *>(&jump.label_dest())) {
-    return temp::Label::make(name->name());
+    return name->label();
   }
   return std::nullopt;
 }
@@ -118,7 +118,7 @@ void TraceScheduler::repair_jumps(BlockList &blocks) {
         // Case: CJUMP(cond, T, F), Label X  =>  CJUMP(cond, T, null), JUMP(F)
         terminator_ptr = CJump::make(std::move(cjump->test_ptr()), true_label,
                                      std::nullopt);
-        current_block->push_back(Jump::make(Name::make(false_label.value().name)));
+        current_block->push_back(Jump::make(Name::make(false_label.value())));
       }
       continue;
     }

@@ -221,14 +221,14 @@ public:
 // value.
 class Name : public Expr {
 private:
-  std::string name_;
+  temp::Label lbl_;
 
 public:
-  Name(std::string name) : name_(name) {};
-  std::string name() { return name_; }
+  Name(temp::Label l) : lbl_(l) {};
+  temp::Label label() { return lbl_; }
   std::string to_string(size_t depth = 0) override;
   bool is_name() const override { return true; }
-  static std::unique_ptr<Name> make(std::string name) {
+  static std::unique_ptr<Name> make(temp::Label name) {
     return std::make_unique<Name>(name);
   }
   WITH_ACCEPT_IR()

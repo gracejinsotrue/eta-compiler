@@ -28,7 +28,7 @@ void Linearizer::visit(Const &node) {
   result_ = make_expr(const_(node.value()));
 }
 
-void Linearizer::visit(Name &node) { result_ = make_expr(name(node.name())); }
+void Linearizer::visit(Name &node) { result_ = make_expr(name(node.label())); }
 
 void Linearizer::visit(Temp &node) {
   result_ = make_expr(temp_(node.value()));

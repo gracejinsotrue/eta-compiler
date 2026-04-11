@@ -22,11 +22,11 @@ std::string BinOp::to_string(size_t depth) {
 }
 
 std::string Temp::to_string(size_t depth) {
-  return ADD_DEPTH(std::format("(TEMP {})", name_));
+  return ADD_DEPTH(std::format("(TEMP {})", tmp.to_string()));
 }
 
 std::string Name::to_string(size_t depth) {
-  return ADD_DEPTH(std::format("(NAME {})", name_));
+  return ADD_DEPTH(std::format("(NAME {})", lbl_.name));
 }
 
 std::string Move::to_string(size_t depth) {
@@ -57,7 +57,7 @@ std::string SCall::to_string(size_t depth) {
 }
 
 std::string Label::to_string(size_t depth) {
-  return ADD_DEPTH(std::format("(LABEL {})", name_));
+  return ADD_DEPTH(std::format("(LABEL {})", lbl_.name));
 }
 
 std::string Jump::to_string(size_t depth) {
@@ -66,8 +66,8 @@ std::string Jump::to_string(size_t depth) {
 
 std::string CJump::to_string(size_t depth) {
   return ADD_DEPTH(
-      std::format("(CJUMP {} {}{})", test_->to_string(), label_t_,
-                  label_f_.transform([](std::string val) { return " " + val; })
+      std::format("(CJUMP {} {}{})", test_->to_string(), label_t_.name,
+                  label_f_.transform([](temp::Label val) { return " " + val.name; })
                       .value_or("")));
 }
 

@@ -4,8 +4,8 @@
 using namespace eta::ir::node_factory;
 
 constexpr uint64_t _BYTE_ = 8;
-const auto _ETA_OUT_OF_BOUNDS = "_eta_out_of_bounds";
-const auto _MALLOC = "_eta_alloc";
+const auto _ETA_OUT_OF_BOUNDS = eta::temp::Label::make("_eta_out_of_bounds");
+const auto _MALLOC = eta::temp::Label::make("_eta_alloc");
 
 namespace eta::ir {
 using enum OpType;
@@ -23,7 +23,7 @@ std::unique_ptr<Stmt> IRTranslator::C_trans(ast::Expr &e, temp::Label t,
   // base case
   if (auto *bool_node = dynamic_cast<ast::Bool *>(&e)) {
     auto target = bool_node->value() ? t : f;
-    return jump(name(target.name));
+    return jump(name(target));
   }
 
   // C[[!e, t, f]] = C[[e, f, t]]
@@ -105,7 +105,7 @@ void IRTranslator::visit(ast::Use &node) {
 void IRTranslator::visit(ast::GlobalDecl &node) {
   auto name = node.id().name();
   auto mangled = mangler_.mangle_glob_var(name);
-  globals_[name] = mangled;
+  globals_[name] = temp::Label::make(mangled);
   if (node.has_init_val()) {
     ast::Expr &init = node.init_val();
     uint64_t val = 0;
@@ -150,9 +150,10 @@ void IRTranslator::visit(ast::Str &node) {
     data.push_back(c);
   }
   auto data_name = std::format("string_const{}", string_const_idx++);
+  temp::Label data_label = temp::Label::make(data_name);
   root_->constants().emplace(data_name, Data(data_name, data));
 
-  result_ = add(name(data_name), const_(8));
+  result_ = add(name(data_label), const_(8));
 };
 
 /* TODO: no short-circuit yet for (AND and OR) */
@@ -198,7 +199,7 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
           mov(mem(add(add(temp_(new_base), const_(8)),
                       mul(temp_(cnt1), const_(8)))),
               mem(add(temp_(base1), mul(temp_(cnt1), const_(8))))),
-          mov(temp_(cnt1), add(temp_(cnt1), const_(1))), jump(name(guard1.name)),
+          mov(temp_(cnt1), add(temp_(cnt1), const_(1))), jump(name(guard1)),
           label(fall1));
 
       // copy 2nd array
@@ -212,7 +213,7 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
           mov(mem(add(add(temp_(new_base), const_(8)),
                       mul(add(temp_(len1), temp_(cnt2)), const_(8)))),
               mem(add(temp_(base2), mul(temp_(cnt2), const_(8))))),
-          mov(temp_(cnt2), add(temp_(cnt2), const_(1))), jump(name(guard2.name)),
+          mov(temp_(cnt2), add(temp_(cnt2), const_(1))), jump(name(guard2)),
           label(fall2));
 
       auto whole_stmt
@@ -286,7 +287,7 @@ void IRTranslator::visit(ast::FunctionCall &node) {
     throw std::runtime_error("Type of " + node.id().name()
                              + " is not Function");
 
-  result_ = ecall(name(manname), std::move(args), type_info->num_returns());
+  result_ = ecall(name(temp::Label::make(manname)), std::move(args), type_info->num_returns());
 }
 
 void IRTranslator::visit(ast::Assignment &node) {
@@ -497,7 +498,7 @@ std::unique_ptr<Stmt> IRTranslator::array_alloc(temp::Temp outer_length,
   // counter++
   stmts.push_back(mov(temp_(counter), add(temp_(counter), const_(1))));
 
-  stmts.push_back(jump(name(guard.name)));
+  stmts.push_back(jump(name(guard)));
   stmts.push_back(label(fall));
 
   return seq(std::move(stmts));
@@ -541,7 +542,7 @@ void IRTranslator::visit(ast::If &node) {
     auto else_stmt = trans_stmt(node.or_else());
 
     result_ = seq(std::move(cond_stmt), label(l_then), std::move(then_stmt),
-                  jump(name(l_end.name)), label(l_else), std::move(else_stmt),
+                  jump(name(l_end)), label(l_else), std::move(else_stmt),
                   label(l_end));
 
   } else {
@@ -559,7 +560,7 @@ void IRTranslator::visit(ast::While &node) {
   auto guard = C_trans(node.test(), l1, le);
 
   result_ = seq(label(lh), std::move(guard), label(l1), std::move(body),
-                jump(name(lh.name)), label(le));
+                jump(name(lh)), label(le));
 };
 
 void IRTranslator::visit(ast::SubscriptExpr &node) {

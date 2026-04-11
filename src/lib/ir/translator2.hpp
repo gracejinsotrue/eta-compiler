@@ -118,7 +118,7 @@ private:
   std::unique_ptr<Node> result_; // for simulating returns.
   std::unique_ptr<CompUnit> root_;
   std::unordered_map<std::string, temp::Temp> temp_map_;
-  std::unordered_map<std::string, std::string> globals_;
+  std::unordered_map<std::string, temp::Label> globals_;
   Context *ctx_;
   Mangler mangler_;
   uint64_t string_const_idx = 0;

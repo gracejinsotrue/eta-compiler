@@ -12,8 +12,8 @@ static bool is_atomic(Expr &e) {
 }
 
 std::unique_ptr<Expr> QuadrupleVisitor::do_eseq(std::unique_ptr<Expr> &e) {
-  std::string t = VarGen::make_temp();
-  return eseq(mov(temp(t), std::move(e)), temp(t));
+  temp::Temp t = temp::Temp::make();
+  return eseq(mov(temp_(t), std::move(e)), temp_(t));
 }
 
 void QuadrupleVisitor::quadruple(CompUnit &root) {
