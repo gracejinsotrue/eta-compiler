@@ -132,7 +132,7 @@ BlockList build_blocks(StmList stmts) {
 
       if (!current->empty()) {
         if (!current->has_terminator()) {
-          current->push_back(Jump::make(Name::make(label->name())));
+          current->push_back(Jump::make(Name::make(label->inner())));
         }
         close_current_block();
       }

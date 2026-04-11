@@ -18,8 +18,8 @@ namespace eta::graph {
  *
  */
 class FlowGraph : public Graph {
-  virtual std::unordered_set<std::string> &def(Node &n) = 0;
-  virtual std::unordered_set<std::string> &use(Node &n) = 0;
+  virtual std::unordered_set<temp::Temp> &def(Node &n) = 0;
+  virtual std::unordered_set<temp::Temp> &use(Node &n) = 0;
   virtual bool is_move(Node &n) = 0;
   void print(std::ostream &out);
 };

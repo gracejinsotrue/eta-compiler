@@ -225,6 +225,7 @@ private:
 
 public:
   Name(temp::Label l) : lbl_(l) {};
+  std::string name() { return lbl_.name; }
   temp::Label label() { return lbl_; }
   std::string to_string(size_t depth = 0) override;
   bool is_name() const override { return true; }

@@ -19,8 +19,8 @@ BlockFlowGraph::BlockFlowGraph(BlockList &blocks) {
     BasicBlock *raw_block_ptr = block_ptr.get();
     auto node_ptr = new_node(*block_ptr);
 
-    std::unordered_set<std::string> block_defs;
-    std::unordered_set<std::string> block_uses;
+    std::unordered_set<temp::Temp> block_defs;
+    std::unordered_set<temp::Temp> block_uses;
 
     // USE[block] = set of variables used before defined in this block.
     for (auto &stmt : raw_block_ptr->stmts()) {
@@ -56,7 +56,7 @@ BlockFlowGraph::BlockFlowGraph(BlockList &blocks) {
         if (auto jump = dynamic_cast<ir::Jump *>(term)) {
           auto dest_ptr = jump->label_dest_ptr().get();
           if (auto name_ptr = dynamic_cast<ir::Name *>(dest_ptr)) {
-            std::string target = name_ptr->name();
+            temp::Label target = name_ptr->label();
             add_edge(*block_to_node_[block_ptr], *label_to_node_.at(target));
           }
         } else if (auto cjump = dynamic_cast<ir::CJump *>(term)) {
@@ -85,8 +85,8 @@ void BlockFlowGraph::update_def_use() {
   uses_.clear();
 
   for (auto &[node_ptr, block_ptr] : node_to_block_) { // nodes
-    std::unordered_set<std::string> block_defs;
-    std::unordered_set<std::string> block_uses;
+    std::unordered_set<temp::Temp> block_defs;
+    std::unordered_set<temp::Temp> block_uses;
 
     // USE[block] = set of variables used before defined in this block.
     for (auto &stmt : block_ptr->stmts()) {
@@ -112,11 +112,11 @@ void BlockFlowGraph::update_def_use() {
   }
 }
 
-std::unordered_set<std::string> &BlockFlowGraph::def(Node &n) {
+std::unordered_set<temp::Temp> &BlockFlowGraph::def(Node &n) {
   return defs_[&n];
 }
 
-std::unordered_set<std::string> &BlockFlowGraph::use(Node &n) {
+std::unordered_set<temp::Temp> &BlockFlowGraph::use(Node &n) {
   return uses_[&n];
 }
 
@@ -124,12 +124,12 @@ void BlockFlowGraph::print(std::ostream &out) {
   out << "digraph G {\n";
   out << "    node [shape=box, fontname=\"Courier\", fontsize=10];\n\n";
 
-  auto join_set = [](const std::unordered_set<std::string> &s) {
+  auto join_set = [](const std::unordered_set<temp::Temp> &s) {
     if (s.empty())
       return std::string("{}");
     std::string res = "{ ";
     for (auto it = s.begin(); it != s.end(); ++it) {
-      res += *it + (std::next(it) == s.end() ? "" : ", ");
+      res += (*it).to_string() + (std::next(it) == s.end() ? "" : ", ");
     }
     return res + " }";
   };
