@@ -31,7 +31,7 @@ void Linearizer::visit(Const &node) {
 void Linearizer::visit(Name &node) { result_ = make_expr(name(node.name())); }
 
 void Linearizer::visit(Temp &node) {
-  result_ = make_expr(temp(node.name(), node.is_special()));
+  result_ = make_expr(temp_(node.value()));
 }
 
 void Linearizer::visit(Mem &node) {
@@ -69,9 +69,9 @@ void Linearizer::visit(ECall &node) {
     auto subexpr = lower_expr(e);
     stmts.insert(stmts.end(), std::make_move_iterator(subexpr.stmts.begin()),
                  std::make_move_iterator(subexpr.stmts.end()));
-    std::string tmp = VarGen::make_temp();
-    stmts.push_back(mov(temp(tmp), std::move(subexpr.expr)));
-    new_args.push_back(temp(tmp));
+    auto tmp = temp::Temp::make();
+    stmts.push_back(mov(temp_(tmp), std::move(subexpr.expr)));
+    new_args.push_back(temp_(tmp));
   };
 
   for (auto &arg : node.args()) {
@@ -81,7 +81,7 @@ void Linearizer::visit(ECall &node) {
   stmts.push_back(
       scall(node.nrets(), std::move(name_lowered.expr), std::move(new_args)));
 
-  result_ = Result{std::move(stmts), temp("_RV1", true)};
+  result_ = Result{std::move(stmts), temp_(temp::Temp::make_rv(1))};
 }
 
 void Linearizer::visit(Label &node) {
@@ -118,7 +118,7 @@ void Linearizer::visit(Move &node) {
     stmts.insert(stmts.end(), std::make_move_iterator(subsrc.stmts.begin()),
                  std::make_move_iterator(subsrc.stmts.end()));
 
-    stmts.push_back(mov(temp(temp_node->name()), std::move(subsrc.expr)));
+    stmts.push_back(mov(temp_(temp_node->value()), std::move(subsrc.expr)));
     result_ = Result{std::move(stmts), nullptr};
 
   } else if (auto *mem_node = dynamic_cast<Mem *>(subdest.expr.get())) {
@@ -128,13 +128,13 @@ void Linearizer::visit(Move &node) {
       result_ = Result{std::move(stmts), nullptr};
     } else {
       auto stmts = std::move(subdest.stmts);
-      std::string t = VarGen::make_temp();
-      stmts.push_back(mov(temp(t), std::move(mem_node->expr_ptr())));
+      auto t = temp::Temp::make();
+      stmts.push_back(mov(temp_(t), std::move(mem_node->expr_ptr())));
 
       stmts.insert(stmts.end(), std::make_move_iterator(subsrc.stmts.begin()),
                    std::make_move_iterator(subsrc.stmts.end()));
 
-      stmts.push_back(mov(mem(temp(t)), std::move(subsrc.expr)));
+      stmts.push_back(mov(mem(temp_(t)), std::move(subsrc.expr)));
       result_ = Result{std::move(stmts), nullptr};
     }
   } else {
@@ -150,7 +150,7 @@ void Linearizer::visit(Move &node) {
 //     std::vector<std::unique_ptr<Stmt>> stmts;
 
 //     // Case 1: TEMP destination
-//     if (auto* t = dst.expr->get_temp()) {
+//     if (auto* t = dst.expr->get_temp_()) {
 //         stmts = std::move(dst.stmts);
 
 //         stmts.insert(stmts.end(),
@@ -158,7 +158,7 @@ void Linearizer::visit(Move &node) {
 //             std::make_move_iterator(src.stmts.end())
 //         );
 
-//         stmts.push_back(mov(temp(t->name()), std::move(src.expr)));
+//         stmts.push_back(mov(temp_(t->name()), std::move(src.expr)));
 //         result_ = Result{std::move(stmts), nullptr};
 //         return;
 //     }
@@ -168,8 +168,8 @@ void Linearizer::visit(Move &node) {
 //         stmts = std::move(dst.stmts);
 
 //         // Step 1: evaluate address into temp
-//         std::string t_addr = VarGen::make_temp();
-//         stmts.push_back(mov(temp(t_addr), std::move(m->expr_ptr())));
+//         auto t_addr = temp::Temp::make();
+//         stmts.push_back(mov(temp_(t_addr), std::move(m->expr_ptr())));
 
 //         // Step 2: evaluate source
 //         stmts.insert(stmts.end(),
@@ -181,13 +181,13 @@ void Linearizer::visit(Move &node) {
 //         std::unique_ptr<Expr> final_src = std::move(src.expr);
 
 //         if (final_src->is_mem()) {
-//             std::string t_val = VarGen::make_temp();
-//             stmts.push_back(mov(temp(t_val), std::move(final_src)));
-//             final_src = temp(t_val);
+//             auto t_val = temp::Temp::make();
+//             stmts.push_back(mov(temp_(t_val), std::move(final_src)));
+//             final_src = temp_(t_val);
 //         }
 
 //         // Step 4: final move
-//         stmts.push_back(mov(mem(temp(t_addr)), std::move(final_src)));
+//         stmts.push_back(mov(mem(temp_(t_addr)), std::move(final_src)));
 
 //         result_ = Result{std::move(stmts), nullptr};
 //         return;
@@ -228,12 +228,12 @@ void Linearizer::visit(BinOp &node) {
     auto sub_left = lower_expr(node.left());
     auto sub_right = lower_expr(node.right());
     auto stmts = std::move(sub_left.stmts);
-    std::string t = VarGen::make_temp();
-    stmts.push_back(mov(temp(t), std::move(sub_left.expr)));
+    auto t = temp::Temp::make();
+    stmts.push_back(mov(temp_(t), std::move(sub_left.expr)));
     stmts.insert(stmts.end(), std::make_move_iterator(sub_right.stmts.begin()),
                  std::make_move_iterator(sub_right.stmts.end()));
     result_ = Result{std::move(stmts),
-                     binop(node.op_type(), temp(t), std::move(sub_right.expr))};
+                     binop(node.op_type(), temp_(t), std::move(sub_right.expr))};
     return;
   }
 };

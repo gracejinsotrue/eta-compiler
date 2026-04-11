@@ -4,8 +4,8 @@
 using namespace eta::ir::node_factory;
 
 constexpr uint64_t _BYTE_ = 8;
-const std::string _ETA_OUT_OF_BOUNDS = "_eta_out_of_bounds";
-const std::string _MALLOC = "_eta_alloc";
+const auto _ETA_OUT_OF_BOUNDS = "_eta_out_of_bounds";
+const auto _MALLOC = "_eta_alloc";
 
 namespace eta::ir {
 using enum OpType;
@@ -18,12 +18,12 @@ IRTranslator::translate(eta::ast::Program &node) {
   return std::move(root_);
 };
 
-std::unique_ptr<Stmt> IRTranslator::C_trans(ast::Expr &e, std::string t,
-                                            std::string f) {
+std::unique_ptr<Stmt> IRTranslator::C_trans(ast::Expr &e, temp::Label t,
+                                            temp::Label f) {
   // base case
   if (auto *bool_node = dynamic_cast<ast::Bool *>(&e)) {
-    std::string target = bool_node->value() ? t : f;
-    return jump(name(target));
+    auto target = bool_node->value() ? t : f;
+    return jump(name(target.name));
   }
 
   // C[[!e, t, f]] = C[[e, f, t]]
@@ -36,7 +36,7 @@ std::unique_ptr<Stmt> IRTranslator::C_trans(ast::Expr &e, std::string t,
   if (auto *b = dynamic_cast<ast::BinaryExpr *>(&e)) {
     // C[[e1 & e2, t, f]] = C[[e1, l, f]], l:, C[[e2, t, f]].
     if (b->op() == ast::BinOp::AND) {
-      auto l = VarGen::make_label();
+      auto l = temp::Label::make();
       std::vector<std::unique_ptr<Stmt>> stmts;
       stmts.push_back(C_trans(b->left(), l, f));
       stmts.push_back(label(l));
@@ -45,7 +45,7 @@ std::unique_ptr<Stmt> IRTranslator::C_trans(ast::Expr &e, std::string t,
     }
 
     if (b->op() == ast::BinOp::OR) {
-      auto l_next = VarGen::make_label();
+      auto l_next = temp::Label::make();
       std::vector<std::unique_ptr<Stmt>> stmts;
       stmts.push_back(C_trans(b->left(), t, l_next));
       stmts.push_back(label(l_next));
@@ -103,8 +103,8 @@ void IRTranslator::visit(ast::Use &node) {
 
 /** TODO: Make compatible with unary nodes /bool/num etc. in it. */
 void IRTranslator::visit(ast::GlobalDecl &node) {
-  std::string name = node.id().name();
-  std::string mangled = mangler_.mangle_glob_var(name);
+  auto name = node.id().name();
+  auto mangled = mangler_.mangle_glob_var(name);
   globals_[name] = mangled;
   if (node.has_init_val()) {
     ast::Expr &init = node.init_val();
@@ -149,7 +149,7 @@ void IRTranslator::visit(ast::Str &node) {
   for (const uint64_t c : node.value()) {
     data.push_back(c);
   }
-  std::string data_name = std::format("string_const{}", string_const_idx++);
+  auto data_name = std::format("string_const{}", string_const_idx++);
   root_->constants().emplace(data_name, Data(data_name, data));
 
   result_ = add(name(data_name), const_(8));
@@ -168,78 +168,78 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
       result_ = add(std::move(le), std::move(re));
       return;
     } else {
-      std::string base1 = VarGen::make_temp();
-      std::string base2 = VarGen::make_temp();
-      std::string new_base = VarGen::make_temp();
-      std::string len1 = VarGen::make_temp();
-      std::string len2 = VarGen::make_temp();
-      std::string new_len = VarGen::make_temp();
+      auto base1 = temp::Temp::make();
+      auto base2 = temp::Temp::make();
+      auto new_base = temp::Temp::make();
+      auto len1 = temp::Temp::make();
+      auto len2 = temp::Temp::make();
+      auto new_len = temp::Temp::make();
 
       std::vector<std::unique_ptr<Expr>> margs;
-      margs.push_back(add(mul(temp(new_len), const_(8)), const_(8)));
+      margs.push_back(add(mul(temp_(new_len), const_(8)), const_(8)));
 
       auto alloc = seq(
-          mov(temp(base1), std::move(le)), mov(temp(base2), std::move(re)),
-          mov(temp(len1), mem(sub(temp(base1), const_(8)))),
-          mov(temp(len2), mem(sub(temp(base2), const_(8)))),
-          mov(temp(new_len), add(temp(len1), temp(len2))),
-          mov(temp(new_base), ecall(name(_MALLOC), std::move(margs), 1)),
-          mov(mem(temp(new_base)), temp(new_len)));
+          mov(temp_(base1), std::move(le)), mov(temp_(base2), std::move(re)),
+          mov(temp_(len1), mem(sub(temp_(base1), const_(8)))),
+          mov(temp_(len2), mem(sub(temp_(base2), const_(8)))),
+          mov(temp_(new_len), add(temp_(len1), temp_(len2))),
+          mov(temp_(new_base), ecall(name(_MALLOC), std::move(margs), 1)),
+          mov(mem(temp_(new_base)), temp_(new_len)));
 
       // copy 1st array
-      std::string cnt1 = VarGen::make_temp();
-      std::string guard1 = VarGen::make_label();
-      std::string loop1 = VarGen::make_label();
-      std::string fall1 = VarGen::make_label();
+      auto cnt1 = temp::Temp::make();
+      auto guard1 = temp::Label::make();
+      auto loop1 = temp::Label::make();
+      auto fall1 = temp::Label::make();
       auto copy1 = seq(
-          mov(temp(cnt1), const_(0)), label(guard1),
-          cjump(binop(LT, temp(cnt1), temp(len1)), loop1, fall1), label(loop1),
+          mov(temp_(cnt1), const_(0)), label(guard1),
+          cjump(binop(LT, temp_(cnt1), temp_(len1)), loop1, fall1), label(loop1),
           //[(new_base + 8) + (counter * 8)] <- [left_base + counter * 8]
-          mov(mem(add(add(temp(new_base), const_(8)),
-                      mul(temp(cnt1), const_(8)))),
-              mem(add(temp(base1), mul(temp(cnt1), const_(8))))),
-          mov(temp(cnt1), add(temp(cnt1), const_(1))), jump(name(guard1)),
+          mov(mem(add(add(temp_(new_base), const_(8)),
+                      mul(temp_(cnt1), const_(8)))),
+              mem(add(temp_(base1), mul(temp_(cnt1), const_(8))))),
+          mov(temp_(cnt1), add(temp_(cnt1), const_(1))), jump(name(guard1.name)),
           label(fall1));
 
       // copy 2nd array
-      std::string cnt2 = VarGen::make_temp();
-      std::string guard2 = VarGen::make_label();
-      std::string loop2 = VarGen::make_label();
-      std::string fall2 = VarGen::make_label();
+      auto cnt2 = temp::Temp::make();
+      auto guard2 = temp::Label::make();
+      auto loop2 = temp::Label::make();
+      auto fall2 = temp::Label::make();
       auto copy2 = seq(
-          mov(temp(cnt2), const_(0)), label(guard2),
-          cjump(binop(LT, temp(cnt2), temp(len2)), loop2, fall2), label(loop2),
-          mov(mem(add(add(temp(new_base), const_(8)),
-                      mul(add(temp(len1), temp(cnt2)), const_(8)))),
-              mem(add(temp(base2), mul(temp(cnt2), const_(8))))),
-          mov(temp(cnt2), add(temp(cnt2), const_(1))), jump(name(guard2)),
+          mov(temp_(cnt2), const_(0)), label(guard2),
+          cjump(binop(LT, temp_(cnt2), temp_(len2)), loop2, fall2), label(loop2),
+          mov(mem(add(add(temp_(new_base), const_(8)),
+                      mul(add(temp_(len1), temp_(cnt2)), const_(8)))),
+              mem(add(temp_(base2), mul(temp_(cnt2), const_(8))))),
+          mov(temp_(cnt2), add(temp_(cnt2), const_(1))), jump(name(guard2.name)),
           label(fall2));
 
       auto whole_stmt
           = seq(std::move(alloc), std::move(copy1), std::move(copy2));
 
-      result_ = eseq(std::move(whole_stmt), add(temp(new_base), const_(8)));
+      result_ = eseq(std::move(whole_stmt), add(temp_(new_base), const_(8)));
       return;
     }
     break;
     // case AND:
     // case OR:
-    // auto x = temp_generator_.VarGen::make_temp();
-    // auto l1 = label_generator_.VarGen::make_label();
-    // auto l2 = label_generator_.VarGen::make_label();
-    // auto lf = label_generator_.VarGen::make_label();
+    // auto x = temp_generator_.temp::Temp::make();
+    // auto l1 = label_generator_.temp::Label::make();
+    // auto l2 = label_generator_.temp::Label::make();
+    // auto lf = label_generator_.temp::Label::make();
     // std::vector<std::unique_ptr<Stmt>> stmts;
 
-    // stmts.push_back(mov(temp(x->name()), const_(0)));
+    // stmts.push_back(mov(temp_(x->name()), const_(0)));
     // stmts.push_back(std::move(C_trans(node.left(), *l1, *lf)));
     // stmts.push_back(std::move(l1));
     // stmts.push_back(std::move(C_trans(node.right(), *l2, *lf)));
     // stmts.push_back(std::move(l2));
-    // stmts.push_back(mov(temp(x->name()), const_(1)));
+    // stmts.push_back(mov(temp_(x->name()), const_(1)));
     // stmts.push_back(std::move(lf));
 
     // std::unique_ptr<SSeq> sseq = seq(std::move(stmts));
-    // std::unique_ptr<ESeq> eseq = eseq(std::move(sseq), temp(x->name()));
+    // std::unique_ptr<ESeq> eseq = eseq(std::move(sseq), temp_(x->name()));
     // result_ = std::move(eseq);
     break;
 
@@ -255,9 +255,9 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
  * Therefore, we do not generate new temporaries here.
  */
 void IRTranslator::visit(ast::Id &node) {
-  std::string str = node.name();
+  auto str = node.name();
   if (temp_map_.contains(str)) {
-    result_ = temp(temp_map_[str]);
+    result_ = temp_(temp_map_[str]);
   } else if (globals_.contains(str)) {
     result_ = mem(name(globals_[str]));
   } else {
@@ -270,7 +270,7 @@ void IRTranslator::visit(ast::IdLval &node) {
 };
 
 void IRTranslator::visit(ast::FunctionCall &node) {
-  std::string manname = mangler_.mangle_function(node.id().name(), *ctx_);
+  auto manname = mangler_.mangle_function(node.id().name(), *ctx_);
 
   std::vector<std::unique_ptr<Expr>> args;
   for (auto &arg : node.args()) {
@@ -306,8 +306,8 @@ void IRTranslator::visit(ast::Assignment &node) {
           // x:int = ...
           if (auto *decl = dynamic_cast<ast::Decl *>(target)) {
             stmts.push_back(trans_stmt(*decl));
-            std::string dest_temp = temp_map_[decl->id().name()];
-            stmts.push_back(mov(temp(dest_temp), std::move(src_expr)));
+            auto dest_temp = temp_map_[decl->id().name()];
+            stmts.push_back(mov(temp_(dest_temp), std::move(src_expr)));
           }
           // x = ...
           else {
@@ -323,24 +323,24 @@ void IRTranslator::visit(ast::Assignment &node) {
     // exp stmt is later lowered into just side effects, so no following move.
 
     for (size_t i = 0; i < lhs.size(); ++i) {
-      move_to_target(lhs[i].get(), temp("_RV" + std::to_string(i + 1), true));
+      move_to_target(lhs[i].get(), temp_(temp::Temp::make_rv(i+1)));
     }
     // The actual moves come from this for loop
 
   } else if (lhs.size() == rhs.size()) {
     // --- Case B: Parallel Assignment ---
-    std::vector<std::string> buffers;
+    std::vector<temp::Temp> buffers;
     for (auto &r_node : rhs) {
       auto r_expr = trans_expr(*r_node);
-      std::string tmp = VarGen::make_temp();
+      auto tmp = temp::Temp::make();
       buffers.push_back(tmp);
-      stmts.push_back(mov(temp(tmp), std::move(r_expr)));
+      stmts.push_back(mov(temp_(tmp), std::move(r_expr)));
       // function call is embedded as source in move node here.
       // so, when lowered, we will have final move(t <- RV1).
     }
 
     for (size_t i = 0; i < lhs.size(); ++i) {
-      move_to_target(lhs[i].get(), temp(buffers[i]));
+      move_to_target(lhs[i].get(), temp_(buffers[i]));
     }
   } else {
     throw std::runtime_error("Assignment size mismatch");
@@ -376,8 +376,8 @@ void IRTranslator::visit(ast::Return &node) {
  * For the LHS, we generate TODO
  */
 void IRTranslator::visit(ast::Decl &node) {
-  std::string var_name = node.id().name();
-  std::string xname = VarGen::make_temp();
+  auto var_name = node.id().name();
+  auto xname = temp::Temp::make();
   temp_map_[var_name] = xname;
 
   ast::Annotation *ann = &node.annotation();
@@ -403,31 +403,31 @@ void IRTranslator::visit(ast::Decl &node) {
 
     if (arr_ann->has_size()) {
       std::vector<std::unique_ptr<Stmt>> stmts;
-      std::vector<std::string> dim_temps;
+      std::vector<temp::Temp> dim_temps;
 
       // 1. Evaluate all dimensions left-to-right BEFORE any loops
       ast::ArrayAnnotation* curr_ann = arr_ann;
       while (curr_ann && curr_ann->has_size()) {
-        std::string tn = VarGen::make_temp();
+        auto tn = temp::Temp::make();
         dim_temps.push_back(tn);
         
         auto size_expr = trans_expr(curr_ann->size());
-        stmts.push_back(mov(temp(tn), std::move(size_expr)));
+        stmts.push_back(mov(temp_(tn), std::move(size_expr)));
 
         curr_ann = dynamic_cast<ast::ArrayAnnotation*>(&curr_ann->inner_annotation());
       }
 
 
-      std::string tn = dim_temps[0];
-      std::string tm = VarGen::make_temp();
+      auto tn = dim_temps[0];
+      auto tm = temp::Temp::make();
 
       std::vector<std::unique_ptr<Expr>> malloc_args;
-      malloc_args.push_back(add(mul(temp(tn), const_(_BYTE_)), const_(_BYTE_)));
+      malloc_args.push_back(add(mul(temp_(tn), const_(_BYTE_)), const_(_BYTE_)));
 
       stmts.push_back(
-          mov(temp(tm), ecall(name(_MALLOC), std::move(malloc_args), 1)));
-      stmts.push_back(mov(mem(temp(tm)), temp(tn)));
-      stmts.push_back(mov(temp(xname), add(temp(tm), const_(_BYTE_))));
+          mov(temp_(tm), ecall(name(_MALLOC), std::move(malloc_args), 1)));
+      stmts.push_back(mov(mem(temp_(tm)), temp_(tn)));
+      stmts.push_back(mov(temp_(xname), add(temp_(tm), const_(_BYTE_))));
 
       if (dim_temps.size() > 1) {
         stmts.push_back(array_alloc(tn, xname, dim_temps, 1));
@@ -441,53 +441,53 @@ void IRTranslator::visit(ast::Decl &node) {
   result_ = seq(); // return no-op (but the variables are registered).
 }
 
-std::unique_ptr<Stmt> IRTranslator::array_alloc(std::string outer_length,
-                                                std::string outer_ptr,
-                                                const std::vector<std::string>& dim_temps,
+std::unique_ptr<Stmt> IRTranslator::array_alloc(temp::Temp outer_length,
+                                                temp::Temp outer_ptr,
+                                                const std::vector<temp::Temp>& dim_temps,
                                                 size_t dim_idx) {
-  std::string counter = VarGen::make_temp();
-  std::string inner_length = dim_temps[dim_idx];
-  std::string inner_ptr = VarGen::make_temp();
-  std::string inner_base = VarGen::make_temp();
+  auto counter = temp::Temp::make();
+  auto inner_length = dim_temps[dim_idx];
+  auto inner_ptr = temp::Temp::make();
+  auto inner_base = temp::Temp::make();
 
-  std::string guard = VarGen::make_label();
-  std::string loop = VarGen::make_label();
-  std::string fall = VarGen::make_label();
+  auto guard = temp::Label::make();
+  auto loop = temp::Label::make();
+  auto fall = temp::Label::make();
 
   std::vector<std::unique_ptr<Stmt>> stmts;
 
   // counter ← 0
-  stmts.push_back(mov(temp(counter), const_(0)));
+  stmts.push_back(mov(temp_(counter), const_(0)));
 
   stmts.push_back(label(guard));
   stmts.push_back(
-      cjump(binop(ULT, temp(counter), temp(outer_length)), loop, fall));
+      cjump(binop(ULT, temp_(counter), temp_(outer_length)), loop, fall));
 
   stmts.push_back(label(loop));
 
   // --- size expression (per iteration): outdated to avoid repeated function call ---
   // auto size_expr = trans_expr(ann.size());
-  // stmts.push_back(mov(temp(inner_length), std::move(size_expr)));
+  // stmts.push_back(mov(temp_(inner_length), std::move(size_expr)));
 
   // --- malloc ---
   std::vector<std::unique_ptr<Expr>> malloc_args;
   malloc_args.push_back(
-      add(mul(temp(inner_length), const_(_BYTE_)), const_(_BYTE_)));
+      add(mul(temp_(inner_length), const_(_BYTE_)), const_(_BYTE_)));
 
   auto malloc_expr = ecall(name(_MALLOC), std::move(malloc_args), 1);
 
-  stmts.push_back(mov(temp(inner_ptr), std::move(malloc_expr)));
+  stmts.push_back(mov(temp_(inner_ptr), std::move(malloc_expr)));
 
   // [inner_ptr] ← inner_length
-  stmts.push_back(mov(mem(temp(inner_ptr)), temp(inner_length)));
+  stmts.push_back(mov(mem(temp_(inner_ptr)), temp_(inner_length)));
 
   // inner_base ← inner_ptr + 8
-  stmts.push_back(mov(temp(inner_base), add(temp(inner_ptr), const_(_BYTE_))));
+  stmts.push_back(mov(temp_(inner_base), add(temp_(inner_ptr), const_(_BYTE_))));
 
   // outer[i] ← inner_base
   stmts.push_back(
-      mov(mem(binop(ADD, temp(outer_ptr), mul(temp(counter), const_(_BYTE_)))),
-          temp(inner_base)));
+      mov(mem(binop(ADD, temp_(outer_ptr), mul(temp_(counter), const_(_BYTE_)))),
+          temp_(inner_base)));
 
   // --- recursive allocation ---
   if (dim_idx + 1 < dim_temps.size()) {
@@ -495,9 +495,9 @@ std::unique_ptr<Stmt> IRTranslator::array_alloc(std::string outer_length,
   }
 
   // counter++
-  stmts.push_back(mov(temp(counter), add(temp(counter), const_(1))));
+  stmts.push_back(mov(temp_(counter), add(temp_(counter), const_(1))));
 
-  stmts.push_back(jump(name(guard)));
+  stmts.push_back(jump(name(guard.name)));
   stmts.push_back(label(fall));
 
   return seq(std::move(stmts));
@@ -508,18 +508,19 @@ std::unique_ptr<Stmt> IRTranslator::array_alloc(std::string outer_length,
  */
 void IRTranslator::visit(ast::FunctionDef &node) {
   temp_map_.clear();
-  std::string _name = mangler_.mangle_function(node.id().name(), *ctx_);
+  auto _name = mangler_.mangle_function(node.id().name(), *ctx_);
 
   std::vector<std::unique_ptr<Stmt>> moves;
   auto &params = node.params();
 
   for (size_t i = 0; i < params.size(); i++) {
-    std::string param_name = node.params()[i]->id().name();
-    std::string tmp_param = mangler_.mangle_idname(param_name);
-    temp_map_[param_name] = tmp_param;
+    auto param_name = node.params()[i]->id().name();
+    // auto tmp_param = mangler_.mangle_idname(param_name);
+    // temp_map_[param_name] = tmp_param;
+    auto tmp_param = temp::Temp::make();
 
     moves.emplace_back(
-        mov(temp(tmp_param), temp(mangler_.mangle_arg(i + 1), true)));
+        mov(temp_(tmp_param), temp_(temp::Temp::make_arg(i+1))));
   }
 
   auto body = trans_stmt(node.body());
@@ -529,18 +530,18 @@ void IRTranslator::visit(ast::FunctionDef &node) {
 }
 
 void IRTranslator::visit(ast::If &node) {
-  std::string l_then = VarGen::make_label();
-  std::string l_else = VarGen::make_label();
+  auto l_then = temp::Label::make();
+  auto l_else = temp::Label::make();
 
   auto cond_stmt = C_trans(node.test(), l_then, l_else);
   auto then_stmt = trans_stmt(node.then());
 
   if (node.has_else()) {
-    std::string l_end = VarGen::make_label();
+    auto l_end = temp::Label::make();
     auto else_stmt = trans_stmt(node.or_else());
 
     result_ = seq(std::move(cond_stmt), label(l_then), std::move(then_stmt),
-                  jump(name(l_end)), label(l_else), std::move(else_stmt),
+                  jump(name(l_end.name)), label(l_else), std::move(else_stmt),
                   label(l_end));
 
   } else {
@@ -550,51 +551,51 @@ void IRTranslator::visit(ast::If &node) {
 }
 
 void IRTranslator::visit(ast::While &node) {
-  auto lh = VarGen::make_label();
-  auto l1 = VarGen::make_label();
-  auto le = VarGen::make_label();
+  auto lh = temp::Label::make();
+  auto l1 = temp::Label::make();
+  auto le = temp::Label::make();
 
   auto body = trans_stmt(node.body());
   auto guard = C_trans(node.test(), l1, le);
 
   result_ = seq(label(lh), std::move(guard), label(l1), std::move(body),
-                jump(name(lh)), label(le));
+                jump(name(lh.name)), label(le));
 };
 
 void IRTranslator::visit(ast::SubscriptExpr &node) {
-  auto ta = VarGen::make_temp();
-  auto ti = VarGen::make_temp();
-  auto tn = VarGen::make_temp();
-  auto l_ok = VarGen::make_label();
-  auto l_err = VarGen::make_label();
+  auto ta = temp::Temp::make();
+  auto ti = temp::Temp::make();
+  auto tn = temp::Temp::make();
+  auto l_ok = temp::Label::make();
+  auto l_err = temp::Label::make();
 
   auto arr_expr = trans_expr(node.arr());
   auto idx_expr = trans_expr(node.index());
 
   result_ = eseq(
-      seq(mov(temp(ta), std::move(arr_expr)),
-          mov(temp(ti), std::move(idx_expr)),
-          mov(temp(tn), mem(sub(temp(ta), const_(_BYTE_)))),
-          cjump(binop(ULT, temp(ti), temp(tn)), l_ok, l_err), label(l_err),
+      seq(mov(temp_(ta), std::move(arr_expr)),
+          mov(temp_(ti), std::move(idx_expr)),
+          mov(temp_(tn), mem(sub(temp_(ta), const_(_BYTE_)))),
+          cjump(binop(ULT, temp_(ti), temp_(tn)), l_ok, l_err), label(l_err),
           expstmt(ecall(name(_ETA_OUT_OF_BOUNDS), {}, 0)), label(l_ok)),
-      mem(add(temp(ta), mul(temp(ti), const_(_BYTE_)))));
+      mem(add(temp_(ta), mul(temp_(ti), const_(_BYTE_)))));
 }
 
 void IRTranslator::visit(ast::SubscriptLval &node) {
-  std::string ta = VarGen::make_temp();
-  std::string ti = VarGen::make_temp();
-  std::string l_ok = VarGen::make_label();
-  std::string l_err = VarGen::make_label();
+  auto ta = temp::Temp::make();
+  auto ti = temp::Temp::make();
+  auto l_ok = temp::Label::make();
+  auto l_err = temp::Label::make();
 
   auto arr_expr = trans_expr(node.arr());
   auto index_expr = trans_expr(node.index());
 
-  auto dest_mem = mem(add(temp(ta), mul(temp(ti), const_(_BYTE_))));
+  auto dest_mem = mem(add(temp_(ta), mul(temp_(ti), const_(_BYTE_))));
 
   result_
-      = eseq(seq(mov(temp(ta), std::move(arr_expr)),
-                 mov(temp(ti), std::move(index_expr)),
-                 cjump(binop(ULT, temp(ti), mem(sub(temp(ta), const_(_BYTE_)))),
+      = eseq(seq(mov(temp_(ta), std::move(arr_expr)),
+                 mov(temp_(ti), std::move(index_expr)),
+                 cjump(binop(ULT, temp_(ti), mem(sub(temp_(ta), const_(_BYTE_)))),
                        l_ok, l_err),
                  label(l_err), expstmt(ecall(name(_ETA_OUT_OF_BOUNDS), {}, 0)),
                  label(l_ok)),
@@ -606,7 +607,7 @@ void IRTranslator::visit(ast::SubscriptLval &node) {
 void IRTranslator::visit(ast::Array &node) {
   auto &elements = node.elements();
   size_t n = elements.size();
-  std::string tm = VarGen::make_temp();
+  auto tm = temp::Temp::make();
 
   // 1. DYNAMIC PART: Evaluate elements into a local vector
   std::vector<std::unique_ptr<Stmt>> init_stmts;
@@ -615,7 +616,7 @@ void IRTranslator::visit(ast::Array &node) {
     // this recursion automatically handles multi dimensional array
     //  tm is a pointer to malloc-ed memory, look below
     init_stmts.push_back(
-        mov(mem(add(temp(tm), const_((i + 1) * 8))), std::move(e_val)));
+        mov(mem(add(temp_(tm), const_((i + 1) * 8))), std::move(e_val)));
   }
 
   // 2. Setup malloc args
@@ -624,9 +625,9 @@ void IRTranslator::visit(ast::Array &node) {
 
   // 3. STATIC PART: Pure declarative tree construction!
   result_
-      = eseq(seq(mov(temp(tm), ecall(name(_MALLOC), std::move(malloc_args), 1)),
-                 mov(mem(temp(tm)), const_(n)), seq(std::move(init_stmts))),
-             add(temp(tm), const_(_BYTE_)));
+      = eseq(seq(mov(temp_(tm), ecall(name(_MALLOC), std::move(malloc_args), 1)),
+                 mov(mem(temp_(tm)), const_(n)), seq(std::move(init_stmts))),
+             add(temp_(tm), const_(_BYTE_)));
 }
 
 void IRTranslator::visit(ast::CallStmt &node) {
