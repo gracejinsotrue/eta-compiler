@@ -101,7 +101,6 @@ void IRTranslator::visit(ast::Use &node) {
   throw std::runtime_error("Use not implemented");
 }; // skip
 
-/** TODO: Make compatible with unary nodes /bool/num etc. in it. */
 void IRTranslator::visit(ast::GlobalDecl &node) {
   auto name = node.id().name();
   auto mangled = mangler_.mangle_glob_var(name);
