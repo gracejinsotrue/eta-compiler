@@ -243,7 +243,8 @@ std::unique_ptr<ir::Expr> Propagator::fold_binop(ir::OpType op, size_t l,
   }
   case ir::OpType::DIV:
     if (r == 0) {
-      return ir::BinOp::make(ir::OpType::DIV, ir::Temp::make(temp::Temp::make_error()),
+      return ir::BinOp::make(ir::OpType::DIV,
+                             ir::Temp::make(temp::Temp::make_error()),
                              ir::Const::make(0));
     }
     if (static_cast<int64_t>(l) == INT64_MIN && static_cast<int64_t>(r) == -1) {
@@ -255,7 +256,8 @@ std::unique_ptr<ir::Expr> Propagator::fold_binop(ir::OpType op, size_t l,
     break;
   case ir::OpType::MOD:
     if (r == 0) {
-      return ir::BinOp::make(ir::OpType::MOD, ir::Temp::make(temp::Temp::make_error()),
+      return ir::BinOp::make(ir::OpType::MOD,
+                             ir::Temp::make(temp::Temp::make_error()),
                              ir::Const::make(0));
     }
     if (static_cast<int64_t>(l) == INT64_MIN && static_cast<int64_t>(r) == -1) {

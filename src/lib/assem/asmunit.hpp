@@ -1,8 +1,8 @@
 #pragma once
 
-#include <variant>
-#include "frame.hpp"
 #include "assembly.hpp"
+#include "frame.hpp"
+#include <variant>
 
 namespace eta::codegen {
 using Instruction = std::variant<AsmInstr, AsmLabel>;
@@ -20,4 +20,4 @@ struct AsmUnit {
   // data segments: (label, values)
   std::vector<std::pair<std::string, std::vector<uint64_t>>> data;
 };
-}
+} // namespace eta::codegen

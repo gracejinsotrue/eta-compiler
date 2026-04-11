@@ -65,10 +65,10 @@ std::string Jump::to_string(size_t depth) {
 }
 
 std::string CJump::to_string(size_t depth) {
-  return ADD_DEPTH(
-      std::format("(CJUMP {} {}{})", test_->to_string(), label_t_.name,
-                  label_f_.transform([](temp::Label val) { return " " + val.name; })
-                      .value_or("")));
+  return ADD_DEPTH(std::format(
+      "(CJUMP {} {}{})", test_->to_string(), label_t_.name,
+      label_f_.transform([](temp::Label val) { return " " + val.name; })
+          .value_or("")));
 }
 
 std::string Data::to_string(size_t depth) {
@@ -114,7 +114,8 @@ std::string ExpStmt::to_string(size_t depth) {
 }
 
 std::string Phi::to_string(size_t depth) {
-  return ADD_DEPTH(std::format("({} ← 𝜙({}))", dest_.to_string(), join(vars_, ", ")));
+  return ADD_DEPTH(
+      std::format("({} ← 𝜙({}))", dest_.to_string(), join(vars_, ", ")));
 }
 
 } // namespace eta::ir

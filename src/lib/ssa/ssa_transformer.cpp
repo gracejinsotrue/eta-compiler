@@ -43,7 +43,7 @@ void SSATransformer::validate_ssa(
   }
 }
 
-SSATransformer::SSATransformer(){};
+SSATransformer::SSATransformer() {};
 
 // TODO: maybe improve this somehow.
 std::unordered_map<temp::Temp, NodeSet>

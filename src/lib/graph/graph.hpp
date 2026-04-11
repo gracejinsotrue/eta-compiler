@@ -52,7 +52,7 @@ public:
    * Prints this graph to an output stream.
    */
   template <Printable T>
-  void print(std::ostream &out, const std::unordered_map<Node *, T*> &map) {
+  void print(std::ostream &out, const std::unordered_map<Node *, T *> &map) {
     out << "digraph G {\n";
     out << "    node [shape=box];\n\n";
 

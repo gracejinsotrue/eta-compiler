@@ -105,8 +105,8 @@ void ConstantFolder::visit(BinOp &node) {
     if (r == 0) {
       // Keep runtime trap semantics, but make expression non-constant so
       // parent operators are not treated as unfoldable constant BinOps.
-      replacement_
-          = BinOp::make(OpType::DIV, Temp::make(temp::Temp::make_error()), Const::make(0));
+      replacement_ = BinOp::make(
+          OpType::DIV, Temp::make(temp::Temp::make_error()), Const::make(0));
       return;
     }
     // INT_MIN / -1 is UB in C++; in Eta it wraps to INT_MIN
@@ -121,8 +121,8 @@ void ConstantFolder::visit(BinOp &node) {
     if (r == 0) {
       // Keep runtime trap semantics, but make expression non-constant so
       // parent operators are not treated as unfoldable constant BinOps.
-      replacement_
-          = BinOp::make(OpType::MOD, Temp::make(temp::Temp::make_error()), Const::make(0));
+      replacement_ = BinOp::make(
+          OpType::MOD, Temp::make(temp::Temp::make_error()), Const::make(0));
       return;
     }
     // INT_MIN % -1 is UB in C++; in Eta the result is 0

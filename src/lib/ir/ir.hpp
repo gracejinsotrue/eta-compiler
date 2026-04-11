@@ -10,8 +10,8 @@
 
 #include "ast/ast.hpp"
 #include "ast/visitor.hpp"
-#include "visitor.hpp"
 #include "backend-utils/fresh_gen.hpp"
+#include "visitor.hpp"
 #include <cstdint>
 #include <list>
 #include <map>
@@ -182,7 +182,7 @@ private:
   temp::Temp tmp;
 
 public:
-  Temp(temp::Temp t): tmp(t) {};
+  Temp(temp::Temp t) : tmp(t) {};
   temp::Temp &value() { return tmp; }
   void change_value(temp::Temp t) { tmp = t; }
   void set_subscript(uint64_t s) { tmp.subscript = s; }

@@ -1,8 +1,8 @@
 #ifndef __IR_BUILDER_HPP__
 #define __IR_BUILDER_HPP__
 
-#include "ir.hpp" // Replace with your actual IR header file
 #include "backend-utils/fresh_gen.hpp"
+#include "ir.hpp" // Replace with your actual IR header file
 #include <memory>
 #include <optional>
 #include <string>

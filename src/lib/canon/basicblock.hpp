@@ -1,8 +1,8 @@
 #ifndef __CANON_BB_
 #define __CANON_BB_
 
-#include "ir/ir.hpp"
 #include "backend-utils/fresh_gen.hpp"
+#include "ir/ir.hpp"
 #include <list>
 #include <memory>
 #include <string>

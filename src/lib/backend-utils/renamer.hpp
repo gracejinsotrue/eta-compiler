@@ -13,8 +13,10 @@ private:
 public:
   void rename(temp::Temp original, temp::Temp replacement, ir::Stmt &stmt,
               bool rename_def) {
-    if(original.is_special()) return;
-    if(replacement.is_special()) return;
+    if (original.is_special())
+      return;
+    if (replacement.is_special())
+      return;
     original_ = original;
     replacement_ = replacement;
     rename_defs_ = rename_def;

@@ -1,8 +1,8 @@
 #pragma once
 
+#include "backend-utils/fresh_gen.hpp"
 #include <optional>
 #include <string>
-#include "backend-utils/fresh_gen.hpp"
 
 namespace eta::codegen {
 struct TempMap {

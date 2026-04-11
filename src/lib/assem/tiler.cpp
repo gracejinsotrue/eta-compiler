@@ -490,7 +490,8 @@ temp::Temp Tiler::munchExpr(ir::Expr *e) {
   throw std::runtime_error("No tile matched!");
 }
 
-// ----------------------Munch Statements----------------------------------------------------------------
+// ----------------------Munch
+// Statements----------------------------------------------------------------
 
 // TODO: add more tiles.
 void Tiler::munchStmt(Stmt *s) {
@@ -500,8 +501,8 @@ void Tiler::munchStmt(Stmt *s) {
   Temp *t2 = nullptr;
 
   // View-shift (translate mov t _ARG)
-  if(match(s, move(temp(t), temp(t2)))){
-    if(t2->value().kind == temp::Temp::Kind::ARG){
+  if (match(s, move(temp(t), temp(t2)))) {
+    if (t2->value().kind == temp::Temp::Kind::ARG) {
       int arg_num = t2->value().idx;
       Location loc = current_frame_->get_arg_location(arg_num);
       if (auto *reg_alt = std::get_if<RegType>(&loc)) {
@@ -717,7 +718,8 @@ std::unique_ptr<codegen::AsmUnit> Tiler::tile(ir::CompUnit &comp) {
     Frame f = {decl->name()};
     current_frame_ = &f;
     auto ilist = munch(linear_stmts);
-    codegen::AsmFunction func = {.frame = *current_frame_, .instrs=std::move(ilist)};
+    codegen::AsmFunction func
+        = {.frame = *current_frame_, .instrs = std::move(ilist)};
     // std::cout << decl->name() << std::endl;
     root->functions.push_back(std::move(func));
   }

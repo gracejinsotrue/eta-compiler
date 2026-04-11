@@ -3,7 +3,8 @@
 namespace eta::util {
 
 void Substitutor::substitute(Stmt &stm, temp::Temp v, uint64_t c) {
-  if(v.is_special()) return;
+  if (v.is_special())
+    return;
 
   target_ = v;
   constant_ = c;

@@ -1,13 +1,13 @@
 #ifndef __CODEGEN_ASSEMBLY_HPP__
 #define __CODEGEN_ASSEMBLY_HPP__
 
+#include "backend-utils/fresh_gen.hpp"
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <unordered_set>
 #include <variant>
 #include <vector>
-#include "backend-utils/fresh_gen.hpp"
 
 namespace eta::codegen {
 // x86-64 opcodes used in abstract assembly
@@ -59,21 +59,33 @@ enum class OpCode {
 };
 
 enum class PhysicalReg : uint8_t {
-  rax, rbx, rcx, rdx, rsi, rdi, rbp, rsp,
-  r8,  r9,  r10, r11, r12, r13, r14, r15,
+  rax,
+  rbx,
+  rcx,
+  rdx,
+  rsi,
+  rdi,
+  rbp,
+  rsp,
+  r8,
+  r9,
+  r10,
+  r11,
+  r12,
+  r13,
+  r14,
+  r15,
   VIRTUAL
 };
 
-
 inline constexpr std::string_view reg_to_string(PhysicalReg r) {
-  constexpr std::array<std::string_view, 16> names = {
-      "rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rbp", "rsp",
-      "r8",  "r9",  "r10", "r11", "r12", "r13", "r14", "r15"
-  };
-  if (r == PhysicalReg::VIRTUAL) return "VIRTUAL";
+  constexpr std::array<std::string_view, 16> names
+      = {"rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rbp", "rsp",
+         "r8",  "r9",  "r10", "r11", "r12", "r13", "r14", "r15"};
+  if (r == PhysicalReg::VIRTUAL)
+    return "VIRTUAL";
   return names[static_cast<uint8_t>(r)];
 }
-
 
 using RegType = std::variant<temp::Temp, PhysicalReg>;
 using RegList = std::vector<RegType>;
@@ -83,16 +95,18 @@ struct RegOper {
   std::variant<temp::Temp, PhysicalReg> reg;
 
   std::string to_string() const {
-    return std::visit([](auto&& arg) -> std::string {
-      using T = std::decay_t<decltype(arg)>;
-      if constexpr (std::is_same_v<T, temp::Temp>) {
-        return arg.to_string();
-      } else if constexpr (std::is_same_v<T, PhysicalReg>) {
-        std::string s{codegen::reg_to_string(arg)};
-        return s;
-      }
-      return "";
-    }, reg);
+    return std::visit(
+        [](auto &&arg) -> std::string {
+          using T = std::decay_t<decltype(arg)>;
+          if constexpr (std::is_same_v<T, temp::Temp>) {
+            return arg.to_string();
+          } else if constexpr (std::is_same_v<T, PhysicalReg>) {
+            std::string s{codegen::reg_to_string(arg)};
+            return s;
+          }
+          return "";
+        },
+        reg);
   }
 };
 
@@ -118,9 +132,11 @@ struct MemOper {
     }
 
     if (index) {
-      if (has_reg) res += " + ";
+      if (has_reg)
+        res += " + ";
       res += index->to_string();
-      if (scale > 1) res += "*" + std::to_string(scale);
+      if (scale > 1)
+        res += "*" + std::to_string(scale);
       has_reg = true;
     }
 
@@ -169,28 +185,22 @@ struct AsmLabel {
   std::string to_string() const { return name + ":"; }
 };
 
-
 // Factory functions
 inline Operand reg(RegType r) { return RegOper{std::move(r)}; }
 
 inline Operand imm(int64_t val) { return ImmOper{val}; }
 
-inline Operand mem(std::optional<RegType> base, 
-                   std::optional<RegType> index, 
-                   uint8_t scale, 
-                   int64_t disp) {
-    
-    auto wrap = [](std::optional<RegType>& r) -> std::optional<RegOper> {
-        if (!r) return std::nullopt;
-        return RegOper{std::move(*r)};
-    };
+inline Operand mem(std::optional<RegType> base, std::optional<RegType> index,
+                   uint8_t scale, int64_t disp) {
 
-    return MemOper{
-        .base = wrap(base),
-        .index = wrap(index),
-        .scale = scale,
-        .disp = disp
-    };
+  auto wrap = [](std::optional<RegType> &r) -> std::optional<RegOper> {
+    if (!r)
+      return std::nullopt;
+    return RegOper{std::move(*r)};
+  };
+
+  return MemOper{
+      .base = wrap(base), .index = wrap(index), .scale = scale, .disp = disp};
 }
 
 } // namespace eta::codegen

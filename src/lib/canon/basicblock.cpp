@@ -43,7 +43,8 @@ BasicBlock::insert(std::list<std::unique_ptr<ir::Stmt>>::iterator iter,
 }
 
 void BasicBlock::check() {
-  assert(!label_.name.empty() && "Invariant: Block label string cannot be empty.");
+  assert(!label_.name.empty()
+         && "Invariant: Block label string cannot be empty.");
   assert(!stmts_.empty()
          && "Invariant: Block must contain at least a label and a terminator.");
 

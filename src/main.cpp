@@ -176,10 +176,10 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
         // graph.print(phi_out);
 
         ssa.un_phi(graph);
-        
+
         // graph.print(unphi);
         decl->body_ptr() = std::make_unique<eta::ir::SSeq>(
-        eta::canon::block_to_stmt(std::move(blocks)));
+            eta::canon::block_to_stmt(std::move(blocks)));
       }
 
       eta::canon::TraceScheduler scheduler;
@@ -194,7 +194,7 @@ void run(uint16_t file_id, std::istream &input, std::ostream &lexer_out,
 
       eta::codegen::Tiler tiler;
       auto asm_unit = tiler.tile(*lir);
-      
+
       eta::codegen::Emitter emitter(file_id, std::move(asm_unit));
       emitter.write(asm_out);
     }

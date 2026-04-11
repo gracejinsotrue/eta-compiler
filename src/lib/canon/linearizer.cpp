@@ -16,8 +16,8 @@ std::unique_ptr<CompUnit> Linearizer::linearize(CompUnit &root) {
     std::vector<std::unique_ptr<Stmt>> lowered_stmts
         = lower_function(*old_decl);
     auto sseq = std::make_unique<SSeq>(std::move(lowered_stmts));
-    auto new_decl
-        = std::make_unique<FuncDecl>(old_decl->name(), old_decl->num_args(), std::move(sseq));
+    auto new_decl = std::make_unique<FuncDecl>(
+        old_decl->name(), old_decl->num_args(), std::move(sseq));
     new_root->functions().emplace(og_name, std::move(new_decl));
   }
 
@@ -30,9 +30,7 @@ void Linearizer::visit(Const &node) {
 
 void Linearizer::visit(Name &node) { result_ = make_expr(name(node.label())); }
 
-void Linearizer::visit(Temp &node) {
-  result_ = make_expr(temp_(node.value()));
-}
+void Linearizer::visit(Temp &node) { result_ = make_expr(temp_(node.value())); }
 
 void Linearizer::visit(Mem &node) {
   auto subexpr = lower_expr(node.expr());
@@ -232,8 +230,8 @@ void Linearizer::visit(BinOp &node) {
     stmts.push_back(mov(temp_(t), std::move(sub_left.expr)));
     stmts.insert(stmts.end(), std::make_move_iterator(sub_right.stmts.begin()),
                  std::make_move_iterator(sub_right.stmts.end()));
-    result_ = Result{std::move(stmts),
-                     binop(node.op_type(), temp_(t), std::move(sub_right.expr))};
+    result_ = Result{std::move(stmts), binop(node.op_type(), temp_(t),
+                                             std::move(sub_right.expr))};
     return;
   }
 };

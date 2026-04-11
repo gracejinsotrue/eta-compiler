@@ -40,7 +40,7 @@ private:
   uint64_t value_;
 
 public:
-  explicit Num(uint64_t value) : value_(value){};
+  explicit Num(uint64_t value) : value_(value) {};
   uint64_t value() { return value_; }
   WITH_ACCEPT()
 };
@@ -51,7 +51,7 @@ private:
   bool value_;
 
 public:
-  explicit Bool(bool value) : value_(value){};
+  explicit Bool(bool value) : value_(value) {};
   bool value() { return value_; }
   WITH_ACCEPT()
 };
@@ -62,7 +62,7 @@ private:
   uint64_t value_; // Display form (e.g. "\\n", "\\t") matching lexer output
 
 public:
-  explicit Char(uint64_t value) : value_(value){};
+  explicit Char(uint64_t value) : value_(value) {};
   uint64_t &value() { return value_; }
   WITH_ACCEPT()
 };
@@ -73,7 +73,7 @@ private:
   std::vector<uint64_t> value_;
 
 public:
-  explicit Str(std::vector<uint64_t> value) : value_(value){};
+  explicit Str(std::vector<uint64_t> value) : value_(value) {};
   std::vector<uint64_t> value() { return value_; }
   WITH_ACCEPT()
 };
@@ -184,7 +184,7 @@ private:
 
 public:
   FunctionCall(std::unique_ptr<Id> id, std::vector<std::unique_ptr<Expr>> args)
-      : id_(std::move(id)), args_(std::move(args)){};
+      : id_(std::move(id)), args_(std::move(args)) {};
 
   Id &id() { return *id_; }
   std::vector<std::unique_ptr<Expr>> &args() { return args_; }

@@ -1,9 +1,9 @@
 #ifndef __G_BFG__
 #define __G_BFG__
 
+#include "backend-utils/fresh_gen.hpp"
 #include "canon/basicblock.hpp"
 #include "graph/flowgraph.hpp"
-#include "backend-utils/fresh_gen.hpp"
 #include "graph/graph.hpp"
 #include "graph/node.hpp"
 #include "ir/ir.hpp"

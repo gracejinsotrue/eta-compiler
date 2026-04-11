@@ -1,8 +1,8 @@
 #pragma once
 
 #include "asmunit.hpp"
-#include "frame.hpp"
 #include "backend-utils/fresh_gen.hpp"
+#include "frame.hpp"
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -36,9 +36,8 @@ private:
   // True if `name` is non-empty and not a physical register
   bool is_abstract(const RegType &reg) const;
 
-  static constexpr std::array<PhysicalReg, 3> SCRATCH = {
-    PhysicalReg::r10, PhysicalReg::r11, PhysicalReg::r12
-};
+  static constexpr std::array<PhysicalReg, 3> SCRATCH
+      = {PhysicalReg::r10, PhysicalReg::r11, PhysicalReg::r12};
   static constexpr size_t NUM_SCRATCH = 3;
 };
 

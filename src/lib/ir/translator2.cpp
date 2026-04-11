@@ -10,7 +10,7 @@ const auto _MALLOC = eta::temp::Label::make("_eta_alloc");
 namespace eta::ir {
 using enum OpType;
 
-IRTranslator::IRTranslator(Context *context) : ctx_(context){};
+IRTranslator::IRTranslator(Context *context) : ctx_(context) {};
 
 std::unique_ptr<eta::ir::CompUnit>
 IRTranslator::translate(eta::ast::Program &node) {
@@ -192,29 +192,31 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
       auto guard1 = temp::Label::make();
       auto loop1 = temp::Label::make();
       auto fall1 = temp::Label::make();
-      auto copy1 = seq(
-          mov(temp_(cnt1), const_(0)), label(guard1),
-          cjump(binop(LT, temp_(cnt1), temp_(len1)), loop1, fall1), label(loop1),
-          //[(new_base + 8) + (counter * 8)] <- [left_base + counter * 8]
-          mov(mem(add(add(temp_(new_base), const_(8)),
-                      mul(temp_(cnt1), const_(8)))),
-              mem(add(temp_(base1), mul(temp_(cnt1), const_(8))))),
-          mov(temp_(cnt1), add(temp_(cnt1), const_(1))), jump(name(guard1)),
-          label(fall1));
+      auto copy1
+          = seq(mov(temp_(cnt1), const_(0)), label(guard1),
+                cjump(binop(LT, temp_(cnt1), temp_(len1)), loop1, fall1),
+                label(loop1),
+                //[(new_base + 8) + (counter * 8)] <- [left_base + counter * 8]
+                mov(mem(add(add(temp_(new_base), const_(8)),
+                            mul(temp_(cnt1), const_(8)))),
+                    mem(add(temp_(base1), mul(temp_(cnt1), const_(8))))),
+                mov(temp_(cnt1), add(temp_(cnt1), const_(1))),
+                jump(name(guard1)), label(fall1));
 
       // copy 2nd array
       auto cnt2 = temp::Temp::make();
       auto guard2 = temp::Label::make();
       auto loop2 = temp::Label::make();
       auto fall2 = temp::Label::make();
-      auto copy2 = seq(
-          mov(temp_(cnt2), const_(0)), label(guard2),
-          cjump(binop(LT, temp_(cnt2), temp_(len2)), loop2, fall2), label(loop2),
-          mov(mem(add(add(temp_(new_base), const_(8)),
-                      mul(add(temp_(len1), temp_(cnt2)), const_(8)))),
-              mem(add(temp_(base2), mul(temp_(cnt2), const_(8))))),
-          mov(temp_(cnt2), add(temp_(cnt2), const_(1))), jump(name(guard2)),
-          label(fall2));
+      auto copy2
+          = seq(mov(temp_(cnt2), const_(0)), label(guard2),
+                cjump(binop(LT, temp_(cnt2), temp_(len2)), loop2, fall2),
+                label(loop2),
+                mov(mem(add(add(temp_(new_base), const_(8)),
+                            mul(add(temp_(len1), temp_(cnt2)), const_(8)))),
+                    mem(add(temp_(base2), mul(temp_(cnt2), const_(8))))),
+                mov(temp_(cnt2), add(temp_(cnt2), const_(1))),
+                jump(name(guard2)), label(fall2));
 
       auto whole_stmt
           = seq(std::move(alloc), std::move(copy1), std::move(copy2));
@@ -287,7 +289,8 @@ void IRTranslator::visit(ast::FunctionCall &node) {
     throw std::runtime_error("Type of " + node.id().name()
                              + " is not Function");
 
-  result_ = ecall(name(temp::Label::make(manname)), std::move(args), type_info->num_returns());
+  result_ = ecall(name(temp::Label::make(manname)), std::move(args),
+                  type_info->num_returns());
 }
 
 void IRTranslator::visit(ast::Assignment &node) {
@@ -324,7 +327,7 @@ void IRTranslator::visit(ast::Assignment &node) {
     // exp stmt is later lowered into just side effects, so no following move.
 
     for (size_t i = 0; i < lhs.size(); ++i) {
-      move_to_target(lhs[i].get(), temp_(temp::Temp::make_rv(i+1)));
+      move_to_target(lhs[i].get(), temp_(temp::Temp::make_rv(i + 1)));
     }
     // The actual moves come from this for loop
 
@@ -381,7 +384,6 @@ void IRTranslator::visit(ast::Decl &node) {
   auto xname = temp::Temp::make();
   temp_map_[var_name] = xname;
 
-
   ast::Annotation *ann = &node.annotation();
 
   if (auto *arr_ann = dynamic_cast<ast::ArrayAnnotation *>(ann)) {
@@ -408,23 +410,24 @@ void IRTranslator::visit(ast::Decl &node) {
       std::vector<temp::Temp> dim_temps;
 
       // 1. Evaluate all dimensions left-to-right BEFORE any loops
-      ast::ArrayAnnotation* curr_ann = arr_ann;
+      ast::ArrayAnnotation *curr_ann = arr_ann;
       while (curr_ann && curr_ann->has_size()) {
         auto tn = temp::Temp::make();
         dim_temps.push_back(tn);
-        
+
         auto size_expr = trans_expr(curr_ann->size());
         stmts.push_back(mov(temp_(tn), std::move(size_expr)));
 
-        curr_ann = dynamic_cast<ast::ArrayAnnotation*>(&curr_ann->inner_annotation());
+        curr_ann = dynamic_cast<ast::ArrayAnnotation *>(
+            &curr_ann->inner_annotation());
       }
-
 
       auto tn = dim_temps[0];
       auto tm = temp::Temp::make();
 
       std::vector<std::unique_ptr<Expr>> malloc_args;
-      malloc_args.push_back(add(mul(temp_(tn), const_(_BYTE_)), const_(_BYTE_)));
+      malloc_args.push_back(
+          add(mul(temp_(tn), const_(_BYTE_)), const_(_BYTE_)));
 
       stmts.push_back(
           mov(temp_(tm), ecall(name(_MALLOC), std::move(malloc_args), 1)));
@@ -443,10 +446,10 @@ void IRTranslator::visit(ast::Decl &node) {
   result_ = seq(); // return no-op (but the variables are registered).
 }
 
-std::unique_ptr<Stmt> IRTranslator::array_alloc(temp::Temp outer_length,
-                                                temp::Temp outer_ptr,
-                                                const std::vector<temp::Temp>& dim_temps,
-                                                size_t dim_idx) {
+std::unique_ptr<Stmt>
+IRTranslator::array_alloc(temp::Temp outer_length, temp::Temp outer_ptr,
+                          const std::vector<temp::Temp> &dim_temps,
+                          size_t dim_idx) {
   auto counter = temp::Temp::make();
   auto inner_length = dim_temps[dim_idx];
   auto inner_ptr = temp::Temp::make();
@@ -467,8 +470,8 @@ std::unique_ptr<Stmt> IRTranslator::array_alloc(temp::Temp outer_length,
 
   stmts.push_back(label(loop));
 
-  // --- size expression (per iteration): outdated to avoid repeated function call ---
-  // auto size_expr = trans_expr(ann.size());
+  // --- size expression (per iteration): outdated to avoid repeated function
+  // call --- auto size_expr = trans_expr(ann.size());
   // stmts.push_back(mov(temp_(inner_length), std::move(size_expr)));
 
   // --- malloc ---
@@ -484,16 +487,18 @@ std::unique_ptr<Stmt> IRTranslator::array_alloc(temp::Temp outer_length,
   stmts.push_back(mov(mem(temp_(inner_ptr)), temp_(inner_length)));
 
   // inner_base ← inner_ptr + 8
-  stmts.push_back(mov(temp_(inner_base), add(temp_(inner_ptr), const_(_BYTE_))));
+  stmts.push_back(
+      mov(temp_(inner_base), add(temp_(inner_ptr), const_(_BYTE_))));
 
   // outer[i] ← inner_base
-  stmts.push_back(
-      mov(mem(binop(ADD, temp_(outer_ptr), mul(temp_(counter), const_(_BYTE_)))),
-          temp_(inner_base)));
+  stmts.push_back(mov(
+      mem(binop(ADD, temp_(outer_ptr), mul(temp_(counter), const_(_BYTE_)))),
+      temp_(inner_base)));
 
   // --- recursive allocation ---
   if (dim_idx + 1 < dim_temps.size()) {
-      stmts.push_back(array_alloc(inner_length, inner_base, dim_temps, dim_idx + 1));
+    stmts.push_back(
+        array_alloc(inner_length, inner_base, dim_temps, dim_idx + 1));
   }
 
   // counter++
@@ -521,9 +526,8 @@ void IRTranslator::visit(ast::FunctionDef &node) {
     auto tmp_param = temp::Temp::make();
     temp_map_[param_name] = tmp_param;
 
-
     moves.emplace_back(
-        mov(temp_(tmp_param), temp_(temp::Temp::make_arg(i+1))));
+        mov(temp_(tmp_param), temp_(temp::Temp::make_arg(i + 1))));
   }
 
   auto body = trans_stmt(node.body());
@@ -595,14 +599,14 @@ void IRTranslator::visit(ast::SubscriptLval &node) {
 
   auto dest_mem = mem(add(temp_(ta), mul(temp_(ti), const_(_BYTE_))));
 
-  result_
-      = eseq(seq(mov(temp_(ta), std::move(arr_expr)),
-                 mov(temp_(ti), std::move(index_expr)),
-                 cjump(binop(ULT, temp_(ti), mem(sub(temp_(ta), const_(_BYTE_)))),
-                       l_ok, l_err),
-                 label(l_err), expstmt(ecall(name(_ETA_OUT_OF_BOUNDS), {}, 0)),
-                 label(l_ok)),
-             std::move(dest_mem));
+  result_ = eseq(
+      seq(mov(temp_(ta), std::move(arr_expr)),
+          mov(temp_(ti), std::move(index_expr)),
+          cjump(binop(ULT, temp_(ti), mem(sub(temp_(ta), const_(_BYTE_)))),
+                l_ok, l_err),
+          label(l_err), expstmt(ecall(name(_ETA_OUT_OF_BOUNDS), {}, 0)),
+          label(l_ok)),
+      std::move(dest_mem));
 }
 
 // Returns an ESeq where Seq checks bound and E is a mem.
@@ -627,10 +631,10 @@ void IRTranslator::visit(ast::Array &node) {
   malloc_args.push_back(const_(n * 8 + 8));
 
   // 3. STATIC PART: Pure declarative tree construction!
-  result_
-      = eseq(seq(mov(temp_(tm), ecall(name(_MALLOC), std::move(malloc_args), 1)),
-                 mov(mem(temp_(tm)), const_(n)), seq(std::move(init_stmts))),
-             add(temp_(tm), const_(_BYTE_)));
+  result_ = eseq(
+      seq(mov(temp_(tm), ecall(name(_MALLOC), std::move(malloc_args), 1)),
+          mov(mem(temp_(tm)), const_(n)), seq(std::move(init_stmts))),
+      add(temp_(tm), const_(_BYTE_)));
 }
 
 void IRTranslator::visit(ast::CallStmt &node) {
