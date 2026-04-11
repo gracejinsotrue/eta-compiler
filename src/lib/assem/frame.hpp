@@ -22,17 +22,18 @@
 namespace eta::codegen {
   
 /* Location of a value: abstract temporary or inside the memory. */  
-using Location = std::variant<temp::Temp, codegen::MemOper>;
 using Instruction = std::variant<codegen::AsmInstr, codegen::AsmLabel>;
 using RegType = std::variant<temp::Temp, PhysicalReg>;
 using RegList = std::vector<RegType>;
 using enum PhysicalReg;
+using Location = std::variant<RegType, codegen::MemOper>;
+
 
 class Frame {
 private:
   int spill_slots = 0;
   int num_returns = 0;
-  std::unordered_set<temp::Temp> used_callee_saved;
+  std::unordered_set<PhysicalReg> used_callee_saved;
 
   static constexpr std::array<PhysicalReg, 6> callee_saved = {
         rbx, r12, r13, r14, r15, rbp
@@ -65,7 +66,7 @@ public:
   MemOper alloc_spill_slot();
 
   /* Setter for the set of callee saved registers used. */
-  void set_used_callee_saved(std::unordered_set<std::string> regs);
+  void set_used_callee_saved(std::unordered_set<PhysicalReg>& regs) { used_callee_saved = std::move(regs); }
 
   /* Returns the size of this frame. */
   size_t get_frame_size() const;

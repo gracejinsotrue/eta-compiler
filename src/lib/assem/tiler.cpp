@@ -495,13 +495,13 @@ void Tiler::munchStmt(Stmt *s) {
   // View-shift 
   if(match(s, move(temp(t), temp(t2)))){
     if(t2->value().kind == temp::Temp::Kind::ARG){
-      int arg_num = t->value().idx;
+      int arg_num = t2->value().idx;
       Location loc = current_frame_->get_arg_location(arg_num);
-      if(std::holds_alternative<temp::Temp>(loc)){
-        emit(AsmInstr(OpCode::MOV, {reg(t->value())}, {reg(t2->value())}));
-      } else {
-        MemOper mem = std::get<MemOper>(loc);
-        emit(AsmInstr(OpCode::MOV, {reg(t->value())}, {std::move(mem)}));
+      if (auto* reg_alt = std::get_if<RegType>(&loc)) {
+        emit(AsmInstr(OpCode::MOV, {reg(t->value())}, {reg(*reg_alt)}));
+      } 
+      else if (auto* mem = std::get_if<MemOper>(&loc)) {
+        emit(AsmInstr(OpCode::MOV, {reg(t->value())}, {*mem}));
       }
     }
     return;
