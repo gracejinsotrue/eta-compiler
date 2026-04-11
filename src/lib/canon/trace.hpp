@@ -19,7 +19,7 @@ class TraceScheduler {
 
 private:
   // helper
-  std::optional<std::string> jump_target_label(Jump &jump);
+  std::optional<temp::Label> jump_target_label(Jump &jump);
   BlockList trace(BlockList blocks);
   void repair_jumps(BlockList &blocks);
 

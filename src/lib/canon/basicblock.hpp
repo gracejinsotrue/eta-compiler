@@ -2,6 +2,7 @@
 #define __CANON_BB_
 
 #include "ir/ir.hpp"
+#include "backend-utils/fresh_gen.hpp"
 #include <list>
 #include <memory>
 #include <string>
@@ -20,7 +21,7 @@ namespace eta::canon {
  *    [Label, Phi, Others, Terminator]
  */
 class BasicBlock {
-  std::string label_;
+  temp::Label label_;
   std::list<std::unique_ptr<ir::Stmt>> stmts_;
 
 public:
@@ -40,8 +41,8 @@ public:
   const std::list<std::unique_ptr<ir::Stmt>> &stmts() { return stmts_; }
   // Bare reference to statements.
   std::list<std::unique_ptr<ir::Stmt>> &give_stmt() { return stmts_; }
-  void set_label(std::string l) { label_ = l; }
-  std::string label() { return label_; }
+  void set_label(temp::Label l) { label_ = l; }
+  temp::Label label() { return label_; }
   std::list<std::unique_ptr<ir::Stmt>>::iterator begin() {
     return stmts_.begin();
   }

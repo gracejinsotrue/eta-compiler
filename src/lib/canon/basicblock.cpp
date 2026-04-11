@@ -43,7 +43,7 @@ BasicBlock::insert(std::list<std::unique_ptr<ir::Stmt>>::iterator iter,
 }
 
 void BasicBlock::check() {
-  assert(!label_.empty() && "Invariant: Block label string cannot be empty.");
+  assert(!label_.name.empty() && "Invariant: Block label string cannot be empty.");
   assert(!stmts_.empty()
          && "Invariant: Block must contain at least a label and a terminator.");
 
@@ -53,7 +53,7 @@ void BasicBlock::check() {
   auto *leading_label = dynamic_cast<ir::Label *>(first);
   assert(leading_label
          && "Invariant: Block must start with a Label statement.");
-  assert(leading_label->name() == label_
+  assert(leading_label->name() == label_.name
          && "Invariant: Leading Label IR must match Block's label member.");
   _unused(leading_label); // this prevents release build yelling about unused
                           // variable.
@@ -109,7 +109,7 @@ BlockList build_blocks(StmList stmts) {
   auto begin_synthetic_block = [&]() {
     // Every block must begin with a label to make control-flow edges explicit.
     // If source IR falls into unlabeled statements, we synthesize one.
-    current->set_label(VarGen::make_label());
+    current->set_label(temp::Label::make());
     current->push_back(std::make_unique<Label>(current->label()));
   };
 
@@ -138,7 +138,7 @@ BlockList build_blocks(StmList stmts) {
       }
       close_current_block();
 
-      current->set_label(label->name());
+      current->set_label(label->inner());
       current->push_back(std::move(stmt));
       continue;
     }

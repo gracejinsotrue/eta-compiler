@@ -450,6 +450,7 @@ public:
   Label(temp::Label l) : lbl_(l) {};
   Label(std::string name) : lbl_(temp::Label::make(name)) {};
   std::string name() { return lbl_.name; }
+  temp::Label inner() { return lbl_; }
   bool is_label() const { return true; }
   Label *get_label() { return this; }
   std::string to_string(size_t depth = 0) override;

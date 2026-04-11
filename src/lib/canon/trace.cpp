@@ -5,11 +5,11 @@ namespace eta::canon {
 
 using BlockList = std::list<std::unique_ptr<BasicBlock>>;
 
-std::optional<std::string> TraceScheduler::jump_target_label(Jump &jump) {
+std::optional<temp::Label> TraceScheduler::jump_target_label(Jump &jump) {
   // In our lowered IR, jump destinations should be symbolic labels (NAME).
   // We keep this helper defensive so unexpected destinations do not crash.
   if (auto *name = dynamic_cast<Name *>(&jump.label_dest())) {
-    return name->name();
+    return temp::Label::make(name->name());
   }
   return std::nullopt;
 }
@@ -20,7 +20,7 @@ BlockList TraceScheduler::trace(BlockList blocks) {
 
   BlockList ordered;
   // Map of Label -> Iterator in the 'blocks' list
-  std::unordered_map<std::string, BlockList::iterator> label_to_it;
+  std::unordered_map<temp::Label, BlockList::iterator> label_to_it;
 
   // 1. Initialize the map with all available blocks
   for (auto it = blocks.begin(); it != blocks.end(); ++it) {
@@ -31,7 +31,7 @@ BlockList TraceScheduler::trace(BlockList blocks) {
   while (!blocks.empty()) {
     // Start a new trace with the first available block in the original list
     auto current_it = blocks.begin();
-    std::string current_label = (*current_it)->label();
+    temp::Label current_label = (*current_it)->label();
 
     // Move to ordered list and remove from lookup map
     ordered.splice(ordered.end(), blocks, current_it);
@@ -41,7 +41,7 @@ BlockList TraceScheduler::trace(BlockList blocks) {
     while (true) {
       BasicBlock *last_placed = ordered.back().get();
       auto &terminator = *last_placed->stmts().back();
-      std::optional<std::string> next_target = std::nullopt;
+      std::optional<temp::Label> next_target = std::nullopt;
 
       // Determine preference (CJUMP False -> CJUMP True -> JUMP)
       if (auto *cjump = dynamic_cast<ir::CJump *>(&terminator)) {
@@ -87,7 +87,7 @@ void TraceScheduler::repair_jumps(BlockList &blocks) {
     }
 
     // 1. Get the label of the next block (if any) for fall-through checks
-    std::string next_label = "";
+    std::optional<temp::Label> next_label = std::nullopt;
     auto next_it = std::next(it);
     if (next_it != blocks.end()) {
       next_label = (*next_it)->label();
@@ -118,7 +118,7 @@ void TraceScheduler::repair_jumps(BlockList &blocks) {
         // Case: CJUMP(cond, T, F), Label X  =>  CJUMP(cond, T, null), JUMP(F)
         terminator_ptr = CJump::make(std::move(cjump->test_ptr()), true_label,
                                      std::nullopt);
-        current_block->push_back(Jump::make(Name::make(false_label.value())));
+        current_block->push_back(Jump::make(Name::make(false_label.value().name)));
       }
       continue;
     }
