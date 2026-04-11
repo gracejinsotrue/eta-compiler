@@ -490,6 +490,8 @@ temp::Temp Tiler::munchExpr(ir::Expr *e) {
   throw std::runtime_error("No tile matched!");
 }
 
+// ----------------------Munch Statements----------------------------------------------------------------
+
 // TODO: add more tiles.
 void Tiler::munchStmt(Stmt *s) {
   Expr *dest_expr = nullptr;
@@ -497,9 +499,9 @@ void Tiler::munchStmt(Stmt *s) {
   Temp *t = nullptr;
   Temp *t2 = nullptr;
 
-  // View-shift
-  if (match(s, move(temp(t), temp(t2)))) {
-    if (t2->value().kind == temp::Temp::Kind::ARG) {
+  // View-shift (translate mov t _ARG)
+  if(match(s, move(temp(t), temp(t2)))){
+    if(t2->value().kind == temp::Temp::Kind::ARG){
       int arg_num = t2->value().idx;
       Location loc = current_frame_->get_arg_location(arg_num);
       if (auto *reg_alt = std::get_if<RegType>(&loc)) {
@@ -581,14 +583,19 @@ void Tiler::munchStmt(Stmt *s) {
     size_t n_args = args.size();
     size_t m = call->n_rets();
 
-    // T[t1, e1] ... T[tn, en]
+    // Inform the Frame.
+    size_t base = (m > 2) ? 5 : 6;
+    current_frame_->num_extra_args = (n_args > base) ? (n_args - base) : 0;
+    current_frame_->num_extra_returns = (m > 2) ? (m - 2) : 0;
+
+    // Emit instructions for argument expressions.
     std::vector<temp::Temp> arg_temps;
     for (size_t i = 0; i < n_args; i++) {
       arg_temps.push_back(munchExpr(args[i].get()));
     }
-    // sub rsp, 8*m-2
-    // mov rdi, rsp
 
+    // Reserve spaces for callee to store surplus return values.
+    // Note that rdi is sacrificed to have reference to this space.
     bool multi_ret = (m > 2);
     if (multi_ret) {
       emit(AsmInstr(OpCode::SUB, {reg(rsp)},
@@ -596,7 +603,6 @@ void Tiler::munchStmt(Stmt *s) {
       emit(AsmInstr(OpCode::MOV, {reg(rdi)}, {reg(rsp)}));
     }
 
-    // if multi ret fails we do nothing and get normal 6 register slots
     size_t max_reg = multi_ret ? 5 : 6;
     size_t n_reg_args = std::min(n_args, max_reg);
     size_t n_stack_args = (n_args > max_reg) ? n_args - max_reg : 0;
@@ -711,9 +717,8 @@ std::unique_ptr<codegen::AsmUnit> Tiler::tile(ir::CompUnit &comp) {
     Frame f = {decl->name()};
     current_frame_ = &f;
     auto ilist = munch(linear_stmts);
-    codegen::AsmFunction func
-        = {.frame = *current_frame_, .instrs = std::move(ilist)};
-    std::cout << decl->name() << std::endl;
+    codegen::AsmFunction func = {.frame = *current_frame_, .instrs=std::move(ilist)};
+    // std::cout << decl->name() << std::endl;
     root->functions.push_back(std::move(func));
   }
 

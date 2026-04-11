@@ -59,8 +59,8 @@ public:
 
   Frame(std::string n) : name(n) {}
 
-  /* Get the location of argument: abstract temporary or memory. Called by Tiler. */
-  Location get_arg_location(int arg_index) const;
+  /* Get the location of argument: register or memory. Called by Tiler. */
+  Location get_arg_location(size_t arg_index) const;
 
   /* Returns where in memory to spill a temporary. Called by Register allocator. */
   MemOper alloc_spill_slot();
@@ -77,7 +77,7 @@ public:
   void proc_entry_exit_2(std::vector<Instruction>& instrs);
 
   /* Inserts epilogue and prologue */
-  std::vector<Instruction> proc_entry_exit_3(const std::vector<Instruction>& body);
+  std::vector<Instruction> proc_entry_exit_3(std::vector<Instruction>& body);
   
   static const RegList get_implicit_defs(OpCode op);
 
