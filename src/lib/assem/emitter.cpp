@@ -141,7 +141,7 @@ std::generator<const std::string> Emitter::build() {
   for (const auto &[name, data] : unit->data) {
     // make a label with the name of the global
     co_yield std::format("{}:", name);
-    // emit a quad directive for each datum in the data (THERE SHOULD LIKELY ONLY BE ONE PER BUT JUST TO BE SAFE)
+    // emit a quad directive for each datum in the data
     for (const uint64_t &datum : data) {
       co_yield directive("quad", std::to_string(datum));
     }
