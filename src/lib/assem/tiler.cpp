@@ -443,9 +443,9 @@ temp::Temp Tiler::munchExpr(ir::Expr *e) {
   if (match(e, binop(OpType::GEQ, expr(e1), const_(c1)))) {
     auto t1 = munchExpr(e1);
     emit(AsmInstr(OpCode::CMP, {reg(t1)}, {imm(c1->value())}));
-    emit(AsmInstr(OpCode::SETGE, {reg("rax")}));
-    auto dest = VarGen::make_temp();
-    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    emit(AsmInstr(OpCode::SETGE, {reg(rax)}));
+    auto dest = temp::Temp::make();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg(rax)}));
     return dest;
   }
 
@@ -454,9 +454,9 @@ temp::Temp Tiler::munchExpr(ir::Expr *e) {
     auto t1 = munchExpr(e1);
     auto t2 = munchExpr(e2);
     emit(AsmInstr(OpCode::CMP, {reg(t1)}, {reg(t2)}));
-    emit(AsmInstr(OpCode::SETGE, {reg("rax")}));
-    auto dest = VarGen::make_temp();
-    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    emit(AsmInstr(OpCode::SETGE, {reg(rax)}));
+    auto dest = temp::Temp::make();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg(rax)}));
     return dest;
   }
 
@@ -465,9 +465,9 @@ temp::Temp Tiler::munchExpr(ir::Expr *e) {
   if (match(e, binop(OpType::ULT, expr(e1), const_(c1)))) {
     auto t1 = munchExpr(e1);
     emit(AsmInstr(OpCode::CMP, {reg(t1)}, {imm(c1->value())}));
-    emit(AsmInstr(OpCode::SETB, {reg("rax")}));
-    auto dest = VarGen::make_temp();
-    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    emit(AsmInstr(OpCode::SETB, {reg(rax)}));
+    auto dest = temp::Temp::make();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg(rax)}));
     return dest;
   }
 
@@ -476,9 +476,9 @@ temp::Temp Tiler::munchExpr(ir::Expr *e) {
     auto t1 = munchExpr(e1);
     auto t2 = munchExpr(e2);
     emit(AsmInstr(OpCode::CMP, {reg(t1)}, {reg(t2)}));
-    emit(AsmInstr(OpCode::SETB, {reg("rax")}));
-    auto dest = VarGen::make_temp();
-    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    emit(AsmInstr(OpCode::SETB, {reg(rax)}));
+    auto dest = temp::Temp::make();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg(rax)}));
     return dest;
   }
 
@@ -577,7 +577,7 @@ void Tiler::munchStmt(Stmt *s) {
     size_t m = call->n_rets();
 
     // T[t1, e1] ... T[tn, en]
-    std::vector<std::string> arg_temps;
+    std::vector<temp::Temp> arg_temps;
     for (size_t i = 0; i < n_args; i++) {
       arg_temps.push_back(munchExpr(args[i].get()));
     }
@@ -586,9 +586,9 @@ void Tiler::munchStmt(Stmt *s) {
 
     bool multi_ret = (m > 2);
     if (multi_ret) {
-      emit(AsmInstr(OpCode::SUB, {reg("rsp")},
+      emit(AsmInstr(OpCode::SUB, {reg(rsp)},
                     {imm(static_cast<int64_t>(8 * (m - 2)))}));
-      emit(AsmInstr(OpCode::MOV, {reg("rdi")}, {reg("rsp")}));
+      emit(AsmInstr(OpCode::MOV, {reg(rdi)}, {reg(rsp)}));
     }
 
     // if multi ret fails we do nothing and get normal 6 register slots
@@ -601,7 +601,7 @@ void Tiler::munchStmt(Stmt *s) {
     // also stack pointer must always be 16 byte aligned
     bool padding = (n_stack_args % 2 != 0);
     if (padding) {
-      emit(AsmInstr(OpCode::SUB, {reg("rsp")}, {imm(8)})); // padding
+      emit(AsmInstr(OpCode::SUB, {reg(rsp)}, {imm(8)})); // padding
     }
     // push tn
     // stack must be pushed in reverse order
@@ -637,20 +637,20 @@ void Tiler::munchStmt(Stmt *s) {
 
     size_t clean = (n_stack_args + (padding ? 1 : 0)) * 8;
     if (clean > 0) {
-      emit(AsmInstr(OpCode::ADD, {reg("rsp")},
+      emit(AsmInstr(OpCode::ADD, {reg(rsp)},
                     {imm(static_cast<int64_t>(clean))}));
     }
 
     if (m >= 1) {
-      emit(AsmInstr(OpCode::MOV, {reg("_RV1")}, {reg("rax")}));
+      emit(AsmInstr(OpCode::MOV, {reg(temp::Temp::make_rv(1))}, {reg(rax)}));
     }
     if (m >= 2) {
-      emit(AsmInstr(OpCode::MOV, {reg("_RV2")}, {reg("rdx")}));
+      emit(AsmInstr(OpCode::MOV, {reg(temp::Temp::make_rv(2))}, {reg(rdx)}));
     }
 
     // pop extra return values for m > 2
     for (size_t i = 3; i <= m; i++) {
-      emit(AsmInstr(OpCode::POP, {reg("_RV" + std::to_string(i))}));
+      emit(AsmInstr(OpCode::POP, {reg(temp::Temp::make_rv(i))}));
     }
 
     return;

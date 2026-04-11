@@ -8,9 +8,7 @@ using RegList = std::vector<RegType>;
 using enum PhysicalReg;
 
 Location Frame::get_arg_location(int arg_index) const {
-  if(arg_index > max_reg_args()) {
-    
-  }
+  throw std::runtime_error("get_arg_location not implemented");
 }
 
 
