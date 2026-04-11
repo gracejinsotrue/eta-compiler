@@ -381,6 +381,7 @@ void IRTranslator::visit(ast::Decl &node) {
   auto xname = temp::Temp::make();
   temp_map_[var_name] = xname;
 
+
   ast::Annotation *ann = &node.annotation();
 
   if (auto *arr_ann = dynamic_cast<ast::ArrayAnnotation *>(ann)) {
@@ -517,8 +518,9 @@ void IRTranslator::visit(ast::FunctionDef &node) {
   for (size_t i = 0; i < params.size(); i++) {
     auto param_name = node.params()[i]->id().name();
     // auto tmp_param = mangler_.mangle_idname(param_name);
-    // temp_map_[param_name] = tmp_param;
     auto tmp_param = temp::Temp::make();
+    temp_map_[param_name] = tmp_param;
+
 
     moves.emplace_back(
         mov(temp_(tmp_param), temp_(temp::Temp::make_arg(i+1))));
