@@ -13,7 +13,7 @@ private:
 
 public:
   enum Kind {
-    NORMAL, ARG, RV
+    NORMAL, ARG, RV, ERROR
   };
   
   uint64_t idx;
@@ -23,6 +23,7 @@ public:
   static Temp make() { return {.idx = counter++, .kind = NORMAL}; }
   static Temp make_arg(uint64_t i) { return {i, ARG}; }
   static Temp make_rv(uint64_t i) { return {i, RV}; }
+  static Temp make_error() { return {0, ERROR}; }
 
   bool is_special() { return kind == ARG || kind == RV; }
 
@@ -65,6 +66,9 @@ public:
 
       case RV:
         return "_RV" + std::to_string(idx);
+      
+      case ERROR:
+        return "_cf_divzero";
     }
     return "invalid";;
   }
