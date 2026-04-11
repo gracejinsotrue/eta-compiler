@@ -156,16 +156,20 @@ struct MemOper {
     return res + "]";
   }
 };
+struct LabelOper {
+  std::string name;
+  std::string to_string() const { return name; }
+};
 
 /* Type alias for three operands */
-using Operand = std::variant<RegOper, ImmOper, MemOper>;
+using Operand = std::variant<RegOper, ImmOper, MemOper, LabelOper>;
 
 /* A single instruction of assembly */
 struct AsmInstr {
   OpCode op;
   std::vector<Operand> src_operands;
   std::vector<Operand> dst_operands;
-  std::optional<std::string> comment;
+  std::optional<std::string> comment; // more canonically label
 
   RegList def();
   RegList use();

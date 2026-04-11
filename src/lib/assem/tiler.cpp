@@ -474,6 +474,14 @@ temp::Temp Tiler::munchExpr(ir::Expr *e) {
     emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg(rax)}));
     return dest;
   }
+  // NAME(1) to load address of a label such as a string literal in .data
+  // segment
+  ir::Name *n = nullptr;
+  if (match(e, name(n))) {
+    auto dest = temp::Temp::make();
+    emit(AsmInstr(OpCode::LEA, {reg(dest)}, {LabelOper{n->name()}}));
+    return dest;
+  }
 
   // Base cases (for completeness)
   if (match(e, temp(t))) {
@@ -539,8 +547,7 @@ void Tiler::munchStmt(Stmt *s) {
   // Assuming you have a jump/name matcher. (e.g. JUMP(NAME("label")))
   ir::Name *target_label = nullptr;
   if (match(s, jump(name(target_label)))) {
-    emit(AsmInstr(OpCode::JMP, {}, {},
-                  target_label->name())); // Or however you store jump targets
+    emit(AsmInstr(OpCode::JMP, {}, {LabelOper{target_label->name()}}));
     return;
   }
 
@@ -558,7 +565,7 @@ void Tiler::munchStmt(Stmt *s) {
     emit(AsmInstr(OpCode::TEST, {reg(cond_reg)}, {reg(cond_reg)}));
 
     // 3. Jump to the true label if it is NOT zero (JNE)
-    emit(AsmInstr(OpCode::JNE, {}, {}, cj->label_t().name));
+    emit(AsmInstr(OpCode::JNE, {}, {LabelOper{cj->label_t().name}}));
 
     // 4. Jump to the false label
     // (Note: If your IR canonicalizer guarantees the false label
@@ -635,7 +642,7 @@ void Tiler::munchStmt(Stmt *s) {
 
     // emit call
     auto *target_name = as<ir::Name>(&call->target());
-    emit(AsmInstr(OpCode::CALL, {}, {}, target_name->name()));
+    emit(AsmInstr(OpCode::CALL, {}, {LabelOper{target_name->name()}}));
 
     // MOV RV1, rax
     // MOV RV2, rdx

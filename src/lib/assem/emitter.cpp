@@ -104,7 +104,8 @@ std::string Emitter::build_instr(const AsmInstr &instr) {
           overloaded{
               [](const RegOper &operand) { return operand.to_string(); },
               [](const ImmOper &operand) { return operand.to_string(); },
-              [](const MemOper &operand) { return operand.to_string(); }},
+              [](const MemOper &operand) { return operand.to_string(); },
+              [](const LabelOper &operand) { return operand.to_string(); }},
           o));
     }
   };
