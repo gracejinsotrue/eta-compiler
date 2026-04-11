@@ -79,6 +79,7 @@ etac ("Test --irgen") "-libpath $(testpath) --irgen" {
     reserved-names.eta;
     short-circuit-sideeffect.eta;
     short-circuit.eta;
+    short-circuit-expr.eta;
     string-literal-array-literal.eta;
     strings-chars.eta;
     sudoku-solver.eta;
@@ -130,6 +131,7 @@ etac ("Test --irgen -O") "-libpath $(testpath) --irgen -O" {
     reserved-names.eta;
     short-circuit-sideeffect.eta;
     short-circuit.eta;
+    short-circuit-expr.eta;
     string-literal-array-literal.eta;
     strings-chars.eta;
     sudoku-solver.eta;

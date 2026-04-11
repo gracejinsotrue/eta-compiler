@@ -156,9 +156,20 @@ void IRTranslator::visit(ast::Str &node) {
   result_ = add(name(data_label), const_(8));
 };
 
-/* TODO: no short-circuit yet for (AND and OR) */
 void IRTranslator::visit(ast::BinaryExpr &node) {
   OpType op = convert_op(node.op());
+
+  // Short-circuit AND/OR in expression context via C_trans
+  if (op == AND || op == OR) {
+    auto x = temp::Temp::make();
+    auto lt = temp::Label::make();
+    auto lf = temp::Label::make();
+
+    result_ = eseq(seq(mov(temp_(x), const_(0)), C_trans(node, lt, lf),
+                       label(lt), mov(temp_(x), const_(1)), label(lf)),
+                   temp_(x));
+    return;
+  }
 
   auto le = trans_expr(node.left());
   auto re = trans_expr(node.right());
@@ -224,26 +235,6 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
       result_ = eseq(std::move(whole_stmt), add(temp_(new_base), const_(8)));
       return;
     }
-    break;
-    // case AND:
-    // case OR:
-    // auto x = temp_generator_.temp::Temp::make();
-    // auto l1 = label_generator_.temp::Label::make();
-    // auto l2 = label_generator_.temp::Label::make();
-    // auto lf = label_generator_.temp::Label::make();
-    // std::vector<std::unique_ptr<Stmt>> stmts;
-
-    // stmts.push_back(mov(temp_(x->name()), const_(0)));
-    // stmts.push_back(std::move(C_trans(node.left(), *l1, *lf)));
-    // stmts.push_back(std::move(l1));
-    // stmts.push_back(std::move(C_trans(node.right(), *l2, *lf)));
-    // stmts.push_back(std::move(l2));
-    // stmts.push_back(mov(temp_(x->name()), const_(1)));
-    // stmts.push_back(std::move(lf));
-
-    // std::unique_ptr<SSeq> sseq = seq(std::move(stmts));
-    // std::unique_ptr<ESeq> eseq = eseq(std::move(sseq), temp_(x->name()));
-    // result_ = std::move(eseq);
     break;
 
   default:
