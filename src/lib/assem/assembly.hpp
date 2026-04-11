@@ -1,7 +1,6 @@
 #ifndef __CODEGEN_ASSEMBLY_HPP__
 #define __CODEGEN_ASSEMBLY_HPP__
 
-#include "frame.hpp"
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -60,18 +59,19 @@ enum class OpCode {
   DEC,
 };
 
+/* A type for register operand */
 struct RegOper {
   std::string name;
   std::string to_string() const { return name; }
 };
 
+/* A type for immediate operand */
 struct ImmOper {
   int64_t imm;
   std::string to_string() const { return std::to_string(imm); }
 };
 
-// Memory operand: [base + index*scale + disp]
-// When label is non-empty, represents RIP-relative: [label + rip + disp]
+/* A type for memory operand: [base + index*scale + disp] */
 struct MemOper {
   RegOper base;
   std::optional<RegOper> index;
@@ -106,7 +106,10 @@ struct MemOper {
   }
 };
 
+/* Type alias for three operands */
 using Operand = std::variant<RegOper, ImmOper, MemOper>;
+
+/* A single instruction of assembly */
 struct AsmInstr {
   OpCode op;
   std::vector<Operand> src_operands;
@@ -125,29 +128,14 @@ struct AsmInstr {
   std::string to_string();
 };
 
+/* An assembly for label. */
 struct AsmLabel {
   std::string name;
   std::string to_string() const { return name + ":"; }
 };
 
-// Abstract assembly for one function
-using Instruction = std::variant<AsmInstr, AsmLabel>;
-class AsmFunction {
-public:
-  Frame frame;
-  std::vector<Instruction> instrs;
-  size_t num_temps = 0; // filled in by register allocator
-  std::string name() const { return frame.name; }
-};
 
-// Abstract assembly for a full compilation unit
-struct AsmUnit {
-  std::vector<AsmFunction> functions;
-  // data segments: (label, values)
-  std::vector<std::pair<std::string, std::vector<uint64_t>>> data;
-};
-
-// Factory
+// Factory functions
 inline Operand reg(std::string name) { return RegOper{std::move(name)}; }
 
 inline Operand imm(int64_t val) { return ImmOper{val}; }

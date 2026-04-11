@@ -525,7 +525,7 @@ void IRTranslator::visit(ast::FunctionDef &node) {
   auto body = trans_stmt(node.body());
 
   result_ = std::make_unique<eta::ir::FuncDecl>(
-      _name, seq(seq(std::move(moves)), std::move(body)));
+      _name, params.size(), seq(seq(std::move(moves)), std::move(body)));
 }
 
 void IRTranslator::visit(ast::If &node) {

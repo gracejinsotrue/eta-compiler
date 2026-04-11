@@ -1,6 +1,6 @@
 #pragma once
 
-#include "assembly.hpp"
+#include "asmunit.hpp"
 #include "backend-utils/fresh_gen.hpp"
 #include "ir/ir.hpp"
 
@@ -9,42 +9,23 @@ namespace eta::codegen {
 class Tiler {
 private:
   std::vector<Instruction> ilist_;
-  size_t temp_counter_ = 0;
+  Frame* current_frame_ = nullptr;
 
+  /* Appends instruction to the current list of instructions. */
   void emit(Instruction instr) { ilist_.push_back(std::move(instr)); }
 
+  /* Emits instruction mapped to an IR expression tree and returns
+   * the name of temporary that stores that result. */
   std::string munchExpr(ir::Expr *e);
+  
+  /* Emits instruction mapped to an IR statement. */
   void munchStmt(ir::Stmt *s);
 
+    /* Returns a list of instructions for a sequence of IR statements. */
+  std::vector<Instruction> munch(const std::vector<std::unique_ptr<ir::Stmt>> &stmts);
 public:
-  // entry point
-  std::vector<Instruction>
-  munch(const std::vector<std::unique_ptr<ir::Stmt>> &stmts) {
-    for (const auto &stmt : stmts) {
-      munchStmt(stmt.get());
-    }
-    return std::move(ilist_);
-  }
-
-  std::unique_ptr<codegen::AsmUnit> tile(ir::CompUnit& comp){
-    auto root = std::make_unique<codegen::AsmUnit>();
-
-    for(auto& [name, val] : comp.data()){
-      root->data.push_back({val.name(), val.data()});
-    };
-
-    for(auto& [og_name, decl] : comp.functions()){
-      auto& body = decl->body();
-      auto* seq = dynamic_cast<eta::ir::SSeq *>(&body);
-      std::vector<std::unique_ptr<eta::ir::Stmt>>& linear_stmts = seq->stmts();
-      auto ilist = munch(linear_stmts);
-      codegen::AsmFunction func = {.frame = {decl->name()}, .instrs=std::move(ilist)};
-      std::cout << decl->name() << std::endl;
-      root->functions.push_back(std::move(func));
-    }
-
-    return root;
-  }
+  /* Creates an AsmUnit object from IR CompUnit. */
+  std::unique_ptr<codegen::AsmUnit> tile(ir::CompUnit& comp);
 };
 
 } // namespace eta::codegen

@@ -1,4 +1,5 @@
 #include "assembly.hpp"
+#include "frame.hpp"
 
 namespace eta::codegen {
 

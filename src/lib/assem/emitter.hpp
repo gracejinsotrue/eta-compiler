@@ -1,7 +1,7 @@
 #ifndef ETA_CODEGEN_EMITTER_HPP
 #define ETA_CODEGEN_EMITTER_HPP
 
-#include <assem/assembly.hpp>
+#include "asmunit.hpp"
 #include <cstdint>
 #include <generator>
 #include <memory>

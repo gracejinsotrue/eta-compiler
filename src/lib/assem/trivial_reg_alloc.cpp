@@ -2,6 +2,9 @@
 #include <cassert>
 #include <variant>
 
+//todo: delete this
+#include <iostream>
+
 namespace eta::codegen {
 
 bool TrivialRegAlloc::is_abstract(const std::string &name) const {
@@ -12,7 +15,7 @@ MemOper TrivialRegAlloc::get_slot(const std::string &name) {
   auto it = slot_map_.find(name);
   if (it != slot_map_.end())
     return it->second;
-  MemOper slot = frame_->alloc_local();
+  MemOper slot = frame_->alloc_spill_slot(); 
   slot_map_.emplace(name, slot);
   return slot;
 }
@@ -172,17 +175,8 @@ void TrivialRegAlloc::rewrite_instr(AsmInstr &instr,
 
 void TrivialRegAlloc::allocate_func(AsmFunction &func) {
   slot_map_.clear();
-  frame_ = &func.frame;
-
-  // r12 is callee-saved. Reserve a stack slot for it. The save/restore
-  // instructions live inside the function body (after prologue sets up rbp,
-  // before epilogue tears it down via LEAVE).
-  MemOper r12_slot = frame_->alloc_local();
 
   std::vector<Instruction> out;
-
-  // Save r12 as the first body instruction
-  out.push_back(AsmInstr(OpCode::MOV, {r12_slot}, {reg("r12")}));
 
   // Rewrite every instruction
   for (auto &instr : func.instrs) {
@@ -197,16 +191,17 @@ void TrivialRegAlloc::allocate_func(AsmFunction &func) {
         instr);
   }
 
-  // Restore r12 as the last body instruction
-  out.push_back(AsmInstr(OpCode::MOV, {reg("r12")}, {r12_slot}));
+  func.frame.set_used_callee_saved({"r12"});
 
   func.instrs = std::move(out);
   func.num_temps = slot_map_.size();
 }
 
 void TrivialRegAlloc::allocate(AsmUnit &unit) {
-  for (auto &f : unit.functions)
+  for (auto &f : unit.functions){
     allocate_func(f);
+    //std::cout << f.frame.get_frame_size() << std::endl;
+  }
 }
 
 } // namespace eta::codegen

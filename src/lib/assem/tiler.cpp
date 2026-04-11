@@ -443,6 +443,23 @@ std::string Tiler::munchExpr(ir::Expr *e) {
 void Tiler::munchStmt(Stmt *s) {
   Expr *dest_expr = nullptr;
   Expr *src_expr = nullptr;
+  Temp *t = nullptr;
+  Temp *t2 = nullptr;
+
+  // View-shift 
+  if(match(s, move(temp(t), temp(t2)))){
+    if(t2->name().starts_with("_ARG")){
+      int arg_num = std::stoi(t2->name().substr(4));
+      Location loc = current_frame_->get_arg_location(arg_num);
+      if(std::holds_alternative<std::string>(loc)){
+        emit(AsmInstr(OpCode::MOV, {reg(t->name())}, {reg(t2->name())}));
+      } else {
+        MemOper mem = std::get<MemOper>(loc);
+        emit(AsmInstr(OpCode::MOV, {reg(t->name())}, {std::move(mem)}));
+      }
+    }
+    return;
+  }
 
   // 1. REGISTER STORE (Move to Temp)
   // Matches: MOVE(TEMP(t), e)
@@ -508,17 +525,42 @@ void Tiler::munchStmt(Stmt *s) {
 
   // TODO: this is temporary.
   if (auto *ret = as<ir::Return2>(s)) {
-    if (!ret->exprs().empty()) {
-      auto e1 = munchExpr(ret->exprs()[0].get());
-      emit(AsmInstr{OpCode::MOV, {reg("rax")}, {reg(e1)}});
-    }
-    emit(AsmInstr{OpCode::LEAVE, {}, {}});
     emit(AsmInstr{OpCode::RET, {}, {}});
     return;
   }
 
   throw std::runtime_error("Munch failed: Unrecognized Statement!"
                            + s->to_string());
+}
+
+std::vector<Instruction> Tiler::munch(const std::vector<std::unique_ptr<ir::Stmt>> &stmts) {
+  if(current_frame_ == nullptr) throw std::runtime_error("Tiler has nullptr for current_frame_ field. ");
+  for (const auto &stmt : stmts) {
+    munchStmt(stmt.get());
+  }
+  return std::move(ilist_);
+}
+
+std::unique_ptr<codegen::AsmUnit> Tiler::tile(ir::CompUnit& comp){
+  auto root = std::make_unique<codegen::AsmUnit>();
+
+  for(auto& [name, val] : comp.data()){
+    root->data.push_back({val.name(), val.data()});
+  };
+
+  for(auto& [og_name, decl] : comp.functions()){
+    auto& body = decl->body();
+    auto* seq = dynamic_cast<eta::ir::SSeq *>(&body);
+    std::vector<std::unique_ptr<eta::ir::Stmt>>& linear_stmts = seq->stmts();
+    Frame f = {decl->name()};
+    current_frame_ = &f;
+    auto ilist = munch(linear_stmts);
+    codegen::AsmFunction func = {.frame = *current_frame_, .instrs=std::move(ilist)};
+    std::cout << decl->name() << std::endl;
+    root->functions.push_back(std::move(func));
+  }
+
+  return root;
 }
 
 } // namespace eta::codegen

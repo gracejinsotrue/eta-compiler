@@ -10,95 +10,101 @@
 
 #pragma once
 
-#include "temp_map.hpp"
 #include <algorithm>
 #include <string>
 #include <unordered_set>
 #include <vector>
+#include <variant>
+#include <array>
+#include "assembly.hpp"
 
-// forward declaration
-namespace eta::codegen {
-class MemOper;
-class AsmFunction;
-enum class OpCode;
-} // namespace eta::codegen
 
 namespace eta::codegen {
-struct Frame : public TempMap {
+  
+/* Location of a value: abstract temporary or inside the memory. */  
+using Location = std::variant<std::string, codegen::MemOper>;
+using Instruction = std::variant<codegen::AsmInstr, codegen::AsmLabel>;
+
+enum class Reg : uint8_t {
+  rax, rbx, rcx, rdx, rsi, rdi, rbp, rsp,
+  r8,  r9,  r10, r11, r12, r13, r14, r15,
+  VIRTUAL
+};
+
+
+class Frame {
+private:
+  int spill_slots = 0;
+  int num_returns = 0;
+  std::unordered_set<std::string> used_callee_saved;
+
+  static constexpr std::array<Reg, 6> callee_saved = {
+        Reg::rbx, Reg::r12, Reg::r13, Reg::r14, Reg::r15, Reg::rbp
+  };
+
+  static constexpr std::array<Reg, 9> caller_saved = {
+      Reg::rax, Reg::rcx, Reg::rdx, Reg::rsi, Reg::rdi, 
+      Reg::r8,  Reg::r9,  Reg::r10, Reg::r11
+  };
+
+  static constexpr std::array<Reg, 14> allocatable = {
+      Reg::rax, Reg::rbx, Reg::rcx, Reg::rdx, Reg::rsi, Reg::rdi,
+      Reg::r8,  Reg::r9,  Reg::r10, Reg::r11, Reg::r12, Reg::r13, 
+      Reg::r14, Reg::r15
+  };
+
+  static constexpr std::array<Reg, 6> arg_regs = {
+      Reg::rdi, Reg::rsi, Reg::rdx, Reg::rcx, Reg::r8, Reg::r9
+  };
+
+public:
+  std::string name; 
 
   Frame(std::string n) : name(n) {}
 
-  std::string name;   // function name
-  int frame_size = 0; // total bytes allocated, finalized after coloring
+  /* Get the location of argument: abstract temporary or memory. Called by Tiler. */
+  Location get_arg_location(int arg_index) const;
 
-  // ── Register classes ─────────────────────────────────────────────────────
-  static const std::vector<std::string> &callee_saved() {
-    static const std::vector<std::string> callee_saved_regs
-        = {"rbx", "r12", "r13", "r14", "r15", "rbp"};
-    return callee_saved_regs;
-  }
+  /* Returns where in memory to spill a temporary. Called by Register allocator. */
+  MemOper alloc_spill_slot();
 
-  static const std::vector<std::string> &caller_saved() {
-    static const std::vector<std::string> caller_saved_regs
-        = {"rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11"};
-    return caller_saved_regs;
-  }
+  /* Setter for the set of callee saved registers used. */
+  void set_used_callee_saved(std::unordered_set<std::string> regs);
 
-  // All registers available for coloring (caller + callee saved, minus rsp)
-  static const std::vector<std::string> &allocatable() {
-    static const std::vector<std::string> regs
-        = {"rax", "rbx", "rcx", "rdx", "rsi", "rdi", "r8",
-           "r9",  "r10", "r11", "r12", "r13", "r14", "r15"};
-    return regs;
-  }
+  /* Returns the size of this frame. */
+  size_t get_frame_size() const;
 
+  /* Returns the assembly instructions to replace abstract _ARG temporaries with physical ones.*/
+  std::vector<Instruction> proc_entry_exit_1(int num_args);
+
+  void proc_entry_exit_2(std::vector<Instruction>& instrs);
+
+  /* Inserts epilogue and prologue */
+  std::vector<Instruction> proc_entry_exit_3(const std::vector<Instruction>& body);
+  
   static const std::vector<std::string> get_implicit_defs(OpCode op);
 
   static const std::vector<std::string> get_implicit_uses(OpCode op);
 
-  // ── Calling convention ────────────────────────────────────────────────────
-
-  /* Called by instruction selector. */
-  static const std::vector<std::string> &arg_regs() {
-    static const std::vector<std::string> regs
-        = {"rdi", "rsi", "rdx", "rcx", "r8", "r9"};
-    return regs;
+  static constexpr bool is_real_register(Reg temp) {
+    return temp != Reg::VIRTUAL && temp != Reg::rsp; 
   }
 
-  static const std::string &arg_reg(size_t i) { return arg_regs()[i]; }
-
-  static size_t max_reg_args() { return arg_regs().size(); }
-
-  // ── Spill slot allocation ─────────────────────────────────────────────────
-
-  // Called by register allocator when a temp must be spilled.
-  // Grows frame_size by 8, returns a MemOper of [rbp - frame_size]
-  MemOper alloc_local();
-
-  // ── Prologue / epilogue (procEntryExit) ───────────────────────────────────
-
-  // Called once after codegen.
-  // Prepend/append instructions to instrs to:
-  //   - emit label, push rbp, mov rbp rsp, sub rsp frame_size
-  //   - save/restore callee-saved registers that appear in `used`
-  //   - emit leave + ret
-  // `used` is the set of physical registers the allocator actually colored
-  // into.
-  void proc_entry_exit(AsmFunction &func,
-                       const std::unordered_set<std::string> &used_regs);
-
-  // inherited from TempMap
-  std::optional<std::string> to_string(const std::string &temp) override {
-    if (is_real_register(temp))
-      return temp;
-    return std::nullopt;
+  static constexpr Reg arg_reg(size_t i) { 
+      return arg_regs[i]; 
   }
 
-  const bool is_real_register(const std::string &temp) {
-    static const std::unordered_set<std::string> regs
-        = {"rax", "rbx", "rcx", "rdx", "rsi", "rdi", "r8",
-           "r9",  "r10", "r11", "r12", "r13", "r14", "r15"};
-    return regs.count(temp);
+  static constexpr size_t max_reg_args() { 
+      return arg_regs.size(); 
+  }
+
+  static constexpr std::string_view to_string(Reg r) {
+    constexpr std::array<std::string_view, 16> names = {
+        "rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rbp", "rsp",
+        "r8",  "r9",  "r10", "r11", "r12", "r13", "r14", "r15"
+    };
+    if (r == Reg::VIRTUAL) return "VIRTUAL";
+    return names[static_cast<uint8_t>(r)];
   }
 };
 } // namespace eta::codegen

@@ -610,14 +610,16 @@ public:
 class FuncDecl : public Node {
 private:
   std::string name_;
+  size_t num_args_;
   std::unique_ptr<Stmt> body_;
 
 public:
-  FuncDecl(std::string name, std::unique_ptr<Stmt> body)
+  FuncDecl(std::string name, size_t num_args, std::unique_ptr<Stmt> body)
       : name_(name), body_(std::move(body)) {}
   std::string name() { return name_; }
   Stmt &body() { return *body_; }
   std::unique_ptr<Stmt> &body_ptr() { return body_; }
+  size_t num_args() { return num_args_; }
   std::string to_string(size_t depth = 0) override;
   WITH_ACCEPT_IR()
 };

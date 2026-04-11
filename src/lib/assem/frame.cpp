@@ -2,15 +2,13 @@
 #include "assembly.hpp"
 
 namespace eta::codegen {
-MemOper Frame::alloc_local() {
-  frame_size += 8;
-  return {"rbp", std::nullopt, 0, -frame_size};
-};
 
-void Frame::proc_entry_exit(AsmFunction &func,
-                            const std::unordered_set<std::string> &used_regs) {
+Location Frame::get_arg_location(int arg_index) const {
+  if(arg_index > max_reg_args()) {
+    
+  }
+}
 
-};
 
 const TempList Frame::get_implicit_uses(OpCode op) {
   switch (op) {

@@ -17,7 +17,7 @@ std::unique_ptr<CompUnit> Linearizer::linearize(CompUnit &root) {
         = lower_function(*old_decl);
     auto sseq = std::make_unique<SSeq>(std::move(lowered_stmts));
     auto new_decl
-        = std::make_unique<FuncDecl>(old_decl->name(), std::move(sseq));
+        = std::make_unique<FuncDecl>(old_decl->name(), old_decl->num_args(), std::move(sseq));
     new_root->functions().emplace(og_name, std::move(new_decl));
   }
 
