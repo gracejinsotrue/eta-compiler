@@ -247,9 +247,7 @@ void IRTranslator::visit(ast::BinaryExpr &node) {
     break;
 
   default:
-    auto left = trans_expr(node.left());
-    auto right = trans_expr(node.right());
-    result_ = binop(op, std::move(left), std::move(right));
+    result_ = binop(op, std::move(le), std::move(re));
     break;
   }
 }

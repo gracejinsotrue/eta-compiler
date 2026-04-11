@@ -495,6 +495,13 @@ temp::Temp Tiler::munchExpr(ir::Expr *e) {
     return dest_reg;
   }
 
+  ir::Name* n1;
+  if (match(e, name(n1))) {
+    auto dest = temp::Temp::make();
+    emit(AsmInstr(OpCode::LEA, {reg(dest)}, {MemOper{std::nullopt, std::nullopt, 1, 0, n1->name()}}));
+    return dest;
+  }
+
   throw std::runtime_error("No tile matched!");
 }
 

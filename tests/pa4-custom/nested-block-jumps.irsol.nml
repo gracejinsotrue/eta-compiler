@@ -1,0 +1,22 @@
+start
+walk-start
+frame 0
+zero-enter
+zero-left
+zero-right
+zero-exit
+frame 1
+one-enter
+one-deep-true
+one-exit
+frame 2
+many-enter
+even 2
+odd 1
+many-exit
+walk-end
+-1
+12
+10
+108
+done
