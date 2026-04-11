@@ -114,7 +114,7 @@ std::string ExpStmt::to_string(size_t depth) {
 }
 
 std::string Phi::to_string(size_t depth) {
-  return ADD_DEPTH(std::format("({} ← 𝜙({}))", dest_, join(vars_, ", ")));
+  return ADD_DEPTH(std::format("({} ← 𝜙({}))", dest_.to_string(), join(vars_, ", ")));
 }
 
 } // namespace eta::ir

@@ -104,6 +104,9 @@ private:
 public:
   std::string name;
 
+  /* For backward compatibility */
+  Label() = default;
+
   /* Copy constructor */
   Label(const Label& other) { name = other.name; }
 
