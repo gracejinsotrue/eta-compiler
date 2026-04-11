@@ -1,0 +1,5 @@
+PASS test1: false & expr did not evaluate rhs
+PASS test2: true | expr did not evaluate rhs
+false PASS test3: false & expr as arg did not evaluate rhs
+PASS test4: return (true | expr) did not evaluate rhs
+PASS test5: nested expr short-circuit correct

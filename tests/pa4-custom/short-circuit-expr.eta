@@ -1,0 +1,69 @@
+use io
+use conv
+
+// Side-effecting function: prints and increments a counter.
+// If short-circuiting works, this should NOT be called when skippable.
+count: int = 0
+
+bump(): bool {
+    count = count + 1
+    return true
+}
+
+main(args: int[][]) {
+    // --- Test 1: false & bump() as an EXPRESSION value ---
+    // Short-circuit AND: left is false, so bump() must NOT execute.
+    count = 0
+    r1: bool = false & bump()
+    if (count != 0) {
+        println("FAIL test1: false & bump() called rhs (count=" + unparseInt(count) + ")")
+    } else {
+        println("PASS test1: false & expr did not evaluate rhs")
+    }
+
+    // --- Test 2: true | bump() as an EXPRESSION value ---
+    // Short-circuit OR: left is true, so bump() must NOT execute.
+    count = 0
+    r2: bool = true | bump()
+    if (count != 0) {
+        println("FAIL test2: true | bump() called rhs (count=" + unparseInt(count) + ")")
+    } else {
+        println("PASS test2: true | expr did not evaluate rhs")
+    }
+
+    // --- Test 3: pass short-circuit expr as a function argument ---
+    count = 0
+    print_bool(false & bump())
+    if (count != 0) {
+        println("FAIL test3: false & bump() as arg called rhs")
+    } else {
+        println("PASS test3: false & expr as arg did not evaluate rhs")
+    }
+
+    // --- Test 4: return short-circuit expr from a function ---
+    count = 0
+    _  = ret_sc()
+    if (count != 0) {
+        println("FAIL test4: return (true | bump()) called rhs")
+    } else {
+        println("PASS test4: return (true | expr) did not evaluate rhs")
+    }
+
+    // --- Test 5: nested expression context: x = (false & bump()) | (true & bump()) ---
+    // Only the second bump() should fire (true & bump()), first should short-circuit.
+    count = 0
+    r5: bool = (false & bump()) | (true & bump())
+    if (count != 1) {
+        println("FAIL test5: expected count=1, got " + unparseInt(count))
+    } else {
+        println("PASS test5: nested expr short-circuit correct")
+    }
+}
+
+print_bool(b: bool) {
+    if (b) print("true ") else print("false ")
+}
+
+ret_sc(): bool {
+    return true | bump()
+}
