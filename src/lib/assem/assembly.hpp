@@ -122,7 +122,17 @@ struct MemOper {
   std::optional<RegOper> index;
   uint8_t scale = 1;
   int64_t disp = 0;
+  std::optional<std::string> label;
+
   std::string to_string() const {
+    if(label){
+      if(disp > 0){
+        return "[" + label.value() + std::to_string(disp) + "]";
+      } else {
+        return "[" + label.value() + "]";
+      }
+    };
+
     std::string res = "[";
     bool has_reg = false;
 
