@@ -55,7 +55,8 @@ temp::Temp Tiler::munchExpr(ir::Expr *e) {
     if (s == 2 || s == 4 || s == 8) { // NOT 1 — no base+scale=1 without base
       auto r = munchExpr(e1);
       auto dest = temp::Temp::make();
-      emit(AsmInstr(OpCode::MOV, {reg(dest)}, {mem(std::nullopt, r, s, c2->value())}));
+      emit(AsmInstr(OpCode::MOV, {reg(dest)},
+                    {mem(std::nullopt, r, s, c2->value())}));
       return dest;
     }
   }
@@ -82,7 +83,8 @@ temp::Temp Tiler::munchExpr(ir::Expr *e) {
       || match(e, mem(binop(OpType::ADD, const_(c1), expr(e1))))) {
     auto base_reg = munchExpr(e1);
     auto dest_reg = temp::Temp::make();
-    emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {mem(base_reg, std::nullopt, 1, c1->value())}));
+    emit(AsmInstr(OpCode::MOV, {reg(dest_reg)},
+                  {mem(base_reg, std::nullopt, 1, c1->value())}));
     return dest_reg;
   }
 
@@ -98,7 +100,8 @@ temp::Temp Tiler::munchExpr(ir::Expr *e) {
   if (match(e, mem(const_(c1)))) {
     int64_t absolute_address = c1->value();
     auto dest_reg = temp::Temp::make();
-    emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {mem(std::nullopt, std::nullopt, 1, absolute_address)}));
+    emit(AsmInstr(OpCode::MOV, {reg(dest_reg)},
+                  {mem(std::nullopt, std::nullopt, 1, absolute_address)}));
     return dest_reg;
   }
 
@@ -106,7 +109,8 @@ temp::Temp Tiler::munchExpr(ir::Expr *e) {
   if (match(e, mem(expr(e1)))) {
     auto base_reg = munchExpr(e1);
     auto dest_reg = temp::Temp::make();
-    emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {mem(base_reg, std::nullopt, 1, 0)}));
+    emit(AsmInstr(OpCode::MOV, {reg(dest_reg)},
+                  {mem(base_reg, std::nullopt, 1, 0)}));
     return dest_reg;
   }
 
@@ -146,7 +150,8 @@ temp::Temp Tiler::munchExpr(ir::Expr *e) {
   if (match(e, binop(OpType::ADD, expr(e1), const_(c1)))) {
     auto base_reg = munchExpr(e1);
     auto dest_reg = temp::Temp::make();
-    emit(AsmInstr(OpCode::LEA, {reg(dest_reg)}, {mem(base_reg, std::nullopt, 1, c1->value())}));
+    emit(AsmInstr(OpCode::LEA, {reg(dest_reg)},
+                  {mem(base_reg, std::nullopt, 1, c1->value())}));
     return dest_reg;
   }
 
@@ -492,15 +497,14 @@ void Tiler::munchStmt(Stmt *s) {
   Temp *t = nullptr;
   Temp *t2 = nullptr;
 
-  // View-shift 
-  if(match(s, move(temp(t), temp(t2)))){
-    if(t2->value().kind == temp::Temp::Kind::ARG){
+  // View-shift
+  if (match(s, move(temp(t), temp(t2)))) {
+    if (t2->value().kind == temp::Temp::Kind::ARG) {
       int arg_num = t2->value().idx;
       Location loc = current_frame_->get_arg_location(arg_num);
-      if (auto* reg_alt = std::get_if<RegType>(&loc)) {
+      if (auto *reg_alt = std::get_if<RegType>(&loc)) {
         emit(AsmInstr(OpCode::MOV, {reg(t->value())}, {reg(*reg_alt)}));
-      } 
-      else if (auto* mem = std::get_if<MemOper>(&loc)) {
+      } else if (auto *mem = std::get_if<MemOper>(&loc)) {
         emit(AsmInstr(OpCode::MOV, {reg(t->value())}, {*mem}));
       }
     }
@@ -522,7 +526,8 @@ void Tiler::munchStmt(Stmt *s) {
     temp::Temp addr_reg = munchExpr(dest_expr);
     temp::Temp val_reg = munchExpr(src_expr);
     // Emits: MOV [addr_reg], val_reg
-    emit(AsmInstr(OpCode::MOV, {mem(addr_reg, std::nullopt, 1, 0)}, {reg(val_reg)}));
+    emit(AsmInstr(OpCode::MOV, {mem(addr_reg, std::nullopt, 1, 0)},
+                  {reg(val_reg)}));
     return;
   }
 
@@ -655,10 +660,26 @@ void Tiler::munchStmt(Stmt *s) {
 
     return;
   }
+  // RETURN w/ no values
+  if (auto *ret = as<ir::Return>(s)) {
+    return;
+  }
 
-  // TODO: this is temporary.
+  // RETURN w/ values
   if (auto *ret = as<ir::Return2>(s)) {
-    emit(AsmInstr{OpCode::RET, {}, {}});
+    auto &exprs = ret->exprs();
+
+    if (exprs.size() >= 1) {
+      auto t1 = munchExpr(exprs[0].get());
+      emit(AsmInstr(OpCode::MOV, {reg(rax)}, {reg(t1)}));
+    }
+    if (exprs.size() >= 2) {
+      auto t2 = munchExpr(exprs[1].get());
+      emit(AsmInstr(OpCode::MOV, {reg(rdx)}, {reg(t2)}));
+    }
+
+    emit(AsmInstr(OpCode::LEAVE, {}));
+    emit(AsmInstr(OpCode::RET, {}));
     return;
   }
 
@@ -666,29 +687,32 @@ void Tiler::munchStmt(Stmt *s) {
                            + s->to_string());
 }
 
-std::vector<Instruction> Tiler::munch(const std::vector<std::unique_ptr<ir::Stmt>> &stmts) {
-  if(current_frame_ == nullptr) throw std::runtime_error("Tiler has nullptr for current_frame_ field. ");
+std::vector<Instruction>
+Tiler::munch(const std::vector<std::unique_ptr<ir::Stmt>> &stmts) {
+  if (current_frame_ == nullptr)
+    throw std::runtime_error("Tiler has nullptr for current_frame_ field. ");
   for (const auto &stmt : stmts) {
     munchStmt(stmt.get());
   }
   return std::move(ilist_);
 }
 
-std::unique_ptr<codegen::AsmUnit> Tiler::tile(ir::CompUnit& comp){
+std::unique_ptr<codegen::AsmUnit> Tiler::tile(ir::CompUnit &comp) {
   auto root = std::make_unique<codegen::AsmUnit>();
 
-  for(auto& [name, val] : comp.data()){
+  for (auto &[name, val] : comp.data()) {
     root->data.push_back({val.name(), val.data()});
   };
 
-  for(auto& [og_name, decl] : comp.functions()){
-    auto& body = decl->body();
-    auto* seq = dynamic_cast<eta::ir::SSeq *>(&body);
-    std::vector<std::unique_ptr<eta::ir::Stmt>>& linear_stmts = seq->stmts();
+  for (auto &[og_name, decl] : comp.functions()) {
+    auto &body = decl->body();
+    auto *seq = dynamic_cast<eta::ir::SSeq *>(&body);
+    std::vector<std::unique_ptr<eta::ir::Stmt>> &linear_stmts = seq->stmts();
     Frame f = {decl->name()};
     current_frame_ = &f;
     auto ilist = munch(linear_stmts);
-    codegen::AsmFunction func = {.frame = *current_frame_, .instrs=std::move(ilist)};
+    codegen::AsmFunction func
+        = {.frame = *current_frame_, .instrs = std::move(ilist)};
     std::cout << decl->name() << std::endl;
     root->functions.push_back(std::move(func));
   }
