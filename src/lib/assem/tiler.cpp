@@ -437,6 +437,51 @@ temp::Temp Tiler::munchExpr(ir::Expr *e) {
     return dest;
   }
 
+  // GEQ:
+
+  // e1 >= c
+  if (match(e, binop(OpType::GEQ, expr(e1), const_(c1)))) {
+    auto t1 = munchExpr(e1);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {imm(c1->value())}));
+    emit(AsmInstr(OpCode::SETGE, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
+  // e1 >= e2
+  if (match(e, binop(OpType::GEQ, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {reg(t2)}));
+    emit(AsmInstr(OpCode::SETGE, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
+  // ULT
+  // e1 <u c
+  if (match(e, binop(OpType::ULT, expr(e1), const_(c1)))) {
+    auto t1 = munchExpr(e1);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {imm(c1->value())}));
+    emit(AsmInstr(OpCode::SETB, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
+  // e1 <u e2
+  if (match(e, binop(OpType::ULT, expr(e1), expr(e2)))) {
+    auto t1 = munchExpr(e1);
+    auto t2 = munchExpr(e2);
+    emit(AsmInstr(OpCode::CMP, {reg(t1)}, {reg(t2)}));
+    emit(AsmInstr(OpCode::SETB, {reg("rax")}));
+    auto dest = VarGen::make_temp();
+    emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg("rax")}));
+    return dest;
+  }
+
   throw std::runtime_error("No tile matched!");
 }
 
@@ -520,6 +565,94 @@ void Tiler::munchStmt(Stmt *s) {
   if (auto *lbl = as<ir::Label>(s)) {
     // Assuming your Instruction variant supports raw Labels
     emit(AsmLabel{lbl->name()});
+    return;
+  }
+
+  // SCALL
+
+  // 6. FUNCTION CALL
+  if (auto *call = as<ir::SCall>(s)) {
+    auto &args = call->args();
+    size_t n_args = args.size();
+    size_t m = call->n_rets();
+
+    // T[t1, e1] ... T[tn, en]
+    std::vector<std::string> arg_temps;
+    for (size_t i = 0; i < n_args; i++) {
+      arg_temps.push_back(munchExpr(args[i].get()));
+    }
+    // sub rsp, 8*m-2
+    // mov rdi, rsp
+
+    bool multi_ret = (m > 2);
+    if (multi_ret) {
+      emit(AsmInstr(OpCode::SUB, {reg("rsp")},
+                    {imm(static_cast<int64_t>(8 * (m - 2)))}));
+      emit(AsmInstr(OpCode::MOV, {reg("rdi")}, {reg("rsp")}));
+    }
+
+    // if multi ret fails we do nothing and get normal 6 register slots
+    size_t max_reg = multi_ret ? 5 : 6;
+    size_t n_reg_args = std::min(n_args, max_reg);
+    size_t n_stack_args = (n_args > max_reg) ? n_args - max_reg : 0;
+
+    // align stack and push stack arg
+    // T [ tn, en]
+    // also stack pointer must always be 16 byte aligned
+    bool padding = (n_stack_args % 2 != 0);
+    if (padding) {
+      emit(AsmInstr(OpCode::SUB, {reg("rsp")}, {imm(8)})); // padding
+    }
+    // push tn
+    // stack must be pushed in reverse order
+    for (size_t i = n_args; i > max_reg; i--) {
+      emit(AsmInstr(OpCode::PUSH, {}, {reg(arg_temps[i - 1])}));
+    }
+
+    // mov r9, t6
+    //...
+    // mov rdi, t2
+    // mov rsi, t1
+    // call f
+    // move register args into rdi, rsi, rdx, rcx, r8, r9
+    for (size_t i = 0; i < n_reg_args; i++) {
+      size_t reg_idx = multi_ret ? (i + 1) : i;
+      emit(AsmInstr(OpCode::MOV, {reg(Frame::arg_reg(reg_idx))},
+                    {reg(arg_temps[i])}));
+    }
+
+    // emit call
+    auto *target_name = as<ir::Name>(&call->target());
+    emit(AsmInstr(OpCode::CALL, {}, {}, target_name->name()));
+
+    // MOV RV1, rax
+    // MOV RV2, rdx
+    // add rsp, 8*(n-6)
+
+    // mov RV1, rax
+    // mov RV2, rdx
+    // pop RV3
+    //...
+    // pop RVm
+
+    size_t clean = (n_stack_args + (padding ? 1 : 0)) * 8;
+    if (clean > 0) {
+      emit(AsmInstr(OpCode::ADD, {reg("rsp")},
+                    {imm(static_cast<int64_t>(clean))}));
+    }
+
+    if (m >= 1) {
+      emit(AsmInstr(OpCode::MOV, {reg("_RV1")}, {reg("rax")}));
+    }
+    if (m >= 2) {
+      emit(AsmInstr(OpCode::MOV, {reg("_RV2")}, {reg("rdx")}));
+    }
+
+    // pop extra return values for m > 2
+    for (size_t i = 3; i <= m; i++) {
+      emit(AsmInstr(OpCode::POP, {reg("_RV" + std::to_string(i))}));
+    }
+
     return;
   }
 
