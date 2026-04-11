@@ -58,36 +58,36 @@ enum class OpCode {
   DEC,
 };
 
-enum class Reg : uint8_t {
+enum class PhysicalReg : uint8_t {
   rax, rbx, rcx, rdx, rsi, rdi, rbp, rsp,
   r8,  r9,  r10, r11, r12, r13, r14, r15,
   VIRTUAL
 };
 
 
-inline constexpr std::string_view reg_to_string(Reg r) {
+inline constexpr std::string_view reg_to_string(PhysicalReg r) {
   constexpr std::array<std::string_view, 16> names = {
       "rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rbp", "rsp",
       "r8",  "r9",  "r10", "r11", "r12", "r13", "r14", "r15"
   };
-  if (r == Reg::VIRTUAL) return "VIRTUAL";
+  if (r == PhysicalReg::VIRTUAL) return "VIRTUAL";
   return names[static_cast<uint8_t>(r)];
 }
 
 
-using RegType = std::variant<temp::Temp, Reg>;
+using RegType = std::variant<temp::Temp, PhysicalReg>;
 using RegList = std::vector<RegType>;
 
 /* A type for register operand */
 struct RegOper {
-  std::variant<temp::Temp, Reg> reg;
+  std::variant<temp::Temp, PhysicalReg> reg;
 
   std::string to_string() const {
     return std::visit([](auto&& arg) -> std::string {
       using T = std::decay_t<decltype(arg)>;
       if constexpr (std::is_same_v<T, temp::Temp>) {
         return arg.to_string();
-      } else if constexpr (std::is_same_v<T, Reg>) {
+      } else if constexpr (std::is_same_v<T, PhysicalReg>) {
         std::string s{codegen::reg_to_string(arg)};
         return s;
       }

@@ -3,9 +3,9 @@
 
 namespace eta::codegen {
 
-using RegType = std::variant<temp::Temp, Reg>;
+using RegType = std::variant<temp::Temp, PhysicalReg>;
 using RegList = std::vector<RegType>;
-using enum Reg;
+using enum PhysicalReg;
 
 Location Frame::get_arg_location(int arg_index) const {
   if(arg_index > max_reg_args()) {

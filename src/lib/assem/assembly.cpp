@@ -3,7 +3,7 @@
 
 namespace eta::codegen {
 
-using RegType = std::variant<temp::Temp, Reg>;
+using RegType = std::variant<temp::Temp, PhysicalReg>;
 using RegList = std::vector<RegType>;
 
 RegList AsmInstr::def() {

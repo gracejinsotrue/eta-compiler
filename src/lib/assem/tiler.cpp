@@ -3,7 +3,7 @@
 
 namespace eta::codegen {
 using namespace eta::ir;
-using enum Reg;
+using enum PhysicalReg;
 
 /* Note: you need to order pattern matches from complex to simple. */
 temp::Temp Tiler::munchExpr(ir::Expr *e) {
@@ -242,10 +242,10 @@ temp::Temp Tiler::munchExpr(ir::Expr *e) {
   if (match(e, binop(OpType::HMUL, expr(e1), expr(e2)))) {
     auto t1 = munchExpr(e1);
     auto t2 = munchExpr(e2);
-    emit(AsmInstr(OpCode::MOV, {reg(Reg::rax)}, {reg(t1)}));
+    emit(AsmInstr(OpCode::MOV, {reg(PhysicalReg::rax)}, {reg(t1)}));
     emit(AsmInstr(OpCode::IMUL, {}, {reg(t2)})); // rdx:rax = rax * t2
     auto dest = temp::Temp::make();
-    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(Reg::rdx)}));
+    emit(AsmInstr(OpCode::MOV, {reg(dest)}, {reg(PhysicalReg::rdx)}));
     return dest;
   }
   // shifts
@@ -464,7 +464,6 @@ void Tiler::munchStmt(Stmt *s) {
 
   // 1. REGISTER STORE (Move to Temp)
   // Matches: MOVE(TEMP(t), e)
-  Temp *t = nullptr;
   if (match(s, move(temp(t), expr(src_expr)))) {
     temp::Temp src_reg = munchExpr(src_expr);
     // We don't allocate a new temp here, we write directly to the target Temp!

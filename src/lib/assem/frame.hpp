@@ -22,34 +22,35 @@
 namespace eta::codegen {
   
 /* Location of a value: abstract temporary or inside the memory. */  
-using Location = std::variant<std::string, codegen::MemOper>;
+using Location = std::variant<temp::Temp, codegen::MemOper>;
 using Instruction = std::variant<codegen::AsmInstr, codegen::AsmLabel>;
-using RegType = std::variant<temp::Temp, Reg>;
+using RegType = std::variant<temp::Temp, PhysicalReg>;
 using RegList = std::vector<RegType>;
+using enum PhysicalReg;
 
 class Frame {
 private:
   int spill_slots = 0;
   int num_returns = 0;
-  std::unordered_set<std::string> used_callee_saved;
+  std::unordered_set<temp::Temp> used_callee_saved;
 
-  static constexpr std::array<Reg, 6> callee_saved = {
-        Reg::rbx, Reg::r12, Reg::r13, Reg::r14, Reg::r15, Reg::rbp
+  static constexpr std::array<PhysicalReg, 6> callee_saved = {
+        rbx, r12, r13, r14, r15, rbp
   };
 
-  static constexpr std::array<Reg, 9> caller_saved = {
-      Reg::rax, Reg::rcx, Reg::rdx, Reg::rsi, Reg::rdi, 
-      Reg::r8,  Reg::r9,  Reg::r10, Reg::r11
+  static constexpr std::array<PhysicalReg, 9> caller_saved = {
+      rax, rcx, rdx, rsi, rdi, 
+      r8,  r9,  r10, r11
   };
 
-  static constexpr std::array<Reg, 14> allocatable = {
-      Reg::rax, Reg::rbx, Reg::rcx, Reg::rdx, Reg::rsi, Reg::rdi,
-      Reg::r8,  Reg::r9,  Reg::r10, Reg::r11, Reg::r12, Reg::r13, 
-      Reg::r14, Reg::r15
+  static constexpr std::array<PhysicalReg, 14> allocatable = {
+      rax, rbx, rcx, rdx, rsi, rdi,
+      r8,  r9,  r10, r11, r12, r13, 
+      r14, r15
   };
 
-  static constexpr std::array<Reg, 6> arg_regs = {
-      Reg::rdi, Reg::rsi, Reg::rdx, Reg::rcx, Reg::r8, Reg::r9
+  static constexpr std::array<PhysicalReg, 6> arg_regs = {
+      rdi, rsi, rdx, rcx, r8, r9
   };
 
 public:
@@ -81,15 +82,15 @@ public:
 
   static const RegList get_implicit_uses(OpCode op);
 
-  static constexpr bool is_real_register(Reg temp) {
-    return temp != Reg::VIRTUAL && temp != Reg::rsp; 
+  static constexpr bool is_real_register(PhysicalReg temp) {
+    return temp != VIRTUAL && temp != rsp; 
   }
 
-  static constexpr Reg arg_reg(size_t i) { 
+  static constexpr PhysicalReg arg_reg(size_t i) { 
       return arg_regs[i]; 
   }
 
-  static constexpr size_t max_reg_args() { 
+  static constexpr int max_reg_args() { 
       return arg_regs.size(); 
   }
 };
