@@ -23,9 +23,6 @@ public:
   void allocate(AsmUnit &unit);
 
 private:
-  void allocate_func(AsmFunction &func);
-  void rewrite_instr(AsmInstr &instr, std::vector<Instruction> &out);
-
   // Per-function state (reset at the start of each function)
   Frame *frame_ = nullptr;
   std::unordered_map<temp::Temp, MemOper> slot_map_;
@@ -36,8 +33,12 @@ private:
   // True if `name` is non-empty and not a physical register
   bool is_abstract(const RegType &reg) const;
 
-  static constexpr std::array<PhysicalReg, 3> SCRATCH
-      = {PhysicalReg::r10, PhysicalReg::r11, PhysicalReg::r12};
+  void allocate_func(AsmFunction &func);
+  void rewrite_instr(AsmInstr &instr, std::vector<Instruction> &out);
+
+  static constexpr std::array<PhysicalReg, 3> SCRATCH = {
+    PhysicalReg::r10, PhysicalReg::r11, PhysicalReg::r12
+};
   static constexpr size_t NUM_SCRATCH = 3;
 };
 

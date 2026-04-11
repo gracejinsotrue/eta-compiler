@@ -27,11 +27,24 @@ using RegList = std::vector<RegType>;
 using enum PhysicalReg;
 using Location = std::variant<RegType, codegen::MemOper>;
 
+/**
+ * Layout
+ * ------------------
+ * | return address |
+ * ------------------
+ * | rbp of caller  |
+ * ------------------ } align 16 bytes by "and rsp -16".
+ * |saved registers |
+ * | spilled temps	|
+ * ------------------ - below is optional: depends on the subroutine
+ * | extra returns  | } filled by subroutine with offsets from rdi. Popped by caller.
+ * ------------------
+ * | extra args			| } read by subroutine with offsets from rbp. Removed by caller.
+ * ------------------
+ */
+
 class Frame {
 private:
-  int spill_slots = 0;
-  int num_returns = 0;
-  std::unordered_set<PhysicalReg> used_callee_saved;
 
   static constexpr std::array<PhysicalReg, 6> callee_saved
       = {rbx, r12, r13, r14, r15, rbp};
@@ -46,15 +59,21 @@ private:
       = {rdi, rsi, rdx, rcx, r8, r9};
 
 public:
-  std::string name;
+  std::string name; 
+	std::unordered_set<PhysicalReg> used_callee_saved;
+  size_t spill_slots = 0;
+  size_t num_extra_returns = 0;
+	size_t num_extra_args = 0;
 
   Frame(std::string n) : name(n) {}
 
   /* Get the location of argument: register or memory. Called by Tiler. */
   Location get_arg_location(size_t arg_index) const;
 
-  /* Returns where in memory to spill a temporary. Called by Register allocator.
-   */
+	/* Get the location of return value: register or memory. */
+	Location get_return_location(size_t ret_index) const;
+
+  /* Returns where in memory to spill a temporary. Called by Register allocator. */
   MemOper alloc_spill_slot();
 
   /* Setter for the set of callee saved registers used. */
@@ -62,7 +81,13 @@ public:
     used_callee_saved = std::move(regs);
   }
 
-  /* Returns the size of this frame. */
+
+	/** Returns the size of this frame, which is strictly:
+	 * - saved registers
+	 * - spilled temps
+	 * - extra returns
+	 * - extra args
+	*/
   size_t get_frame_size() const;
 
   /* Returns the assembly instructions to replace abstract _ARG temporaries with
@@ -72,10 +97,12 @@ public:
   void proc_entry_exit_2(std::vector<Instruction> &instrs);
 
   /* Inserts epilogue and prologue */
-  std::vector<Instruction> proc_entry_exit_3(std::vector<Instruction> &body);
-
+  std::vector<Instruction> proc_entry_exit_3(std::vector<Instruction>& body);
+  
+  /* Physical registers defined implicitly by an opcode. */
   static const RegList get_implicit_defs(OpCode op);
 
+  /* Physical registers used implicitly by an opcode. */
   static const RegList get_implicit_uses(OpCode op);
 
   static constexpr bool is_real_register(PhysicalReg temp) {
