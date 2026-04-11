@@ -9,25 +9,25 @@
 namespace eta::temp {
 class Temp {
 private:
-  static uint64_t counter;
+  static int counter;
 
 public:
   enum Kind {
     NORMAL, ARG, RV, ERROR
   };
   
-  uint64_t idx;
+  int idx;
   Kind kind;
-  std::optional<uint64_t> subscript = std::nullopt;
+  std::optional<int> subscript = std::nullopt;
 
   static Temp make() { return {.idx = counter++, .kind = NORMAL}; }
-  static Temp make_arg(uint64_t i) { return {i, ARG}; }
-  static Temp make_rv(uint64_t i) { return {i, RV}; }
+  static Temp make_arg(int i) { return {i, ARG}; }
+  static Temp make_rv(int i) { return {i, RV}; }
   static Temp make_error() { return {0, ERROR}; }
 
   bool is_special() { return kind == ARG || kind == RV; }
 
-  Temp with_subscript(uint64_t s) const {
+  Temp with_subscript(int s) const {
     Temp t = *this;
     t.subscript = s;
     return t;
@@ -120,7 +120,7 @@ public:
 };
 
 
-inline uint64_t Temp::counter = 0;
+inline int Temp::counter = 0;
 inline uint64_t Label::counter = 0;
 
 }

@@ -16,7 +16,7 @@ private:
 
   /* Emits instruction mapped to an IR expression tree and returns
    * the name of temporary that stores that result. */
-  std::string munchExpr(ir::Expr *e);
+  temp::Temp munchExpr(ir::Expr *e);
   
   /* Emits instruction mapped to an IR statement. */
   void munchStmt(ir::Stmt *s);

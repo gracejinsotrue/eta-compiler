@@ -7,10 +7,9 @@
 #include <unordered_set>
 #include <variant>
 #include <vector>
+#include "backend-utils/fresh_gen.hpp"
 
 namespace eta::codegen {
-using TempList = std::vector<std::string>;
-
 // x86-64 opcodes used in abstract assembly
 enum class OpCode {
   MOV,
@@ -59,10 +58,42 @@ enum class OpCode {
   DEC,
 };
 
+enum class Reg : uint8_t {
+  rax, rbx, rcx, rdx, rsi, rdi, rbp, rsp,
+  r8,  r9,  r10, r11, r12, r13, r14, r15,
+  VIRTUAL
+};
+
+
+inline constexpr std::string_view reg_to_string(Reg r) {
+  constexpr std::array<std::string_view, 16> names = {
+      "rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rbp", "rsp",
+      "r8",  "r9",  "r10", "r11", "r12", "r13", "r14", "r15"
+  };
+  if (r == Reg::VIRTUAL) return "VIRTUAL";
+  return names[static_cast<uint8_t>(r)];
+}
+
+
+using RegType = std::variant<temp::Temp, Reg>;
+using RegList = std::vector<RegType>;
+
 /* A type for register operand */
 struct RegOper {
-  std::string name;
-  std::string to_string() const { return name; }
+  std::variant<temp::Temp, Reg> reg;
+
+  std::string to_string() const {
+    return std::visit([](auto&& arg) -> std::string {
+      using T = std::decay_t<decltype(arg)>;
+      if constexpr (std::is_same_v<T, temp::Temp>) {
+        return arg.to_string();
+      } else if constexpr (std::is_same_v<T, Reg>) {
+        std::string s{codegen::reg_to_string(arg)};
+        return s;
+      }
+      return "";
+    }, reg);
+  }
 };
 
 /* A type for immediate operand */
@@ -73,36 +104,40 @@ struct ImmOper {
 
 /* A type for memory operand: [base + index*scale + disp] */
 struct MemOper {
-  RegOper base;
+  std::optional<RegOper> base;
   std::optional<RegOper> index;
-  uint8_t scale;
-  int64_t disp;
+  uint8_t scale = 1;
+  int64_t disp = 0;
   std::string to_string() const {
     std::string res = "[";
-    if (!base.name.empty()) {
-      res += base.name;
+    bool has_reg = false;
+
+    if (base) {
+      res += base->to_string();
+      has_reg = true;
     }
 
-    if (index.has_value()) {
-      if (!base.name.empty())
-        res += " + ";
-      res += index.value().name;
-      if (scale > 1) {
-        res += "*" + std::to_string(scale);
-      }
+    if (index) {
+      if (has_reg) res += " + ";
+      res += index->to_string();
+      if (scale > 1) res += "*" + std::to_string(scale);
+      has_reg = true;
     }
 
     if (disp != 0) {
-      if (disp > 0 && (!base.name.empty() || index.has_value())) {
-        res += " + ";
-      } else if (disp < 0) {
-        res += " - ";
+      if (disp > 0 && has_reg) {
+        res += " + " + std::to_string(disp);
+      } else if (disp < 0 && has_reg) {
+        res += " - " + std::to_string(std::abs(disp));
+      } else {
+        // Handles absolute addresses like [-8] or [0x123]
+        res += std::to_string(disp);
       }
-      res += std::to_string(std::abs(disp));
+    } else if (!has_reg) {
+      res += "0"; // Case for [0]
     }
 
-    res += "]";
-    return res;
+    return res + "]";
   }
 };
 
@@ -116,8 +151,8 @@ struct AsmInstr {
   std::vector<Operand> dst_operands;
   std::optional<std::string> comment;
 
-  TempList def();
-  TempList use();
+  RegList def();
+  RegList use();
 
   AsmInstr(OpCode op, std::vector<Operand> dst = {},
            std::vector<Operand> src = {},
@@ -136,20 +171,26 @@ struct AsmLabel {
 
 
 // Factory functions
-inline Operand reg(std::string name) { return RegOper{std::move(name)}; }
+inline Operand reg(RegType r) { return RegOper{std::move(r)}; }
 
 inline Operand imm(int64_t val) { return ImmOper{val}; }
 
-// [base + disp]
-inline Operand mem(std::string base, int64_t disp = 0) {
-  return MemOper{RegOper{std::move(base)}, std::nullopt, 1, disp};
-}
+inline Operand mem(std::optional<RegType> base, 
+                   std::optional<RegType> index, 
+                   uint8_t scale, 
+                   int64_t disp) {
+    
+    auto wrap = [](std::optional<RegType>& r) -> std::optional<RegOper> {
+        if (!r) return std::nullopt;
+        return RegOper{std::move(*r)};
+    };
 
-// [base + index*scale + disp]
-inline Operand mem(std::string base, std::string index, uint8_t scale,
-                   int64_t disp = 0) {
-  return MemOper{RegOper{std::move(base)}, RegOper{std::move(index)}, scale,
-                 disp};
+    return MemOper{
+        .base = wrap(base),
+        .index = wrap(index),
+        .scale = scale,
+        .disp = disp
+    };
 }
 
 } // namespace eta::codegen

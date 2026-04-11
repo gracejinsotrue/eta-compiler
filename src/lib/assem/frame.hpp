@@ -24,13 +24,8 @@ namespace eta::codegen {
 /* Location of a value: abstract temporary or inside the memory. */  
 using Location = std::variant<std::string, codegen::MemOper>;
 using Instruction = std::variant<codegen::AsmInstr, codegen::AsmLabel>;
-
-enum class Reg : uint8_t {
-  rax, rbx, rcx, rdx, rsi, rdi, rbp, rsp,
-  r8,  r9,  r10, r11, r12, r13, r14, r15,
-  VIRTUAL
-};
-
+using RegType = std::variant<temp::Temp, Reg>;
+using RegList = std::vector<RegType>;
 
 class Frame {
 private:
@@ -82,9 +77,9 @@ public:
   /* Inserts epilogue and prologue */
   std::vector<Instruction> proc_entry_exit_3(const std::vector<Instruction>& body);
   
-  static const std::vector<std::string> get_implicit_defs(OpCode op);
+  static const RegList get_implicit_defs(OpCode op);
 
-  static const std::vector<std::string> get_implicit_uses(OpCode op);
+  static const RegList get_implicit_uses(OpCode op);
 
   static constexpr bool is_real_register(Reg temp) {
     return temp != Reg::VIRTUAL && temp != Reg::rsp; 
@@ -96,15 +91,6 @@ public:
 
   static constexpr size_t max_reg_args() { 
       return arg_regs.size(); 
-  }
-
-  static constexpr std::string_view to_string(Reg r) {
-    constexpr std::array<std::string_view, 16> names = {
-        "rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rbp", "rsp",
-        "r8",  "r9",  "r10", "r11", "r12", "r13", "r14", "r15"
-    };
-    if (r == Reg::VIRTUAL) return "VIRTUAL";
-    return names[static_cast<uint8_t>(r)];
   }
 };
 } // namespace eta::codegen
