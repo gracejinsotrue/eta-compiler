@@ -32,7 +32,7 @@ public:
 private:
   /* Returns a set of nodes where each variable is defined. I.e., var -> nodes
    */
-  std::unordered_map<std::string, NodeSet>
+  std::unordered_map<temp::Temp, NodeSet>
   compute_defsites(graph::BlockFlowGraph &g);
 
   /* Inserts phi functions to basic blocks.*/

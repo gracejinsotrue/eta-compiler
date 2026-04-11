@@ -19,7 +19,7 @@ using StmList = std::list<std::unique_ptr<ir::Stmt>>;
 
 void SSATransformer::validate_ssa(
     std::list<std::unique_ptr<canon::BasicBlock>> &blocks) {
-  std::unordered_map<std::string, ir::Stmt *> def_map;
+  std::unordered_map<temp::Temp, ir::Stmt *> def_map;
   util::DefUseVisitor collector;
 
   // for all statements:
@@ -28,10 +28,10 @@ void SSATransformer::validate_ssa(
       ir::Stmt *stmt = stmt_ptr.get();
       auto [defs, uses] = collector.get_def_use(*stmt);
 
-      for (const std::string &var : defs) {
+      for (const temp::Temp &var : defs) {
         // The Core SSA Requirement:
         if (def_map.count(var) > 0) {
-          std::cerr << "SSA Violation: Variable '" << var
+          std::cerr << "SSA Violation: Variable '" << var.to_string()
                     << "' defined multiple times.\n";
           std::cerr << "First def: " << def_map[var]->to_string() << "\n";
           std::cerr << "Second def: " << stmt->to_string() << "\n";
@@ -46,12 +46,12 @@ void SSATransformer::validate_ssa(
 SSATransformer::SSATransformer(){};
 
 // TODO: maybe improve this somehow.
-std::unordered_map<std::string, NodeSet>
+std::unordered_map<temp::Temp, NodeSet>
 SSATransformer::compute_defsites(graph::BlockFlowGraph &g) {
-  std::unordered_map<std::string, NodeSet> result;
+  std::unordered_map<temp::Temp, NodeSet> result;
   for (auto &node_ptr : g.nodes()) {
     Node *n = node_ptr.get();
-    for (const std::string &var : g.def(*n)) {
+    for (const temp::Temp &var : g.def(*n)) {
       result[var].insert(n);
     }
   }
@@ -64,8 +64,8 @@ SSATransformer::compute_defsites(graph::BlockFlowGraph &g) {
 void SSATransformer::insert_phi_functions(graph::BlockFlowGraph &graph,
                                           DominatorTree &dom) {
   // A_phi[a] = set of nodes that must have phi-functions for variable a.
-  std::unordered_map<std::string, NodeSet> A_phi;
-  std::unordered_map<std::string, NodeSet> defsites = compute_defsites(graph);
+  std::unordered_map<temp::Temp, NodeSet> A_phi;
+  std::unordered_map<temp::Temp, NodeSet> defsites = compute_defsites(graph);
 
   for (auto &[var, site] : defsites) {
     std::deque<Node *> worklist(site.begin(), site.end());
@@ -102,9 +102,9 @@ void SSATransformer::insert_phi_functions(graph::BlockFlowGraph &graph,
   graph.update_def_use();
 }
 
-static std::unordered_set<std::string>
+static std::unordered_set<temp::Temp>
 get_all_variables(graph::BlockFlowGraph &graph) {
-  std::unordered_set<std::string> all_vars;
+  std::unordered_set<temp::Temp> all_vars;
   for (auto &node : graph.nodes()) {
     BasicBlock *block = graph.get_block(*node.get());
     for (auto &stm : block->stmts()) {
@@ -120,10 +120,10 @@ get_all_variables(graph::BlockFlowGraph &graph) {
 // See Algorithm 19.7 in Appel.
 void SSATransformer::rename_variables(graph::BlockFlowGraph &graph,
                                       DominatorTree &dom) {
-  std::unordered_set<std::string> all_variables
+  std::unordered_set<temp::Temp> all_variables
       = get_all_variables(graph); // contains all variables
-  std::unordered_map<std::string, int> count;
-  std::unordered_map<std::string, std::stack<int>> stack;
+  std::unordered_map<temp::Temp, int> count;
+  std::unordered_map<temp::Temp, std::stack<int>> stack;
 
   for (auto &var : all_variables) {
     stack[var].push(0);
@@ -132,7 +132,7 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph &graph,
   // need std::function so we can recurse.
   std::function<void(Node *)> rename = [&](Node *n) -> void {
     // save a copy of defs in this block for the last for loop.
-    std::vector<std::string> local_defs;
+    std::vector<temp::Temp> local_defs;
 
     // for each statement that is not phi function in node n:
     for (auto &stmt : graph.get_block(*n)->stmts()) {
@@ -142,22 +142,22 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph &graph,
       auto [def, use] = collector.get_def_use(*stmt_ptr);
 
       if (!dynamic_cast<ir::Phi *>(stmt.get())) {
-        for (std::string x : use) {
+        for (temp::Temp x : use) {
           if (stack.count(x) > 0 && !stack[x].empty()) {
             int i = stack[x].top();
-            renamer.rename(x, x + "_" + std::to_string(i), *stmt_ptr, false);
+            renamer.rename(x, x.with_subscript(i), *stmt_ptr, false);
           }
         }
       }
 
-      for (std::string a :
+      for (temp::Temp a :
            def) { // note that phi defines, but not uses, technically.
         local_defs.push_back(a);
 
         count[a]++;
         int i = count[a];
         stack[a].push(i);
-        renamer.rename(a, a + "_" + std::to_string(i), *stmt_ptr, true);
+        renamer.rename(a, a.with_subscript(i), *stmt_ptr, true);
       }
     }
 
@@ -183,12 +183,11 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph &graph,
           break;
         if (ir::Phi *phi = dynamic_cast<ir::Phi *>(stmt.get())) {
           auto &expr = phi->vars_[j];
-          std::string a = expr->get_temp()->name();
+          temp::Temp a = expr->get_temp()->value();
           // nullptr exception possible, but not at this stage.
           if (stack.count(a) > 0 && !stack[a].empty()) {
             int i = stack[a].top();
-            phi->vars_.at(j)->get_temp()->change_name(a + "_"
-                                                      + std::to_string(i));
+            phi->vars_.at(j)->get_temp()->change_value(a.with_subscript(i));
             // important: note that this implies phi.variables[j] associates
             // with preds[j]. important for unphi-ing after ssa.
           }
@@ -200,7 +199,7 @@ void SSATransformer::rename_variables(graph::BlockFlowGraph &graph,
       rename(child);
     }
 
-    for (const std::string &a : local_defs) {
+    for (const temp::Temp &a : local_defs) {
       stack[a].pop();
     }
   };
@@ -229,8 +228,8 @@ void SSATransformer::split_edges(graph::BlockFlowGraph &graph,
   // 2. Split them
   // u->v becomes u -> z -> v
   for (auto &[u, v] : critical_edges) {
-    std::string v_label = graph.get_block(*v)->label();
-    std::string z_label = VarGen::make_label();
+    temp::Label v_label = graph.get_block(*v)->label();
+    temp::Label z_label = temp::Label::make();
     auto z_block = std::make_unique<BasicBlock>();
     z_block->set_label(z_label);
 
@@ -330,7 +329,7 @@ void SSATransformer::un_phi(graph::BlockFlowGraph &graph) {
       // notice how preds[i] corresponds to phi's ith operand.
       BasicBlock *pred_block = graph.get_block(*preds[i]);
 
-      std::vector<std::pair<std::string, std::unique_ptr<ir::Expr>>>
+      std::vector<std::pair<temp::Temp, std::unique_ptr<ir::Expr>>>
           pending_moves;
 
       for (auto *phi : phis) { // translate phi to move stmts.
@@ -339,7 +338,7 @@ void SSATransformer::un_phi(graph::BlockFlowGraph &graph) {
         auto &var = phi->vars_[i];
 
         if (var->is_temp()) {
-          src = ir::Temp::make(var->get_temp()->name());
+          src = ir::Temp::make(var->get_temp()->value());
         } else if (var->is_const()) {
           src = ir::Const::make(var->get_const()->value());
         } else {
@@ -365,7 +364,7 @@ void SSATransformer::un_phi(graph::BlockFlowGraph &graph) {
               continue;
             // Check if 'other' reads 'it's destination
             if (other->second->is_temp()
-                && other->second->get_temp()->name() == it->first) {
+                && other->second->get_temp()->value() == it->first) {
               dest_is_read_by_others = true;
               break;
             }
@@ -388,7 +387,7 @@ void SSATransformer::un_phi(graph::BlockFlowGraph &graph) {
           auto cycle_move = std::move(pending_moves.back());
           pending_moves.pop_back();
 
-          auto tmp = VarGen::make_temp();
+          auto tmp = temp::Temp::make();
 
           // Safely store the source value into a temp
           move_stmts.push_back(ir::Move::make(ir::Temp::make(tmp),
