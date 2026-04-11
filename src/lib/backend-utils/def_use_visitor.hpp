@@ -9,12 +9,12 @@ namespace eta::util {
 class DefUseVisitor : public ir::Visitor {
 private:
   /* defs and uses are set of variables referenced in a statement node*/
-  std::unordered_set<std::string> defs_;
-  std::unordered_set<std::string> uses_;
+  std::unordered_set<temp::Temp> defs_;
+  std::unordered_set<temp::Temp> uses_;
   bool in_def = false;
 
 public:
-  std::pair<std::unordered_set<std::string>, std::unordered_set<std::string>>
+  std::pair<std::unordered_set<temp::Temp>, std::unordered_set<temp::Temp>>
   get_def_use(ir::Stmt &node);
 
   void visit(ir::Temp &node) override;

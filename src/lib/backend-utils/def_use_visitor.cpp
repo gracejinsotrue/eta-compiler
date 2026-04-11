@@ -6,9 +6,9 @@ void DefUseVisitor::visit(ir::Temp &node) {
   if (node.is_special())
     return;
   if (in_def) {
-    defs_.insert(node.name());
+    defs_.insert(node.value());
   } else {
-    uses_.insert(node.name());
+    uses_.insert(node.value());
   }
 }
 
@@ -62,7 +62,7 @@ void DefUseVisitor::visit(ir::Phi &node) {
   }
 }
 
-std::pair<std::unordered_set<std::string>, std::unordered_set<std::string>>
+std::pair<std::unordered_set<temp::Temp>, std::unordered_set<temp::Temp>>
 DefUseVisitor::get_def_use(ir::Stmt &node) {
   defs_.clear();
   uses_.clear();

@@ -5,23 +5,16 @@ namespace eta::util {
 /* RenameVisitor visits a statement and renames its use of variables. */
 class RenameVisitor : public ir::Visitor {
 private:
-  std::string original_;
-  std::string replacement_;
+  temp::Temp original_;
+  temp::Temp replacement_;
   bool in_def_;
   bool rename_defs_;
 
 public:
-  void rename(std::string original, std::string replacement, ir::Stmt &stmt,
+  void rename(temp::Temp original, temp::Temp replacement, ir::Stmt &stmt,
               bool rename_def) {
-    if (original.starts_with("_RV"))
-      return;
-    if (original.starts_with("_ARG"))
-      return;
-    if (replacement.starts_with("_RV"))
-      return;
-    if (replacement.starts_with("_ARG"))
-      return;
-
+    if(original.is_special()) return;
+    if(replacement.is_special()) return;
     original_ = original;
     replacement_ = replacement;
     rename_defs_ = rename_def;

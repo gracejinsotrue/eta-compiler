@@ -184,9 +184,10 @@ private:
 public:
   Temp(temp::Temp t): tmp(t) {};
   temp::Temp &value() { return tmp; }
+  void change_value(temp::Temp t) { tmp = t; }
   void set_subscript(uint64_t s) { tmp.subscript = s; }
   bool is_temp() const override { return true; }
-  bool is_special() { return tmp.kind == temp::Temp::ARG || tmp.kind == temp::Temp::RV; }
+  bool is_special() { return tmp.is_special(); }
   Temp *get_temp() override { return this; }
   std::string to_string(size_t depth = 0) override;
   static std::unique_ptr<Temp> make(temp::Temp t) {
@@ -585,9 +586,9 @@ public:
 
 class Phi : public Stmt {
 public:
-  std::string dest_;
+  temp::Temp dest_;
   std::vector<std::unique_ptr<Expr>> vars_;
-  Phi(std::string d, std::vector<std::unique_ptr<Expr>> v)
+  Phi(temp::Temp d, std::vector<std::unique_ptr<Expr>> v)
       : dest_(d), vars_(std::move(v)) {}
   bool is_phi() const { return true; }
   Phi *get_phi() { return this; }

@@ -5,8 +5,8 @@ namespace eta::util {
 void RenameVisitor::visit(ir::Temp &node) {
   if (node.is_special())
     return;
-  if (node.name() == original_ && in_def_ == rename_defs_) {
-    node.change_name(replacement_);
+  if (node.value() == original_ && in_def_ == rename_defs_) {
+    node.change_value(replacement_);
   }
 };
 void RenameVisitor::visit(ir::Mem &node) { node.expr().accept(*this); }

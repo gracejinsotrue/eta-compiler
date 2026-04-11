@@ -17,12 +17,14 @@ public:
   };
   
   uint64_t idx;
-  std::optional<uint64_t> subscript;
   Kind kind;
+  std::optional<uint64_t> subscript = std::nullopt;
 
-  static Temp make() { return {counter++, NORMAL}; }
+  static Temp make() { return {.idx = counter++, .kind = NORMAL}; }
   static Temp make_arg(uint64_t i) { return {i, ARG}; }
   static Temp make_rv(uint64_t i) { return {i, RV}; }
+
+  bool is_special() { return kind == ARG || kind == RV; }
 
   Temp with_subscript(uint64_t s) const {
     Temp t = *this;

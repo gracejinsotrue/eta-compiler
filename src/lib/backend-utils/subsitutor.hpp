@@ -9,12 +9,12 @@ using namespace eta::ir;
 
 class Substitutor : public ir::Visitor {
 private:
-  std::string target_;
+  temp::Temp target_;
   uint64_t constant_;
 
 public:
   /* Substitutes constant `c` into uses of temporary v */
-  void substitute(Stmt &stm, std::string v, uint64_t c);
+  void substitute(Stmt &stm, temp::Temp v, uint64_t c);
 
   // Nodes where a temporary can appear.
   void visit(Mem &node) override;
