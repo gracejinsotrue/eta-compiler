@@ -26,15 +26,15 @@ void DeadCodeEliminator::mark_dead(ir::Stmt &node) {
   auto [_, uses] = collector.get_def_use(node);
   dead_set_.insert(&node);
   defsite_.erase(current_var_);
-  for (const std::string &x : uses) {
+  for (const temp::Temp &x : uses) {
     usesite_[x].erase(&node);
     worklist_.push_back(x);
   }
 }
 
-std::unordered_set<std::string>
+std::unordered_set<temp::Temp>
 DeadCodeEliminator::get_all_variables(BlockList &blocks) {
-  std::unordered_set<std::string> all_vars;
+  std::unordered_set<temp::Temp> all_vars;
   for (auto &bb : blocks) {
     for (auto &stm : bb->stmts()) {
       util::DefUseVisitor collector;

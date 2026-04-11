@@ -31,8 +31,8 @@ void Propagator::visit(Phi &phi) {
   } else if (operands.size() == 1 && operands.front()->is_temp()) { // x ← φ(y)
     // copy propagation for phi with single operand.
 
-    std::string dst = phi.dest_;
-    std::string src = operands.front()->get_temp()->name();
+    temp::Temp dst = phi.dest_;
+    temp::Temp src = operands.front()->get_temp()->value();
     dead_set_.insert(&phi);
     // std::cout << stnode.to_string() << " phi prop "<< std::endl;
     for (auto *user : usesite_[dst]) {
@@ -64,11 +64,11 @@ void Propagator::visit(Move &node) {
 
     // std::cout << stnode.to_string() << " Const prop "<< std::endl;
 
-    for (auto *user : usesite_[tmp->name()]) {
+    for (auto *user : usesite_[tmp->value()]) {
       if (!user || dead_set_.count(user))
         continue;
       util::Substitutor subtor;
-      subtor.substitute(*user, tmp->name(), con);
+      subtor.substitute(*user, tmp->value(), con);
       worklist_.push_back(user);
     }
   } else if (src.is_temp()) {
@@ -76,7 +76,7 @@ void Propagator::visit(Move &node) {
       return;
     // copy propagation. ignore RV and ARG?
     ir::Temp *tmp = dst.get_temp();
-    std::string src_name = src.get_temp()->name();
+    temp::Temp src_name = src.get_temp()->value();
     dead_set_.insert(&node);
 
     // std::cout << stnode.to_string() << " Copy prop "<< std::endl;
@@ -85,16 +85,16 @@ void Propagator::visit(Move &node) {
     // std::to_string(dst.get_temp()->is_special()) << "dest special" <<
     // std::endl;
 
-    for (auto *user : usesite_[tmp->name()]) {
+    for (auto *user : usesite_[tmp->value()]) {
       if (!user || dead_set_.count(user))
         continue;
       util::RenameVisitor renamer; // reset internal fields.
-      renamer.rename(tmp->name(), src_name, *user, false);
+      renamer.rename(tmp->value(), src_name, *user, false);
       usesite_[src_name].insert(user);
       worklist_.push_back(user);
     }
-    if (tmp->name() != src_name) {
-      usesite_[tmp->name()].clear();
+    if (tmp->value() != src_name) {
+      usesite_[tmp->value()].clear();
     }
   } else if (dst.is_temp() && src.is_binop()) { // constant folding
     ir::BinOp *binop = src.get_binop();
@@ -103,7 +103,7 @@ void Propagator::visit(Move &node) {
     auto &right = binop->right();
 
     if (left.is_const() && right.is_const()) {
-      std::string dst_name = dst.get_temp()->name();
+      temp::Temp dst_name = dst.get_temp()->value();
       auto folded = fold_binop(op, left.get_const()->value(),
                                right.get_const()->value());
 
@@ -243,7 +243,7 @@ std::unique_ptr<ir::Expr> Propagator::fold_binop(ir::OpType op, size_t l,
   }
   case ir::OpType::DIV:
     if (r == 0) {
-      return ir::BinOp::make(ir::OpType::DIV, ir::Temp::make("_cf_divzero"),
+      return ir::BinOp::make(ir::OpType::DIV, ir::Temp::make(temp::Temp::make_error()),
                              ir::Const::make(0));
     }
     if (static_cast<int64_t>(l) == INT64_MIN && static_cast<int64_t>(r) == -1) {
@@ -255,7 +255,7 @@ std::unique_ptr<ir::Expr> Propagator::fold_binop(ir::OpType op, size_t l,
     break;
   case ir::OpType::MOD:
     if (r == 0) {
-      return ir::BinOp::make(ir::OpType::MOD, ir::Temp::make("_cf_divzero"),
+      return ir::BinOp::make(ir::OpType::MOD, ir::Temp::make(temp::Temp::make_error()),
                              ir::Const::make(0));
     }
     if (static_cast<int64_t>(l) == INT64_MIN && static_cast<int64_t>(r) == -1) {

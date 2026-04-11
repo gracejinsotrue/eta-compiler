@@ -13,19 +13,19 @@ namespace eta::optim {
 using namespace eta::ir::node_factory;
 using namespace eta::ir;
 using BlockList = std::list<std::unique_ptr<canon::BasicBlock>>;
-using UseSite = std::unordered_map<std::string, std::unordered_set<ir::Stmt *>>;
-using DefSite = std::unordered_map<std::string, ir::Stmt *>;
+using UseSite = std::unordered_map<temp::Temp, std::unordered_set<ir::Stmt *>>;
+using DefSite = std::unordered_map<temp::Temp, ir::Stmt *>;
 
 class DeadCodeEliminator : public ir::Visitor {
 private:
   std::unordered_set<ir::Stmt *> dead_set_;
-  std::deque<std::string> worklist_;
+  std::deque<temp::Temp> worklist_;
   graph::BlockFlowGraph &graph_;
   BlockList &blocks_;
   DefSite defsite_;
   UseSite usesite_;
 
-  std::string current_var_;
+  temp::Temp current_var_;
 
 public:
   DeadCodeEliminator(graph::BlockFlowGraph &g, BlockList &blocks)
@@ -77,7 +77,7 @@ private:
   // Todo: temporary O(n)
   std::pair<DefSite, UseSite> get_sites(BlockList &blocks);
 
-  std::unordered_set<std::string> get_all_variables(BlockList &b);
+  std::unordered_set<temp::Temp> get_all_variables(BlockList &b);
 
   void mark_dead(ir::Stmt &node);
 

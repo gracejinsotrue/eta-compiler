@@ -13,8 +13,8 @@ namespace eta::optim {
 using namespace eta::ir::node_factory;
 using namespace eta::ir;
 using BlockList = std::list<std::unique_ptr<canon::BasicBlock>>;
-using UseSite = std::unordered_map<std::string, std::unordered_set<ir::Stmt *>>;
-using DefSite = std::unordered_map<std::string, ir::Stmt *>;
+using UseSite = std::unordered_map<temp::Temp, std::unordered_set<ir::Stmt *>>;
+using DefSite = std::unordered_map<temp::Temp, ir::Stmt *>;
 
 class Propagator : public ir::Visitor {
 private:
