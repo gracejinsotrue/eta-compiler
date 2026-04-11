@@ -87,14 +87,16 @@ inline std::string Emitter::op_tostring(OpCode op) {
     default: return "unknown";
   };
 }
-//clang-format on
+// clang-format on
 
 std::string Emitter::build_instr(const AsmInstr &instr) {
   std::ostringstream s;
   if (instr.comment.has_value()) {
-    s << INDENT << ";" << *instr.comment << std::endl;
+    s << "# " << *instr.comment << std::endl;
   }
-  s << std::setw(7) << std::left << op_tostring(instr.op) << " ";
+  s << std::setw(7) << std::left
+    << ((instr.comment.has_value() ? INDENT : "") + op_tostring(instr.op))
+    << " ";
   std::vector<std::string> str_operands;
   auto update_operands = [&str_operands](std::vector<Operand> ops) -> void {
     for (const auto &o : ops) {
@@ -113,7 +115,9 @@ std::string Emitter::build_instr(const AsmInstr &instr) {
 }
 
 std::generator<const std::string> Emitter::build() {
-  co_yield directive("file", std::format("\"{}\"", location_t::get_filename_by_id(file_id, false)));
+  co_yield directive(
+      "file",
+      std::format("\"{}\"", location_t::get_filename_by_id(file_id, false)));
   co_yield directive("intel_syntax", "noprefix");
   co_yield directive("text");
 
