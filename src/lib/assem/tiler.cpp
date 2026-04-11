@@ -384,18 +384,6 @@ temp::Temp Tiler::munchExpr(ir::Expr *e) {
     return dest;
   }
 
-  // Base cases (for completeness)
-  if (match(e, temp(t))) {
-    return t->value();
-  }
-
-  // c
-  if (match(e, const_(c1))) {
-    auto dest_reg = temp::Temp::make();
-    emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {imm(c1->value())}));
-    return dest_reg;
-  }
-
   // GT
   //  e1> c
 
@@ -485,6 +473,18 @@ temp::Temp Tiler::munchExpr(ir::Expr *e) {
     auto dest = temp::Temp::make();
     emit(AsmInstr(OpCode::MOVZX, {reg(dest)}, {reg(rax)}));
     return dest;
+  }
+
+  // Base cases (for completeness)
+  if (match(e, temp(t))) {
+    return t->value();
+  }
+
+  // c
+  if (match(e, const_(c1))) {
+    auto dest_reg = temp::Temp::make();
+    emit(AsmInstr(OpCode::MOV, {reg(dest_reg)}, {imm(c1->value())}));
+    return dest_reg;
   }
 
   throw std::runtime_error("No tile matched!");
