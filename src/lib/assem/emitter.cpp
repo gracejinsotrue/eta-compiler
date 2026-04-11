@@ -1,7 +1,7 @@
-#include "assem/frame.hpp"
 #include "ir/ir.hpp"
 #include "location_t.hpp"
 #include <assem/emitter.hpp>
+#include <cstdint>
 #include <generator>
 #include <iomanip>
 #include <ostream>
@@ -117,11 +117,6 @@ std::generator<const std::string> Emitter::build() {
   co_yield directive("intel_syntax", "noprefix");
   co_yield directive("text");
 
-  // build data headers idk what this looks like yet
-  for (const auto &data : unit->data) {
-    auto a = data; // TODO: no more
-    // do something i dont knowwwwwwwwwwwwwwwww
-  }
   // build global & function decls
   for (const AsmFunction &fn : unit->functions) {
     co_yield directive("globl", fn.name());
@@ -138,6 +133,17 @@ std::generator<const std::string> Emitter::build() {
                        return build_instr(i);
                      }},
           instr);
+    }
+  }
+
+  co_yield "";
+  co_yield directive("data");
+  for (const auto &[name, data] : unit->data) {
+    // make a label with the name of the global
+    co_yield std::format("{}:", name);
+    // emit a quad directive for each datum in the data
+    for (const uint64_t &datum : data) {
+      co_yield directive("quad", std::to_string(datum));
     }
   }
 }
