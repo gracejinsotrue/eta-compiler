@@ -2,6 +2,7 @@
 #define __IR_BUILDER_HPP__
 
 #include "ir.hpp" // Replace with your actual IR header file
+#include "backend-utils/fresh_gen.hpp"
 #include <memory>
 #include <optional>
 #include <string>
@@ -18,9 +19,8 @@ inline std::unique_ptr<Expr> const_(uint64_t value) {
   return std::make_unique<eta::ir::Const>(value);
 }
 
-inline std::unique_ptr<Expr> temp(const std::string &name,
-                                  const bool special = false) {
-  return std::make_unique<eta::ir::Temp>(name, special);
+inline std::unique_ptr<Expr> temp_(temp::Temp tmp) {
+  return std::make_unique<eta::ir::Temp>(tmp);
 }
 
 inline std::unique_ptr<Expr> name(const std::string &n) {
@@ -77,14 +77,18 @@ inline std::unique_ptr<Stmt> jump(std::unique_ptr<Expr> target) {
 }
 
 inline std::unique_ptr<Stmt>
-cjump(std::unique_ptr<Expr> cond, std::string true_label,
-      std::optional<std::string> false_label = std::nullopt) {
+cjump(std::unique_ptr<Expr> cond, temp::Label true_label,
+      std::optional<temp::Label> false_label = std::nullopt) {
   return std::make_unique<eta::ir::CJump>(std::move(cond), true_label,
                                           false_label);
 }
 
 inline std::unique_ptr<Stmt> label(const std::string &n) {
   return std::make_unique<eta::ir::Label>(n);
+}
+
+inline std::unique_ptr<Stmt> label(temp::Label l) {
+  return std::make_unique<eta::ir::Label>(l);
 }
 
 inline std::unique_ptr<Stmt> scall(uint64_t n, std::unique_ptr<Expr> target,

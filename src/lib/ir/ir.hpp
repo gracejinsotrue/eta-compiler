@@ -11,6 +11,7 @@
 #include "ast/ast.hpp"
 #include "ast/visitor.hpp"
 #include "visitor.hpp"
+#include "backend-utils/fresh_gen.hpp"
 #include <cstdint>
 #include <list>
 #include <map>
@@ -178,21 +179,18 @@ public:
 // A temporary register (abstract machine register identified by name).
 class Temp : public Expr {
 private:
-  std::string name_;
-  // whether this temp is special register.
-  bool special_ = false;
+  temp::Temp tmp;
 
 public:
-  Temp(std::string name, bool special = false)
-      : name_(name), special_(special) {};
-  std::string &name() { return name_; }
-  void change_name(std::string to) { name_ = to; }
+  Temp(temp::Temp t): tmp(t) {};
+  temp::Temp &value() { return tmp; }
+  void set_subscript(uint64_t s) { tmp.subscript = s; }
   bool is_temp() const override { return true; }
-  bool is_special() { return special_; }
+  bool is_special() { return tmp.kind == temp::Temp::ARG || tmp.kind == temp::Temp::RV; }
   Temp *get_temp() override { return this; }
   std::string to_string(size_t depth = 0) override;
-  static std::unique_ptr<Temp> make(std::string name) {
-    return std::make_unique<Temp>(name);
+  static std::unique_ptr<Temp> make(temp::Temp t) {
+    return std::make_unique<Temp>(t);
   }
   WITH_ACCEPT_IR()
 };
@@ -446,11 +444,12 @@ public:
 // A label marker in the code: defines a named target for jumps.
 class Label : public Stmt {
 private:
-  std::string name_;
+  temp::Label lbl_;
 
 public:
-  Label(std::string name) : name_(name) {};
-  std::string name() { return name_; }
+  Label(temp::Label l) : lbl_(l) {};
+  Label(std::string name) : lbl_(temp::Label::make(name)) {};
+  std::string name() { return lbl_.name; }
   bool is_label() const { return true; }
   Label *get_label() { return this; }
   std::string to_string(size_t depth = 0) override;
@@ -465,12 +464,12 @@ public:
 class CJump : public Stmt {
 private:
   std::unique_ptr<Expr> test_;
-  std::string label_t_;
-  std::optional<std::string> label_f_;
+  temp::Label label_t_;
+  std::optional<temp::Label> label_f_;
 
 public:
-  CJump(std::unique_ptr<Expr> test, std::string label_t,
-        std::optional<std::string> label_f)
+  CJump(std::unique_ptr<Expr> test, temp::Label label_t,
+        std::optional<temp::Label> label_f)
       : test_(std::move(test)), label_t_(label_t), label_f_(label_f) {};
   Expr &test() {
     return *test_;
@@ -478,16 +477,16 @@ public:
   std::unique_ptr<Expr> &test_ptr() {
     return test_;
   } // okay so we need reference to this information
-  std::string label_t() { return label_t_; }
-  std::optional<std::string> &label_f() { return label_f_; }
+  temp::Label label_t() { return label_t_; }
+  std::optional<temp::Label> &label_f() { return label_f_; }
   void change_test(std::unique_ptr<Expr> e) { test_ = std::move(e); }
-  void change_label_t(std::string new_label) { label_t_ = new_label; }
-  void change_label_f(std::string new_label) { label_f_.emplace(new_label); }
+  void change_label_t(temp::Label new_label) { label_t_ = new_label; }
+  void change_label_f(temp::Label new_label) { label_f_.emplace(new_label); }
 
   bool is_terminator() const override { return true; }
   // CJump* get_cjump() override { return this; }
   std::string to_string(size_t depth = 0) override;
-  static std::unique_ptr<CJump> make(decltype(test_) test, std::string label_t,
+  static std::unique_ptr<CJump> make(decltype(test_) test, temp::Label label_t,
                                      decltype(label_f_) label_f) {
     return std::make_unique<CJump>(std::move(test), label_t,
                                    std::move(label_f));
